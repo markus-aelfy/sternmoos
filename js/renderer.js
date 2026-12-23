@@ -102,8 +102,8 @@ if(T>=231&&T<=234){ /* Beine: Fuß geht auf dem Boden rückwärts, dann im Bogen
  return;}
 if(T==235||T==236){ /* Arme, gespiegelt gerechnet: +x ist außen. a = heben nach vorn, abspreizen, nach innen drehen, Ellbogen */
  float s=T==235?-1.:1.,v=s*c1*g,lang=1.;vec4 a=vec4(.08+.7*v,.34-.06*g+.025*atem,0.,.22+.3*g+.25*max(0.,v)),z=a;
- if(G==1&&s<0.){z=vec4(.12,2.45+.34*sin(t*9.),0.,.1);lang=1.28;}else if(G==2){z=vec4(1.36+.05*atem+.05*g*cos(2.*ph),.06,.42,.16);lang=1.12;}
- else if(G==3)z=vec4(.92,.16,.3,.3);else if(G==4)z=vec4(.2,.17,.1,.1);else if(G==5){z=vec4(1.12-.42*s*w5,.08,.36,.4);lang=1.08;}else if(G==6){z=vec4(.1,2.42+.26*sin(t*11.+r*6.28+s*.5),0.,0.);lang=1.28;}
+ if(G==1&&s<0.){z=vec4(.12,2.45+.34*sin(t*9.),0.,.1);lang=1.42;}else if(G==2){z=vec4(1.36+.05*atem+.05*g*cos(2.*ph),.06,.42,.16);lang=1.12;}
+ else if(G==3)z=vec4(.92,.16,.3,.3);else if(G==4)z=vec4(.2,.17,.1,.1);else if(G==5){z=vec4(1.12-.42*s*w5,.08,.36,.4);lang=1.08;}else if(G==6){z=vec4(.1,2.55+.24*sin(t*11.+r*6.28+s*.5),0.,0.);lang=1.42;}
  a=mix(a,z,h);p.x*=s;n.x*=s;p-=vec3(.083,.109,0.);p.y*=mix(1.,lang,h);p.y+=.032;mat2 m=dr(-a.w*w);p.yz=m*p.yz;n.yz=m*n.yz;p.y-=.032;
  m=dr(-a.x);p.yz=m*p.yz;n.yz=m*n.yz;m=dr(a.y);p.xy=m*p.xy;n.xy=m*n.xy;m=dr(-a.z);p.zx=m*p.zx;n.zx=m*n.zx;p+=vec3(.083,.109,0.);p.x*=s;n.x*=s;p=leib(p);n=leibR(n);return;}
 float kopf=T==240?1.:T>240?0.:smoothstep(.118,.165,p.y);
@@ -117,7 +117,7 @@ if(T==240){ /* Blatt federt den Schritten nach */
  float a=w*(-.2*g+.2*g*sin(2.*ph-.6-w)+.05*sin(t*1.3+r*6.)-.75*schlaeft),b=w*(.16*g*sin(ph-.9-w)+.06*sin(t*.83+r*11.)+.22*jubelt*sin(t*11.+r*6.28-1.2)+.1*winkt*sin(t*9.-1.));
  p.yz=dr(a)*p.yz;n.yz=dr(a)*n.yz;p.xy=dr(b)*p.xy;n.xy=dr(b)*n.xy;p.y+=.283;}
 if(T==241){ /* Schalzipfel weht beim Gehen nach hinten */
- vec3 K=vec3(.064,.126,-.066);p-=K;float a=w*(.05+.05*sin(t*1.4+r*8.)+g*(.75+.24*sin(2.*ph-1.-w*2.4))+jubelt*(.3+.3*w11)),b=w*(g*.16*sin(ph-1.2-w*2.)+.04*sin(t*1.1+r*4.));
+ vec3 K=vec3(.074,.126,-.056);p-=K;float a=w*(.05+.05*sin(t*1.4+r*8.)+g*(.75+.24*sin(2.*ph-1.-w*2.4))+jubelt*(.3+.3*w11)),b=w*(g*.16*sin(ph-1.2-w*2.)+.04*sin(t*1.1+r*4.));
  p.yz=dr(a)*p.yz;n.yz=dr(a)*n.yz;p.xy=dr(b)*p.xy;n.xy=dr(b)*n.xy;p+=K;}
 if(T==242){float weg=max(schlaeft,sitzt);p=mix(p,vec3(0.,.09,-.06),weg);p.y+=.004*g*sin(2.*ph-1.2);} /* Rucksack wird zum Sitzen und Schlafen abgelegt */
 if(T==230)p.xz*=1.+.016*atem*smoothstep(.13,.08,p.y);
