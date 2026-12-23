@@ -1,5 +1,7 @@
 # Sternmoos Reisen
 
+**[Im Browser spielen](https://markus-aelfy.github.io/sternmoos-reisen/)**
+
 Ein Fork von [Sternmoos](https://github.com/markus-aelfy/sternmoos). Neu sind der Alltag der Mooslinge, Raumhäfen mit Fähren zwischen den Monden und ein Begleitmodus, in dem du jemandem durch den Tag folgst oder ihn selbst steuerst.
 
 Ein gemütliches Bauspiel auf einem winzigen Mond. Du baust Häuser, Burgen, Mühlen, Märkte, Gewächshäuser und Rummel, ziehst Wege und formst Hügel, Seen und Flüsse. Der Mond kreist in einem kleinen Sonnensystem mit Stern, Ringplanet und Nachbarwelten.
