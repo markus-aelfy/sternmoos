@@ -1,0 +1,119 @@
+/* Sternmoos – einen Moosling begleiten: Kamera über der Schulter oder aus seinen Augen, auf Wunsch selbst steuern */
+'use strict';
+
+SM.Begleitung = class {
+  constructor(G, api) {
+    this.G = G; this.api = api; this.m = null; this.sicht = 'hinter'; this.steuern = false; this.tempo = 1; this.weit = 1.5; this.yaw = 0; this.pitch = 0; this.ruhe = 0; this.v = [1, 0, 0]; this.keys = new Set(); this.stick = [0, 0]; this.star = null; this.ort = ''; this.text = {};
+    const $ = this.$ = s => document.querySelector(s); this.box = $('#pov'); const on = (s, f) => { $(s).onclick = e => { f(e); G.audio.tick(); e.currentTarget.blur(); }; };
+    on('#pov-sicht', () => this.blickwechsel()); on('#pov-hand', () => this.uebernehmen(!this.steuern)); on('#pov-tempo', () => this.schneller()); on('#pov-ende', () => this.stop()); on('#pov-vor', () => this.naechster(1)); on('#pov-zurueck', () => this.naechster(-1)); on('#pov-tun', () => this.tu());
+    const j = $('#stick'), knopf = j.firstElementChild, zieh = e => { const r = j.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)); this.stick = [x / l, -y / l]; knopf.style.transform = `translate(${x / l * 34}px,${y / l * 34}px)`; }, los = () => { this.stick = [0, 0]; knopf.style.transform = ''; };
+    j.onpointerdown = e => { e.preventDefault(); j.setPointerCapture(e.pointerId); zieh(e); }; j.onpointermove = e => { if (j.hasPointerCapture(e.pointerId)) zieh(e); }; j.onpointerup = j.onpointercancel = los;
+  }
+  get L() { return this.G.life; }
+
+  /* ---------- Anfangen und aufhören ---------- */
+  start(m) {
+    if (this.m) this.loslassen(true); const L = this.L; this.m = m; L.K.folge = m; this.G.folge = this; this.steuern = false; this.yaw = this.pitch = 0; this.ort = ''; this.star = null; this.text = {}; if (m.f) this.v = m.f;
+    if (m.wo === 'drin') { m.r = { x: 0, z: 0, f: [0, 1], q: null, sofort: true }; L.raumAuf(m.c, L.artVon(m)); if (!L.raum) m.r = null; } document.body.classList.add('folgt'); this.box.hidden = false; this.zeichneBild(); this.knoepfe(); this.api.entdeckt('begleiter');
+  }
+  loslassen(weiter) { const m = this.m, L = this.L; if (!m) return; if (this.steuern) this.uebernehmen(false); m.versteckt = false; if (m.wo === 'drin') { m.r = null; if (!m.rest || m.rest < 1) m.rest = 5; } L.kabine = null; L.raumZu(); if (!weiter) L.K.folge = null; this.m = null; }
+  stop(still) { const m = this.m; if (!m) return; const p = m.wo === 'schiff' ? m.schiff.h.mitte : m.pos || this.L.p.cells[m.from].dir, v = this.v; this.loslassen(); this.G.folge = null; this.G.blick = null; document.body.classList.remove('folgt', 'steuert'); this.box.hidden = true; this.$('#lid').style.opacity = 0; this.$('#ziele').hidden = true; if (!still) this.api.zurueck(p, v); }
+  naechster(d) { const F = this.L.folk.filter(m => m.wo !== 'weg').sort((a, b) => a.id - b.id), i = F.indexOf(this.m); if (F.length > 1) this.start(F[(i + d + F.length) % F.length]); }
+  blickwechsel() { this.sicht = this.sicht === 'ich' ? 'hinter' : 'ich'; this.yaw = this.pitch = 0; this.ort = ''; this.knoepfe(); }
+  schneller() { this.tempo = this.tempo === 1 ? 3 : 1; this.knoepfe(); }
+  knoepfe() { const p = (s, on) => this.$(s).setAttribute('aria-pressed', on); p('#pov-sicht', this.sicht === 'ich'); p('#pov-hand', this.steuern); p('#pov-tempo', this.tempo > 1); document.body.classList.toggle('steuert', this.steuern); this.$('#pov-hilfe').textContent = !this.steuern ? 'Ziehen schaut sich um' : this.G.device === 'touch' ? 'Links laufen, ziehen schaut sich um' : 'WASD laufen, Umschalt rennen, Leertaste hüpfen, Ziehen schaut sich um'; }
+  zeichneBild() { this.$('#pov-bild').innerHTML = SM.moosBild(this.m.col); this.$('#pov-name').textContent = this.m.name; }
+
+  /* ---------- Eingabe ---------- */
+  zieh(dx, dy) { this.ruhe = 0; if (this.steuern && this.m.frei && this.m.wo === 'draussen') this.v = V.rot(this.v, V.norm(this.m.frei.d), -dx * .005); else this.yaw -= dx * .005; this.pitch = clamp(this.pitch - dy * .004, -1.1, 1.1); if (this.sicht === 'ich' && !this.steuern) this.yaw = clamp(this.yaw, -2.7, 2.7); }
+  zoom(d) { if (this.sicht === 'ich') { if (d > 8) this.blickwechsel(); return; } this.weit = clamp(this.weit * Math.exp(d * .0016), .6, 4.5); }
+  taste(k) {
+    if (k === 'escape') { if (!this.$('#ziele').hidden) this.$('#ziele').hidden = true; else this.stop(); } else if (k === 'v') this.blickwechsel(); else if (k === 'enter' || k === 'f') this.uebernehmen(!this.steuern); else if (k === 't') this.schneller(); else if (k === 'n') this.naechster(1); else if (k === 'e') this.tu(); else if (k === ' ' && this.steuern) this.huepf(); else if (k === 'm') this.api.leute(); else return false; return true;
+  }
+  huepf() { const m = this.m; if (m.wo === 'drin' && m.r) { if (!m.r.hoch) { m.r.hoch = .001; m.r.vy = .85; } } else if (m.frei && !m.frei.luft) { m.frei.luft = .001; m.frei.vy = 1.5; } }
+  richtung() { const k = (a, b) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0); let x = k('d', 'arrowright') - k('a', 'arrowleft') + this.stick[0], y = k('w', 'arrowup') - k('s', 'arrowdown') + this.stick[1]; const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
+
+  /* ---------- Selbst steuern ---------- */
+  uebernehmen(an) {
+    const m = this.m, L = this.L; if (an === this.steuern) return; this.steuern = an; this.yaw = 0; if (an) { this.api.entdeckt('steuern'); this.greifZu(); } else if (m.frei) {
+      const f = m.frei; m.frei = null; const h = m.h; if (m.wo === 'drin') { const zuhaus = m.c === m.orte[L.slot + 'heim']; m.phase = !zuhaus ? 'arbeit' : h >= 22.5 || h < 6 ? 'schlaf' : h > 14 ? 'abend' : 'morgen'; m.tp = 0; if (m.r) Object.assign(m.r, { q: null, tu: false, neu: false, hoch: 0, liegt: false, innen: 0 }); }
+      else { const c = L.ok(f.c) ? f.c : [...L.p.cells[f.c].nb].find(q => L.ok(q)); if (c === undefined) L.stranden(m); else { Object.assign(m, { from: c, to: c, last: c, t: 1, wait: 0 }); L.phase(m, h > 6 && h < 16 ? 'hin' : h < 19 && h >= 16 ? 'zurueck' : 'heim'); L.spur(m, [m.pos, L.punkt(m, c)], () => { }); } }
+    } this.$('#ziele').hidden = true; this.knoepfe();
+  }
+  /** Übernimmt, sobald es geht: nicht mitten in der Tür oder im Flug */
+  greifZu() {
+    const m = this.m, L = this.L; if (m.frei || m.phase === 'reise' || m.wo === 'schiff' || m.spur || m.einstieg) return; m.wartet = null; m.wait = 0;
+    if (m.wo === 'drin') { if (!L.raum || !m.r) return; m.frei = { innen: true }; Object.assign(m.r, { tu: false, geht: false, liegt: false, innen: 0 }); return; }
+    const p = m.pos || L.punkt(m, m.from), d = V.norm(p); m.frei = { d, p, c: L.p.nearest(p), f: m.f || this.v, h: V.len(p), geht: false, luft: 0, vy: 0 }; this.v = V.tangent(this.v, d);
+  }
+  begehbar(q) { const C = this.L.c; return C.walkable(q) || C.kindAt(q, C.base(q)) === HAFEN; }
+  hoehe(d, c) { const L = this.L, C = L.c, P = L.p; if (C.gf(c)) return P.levelR(C.base(c)) + .1; return L.foot(d, c, c) + (C.pads.includes(c) && V.dist(V.mul(d, P.R), V.mul(P.cells[c].dir, P.R)) < .84 ? .08 : 0); }
+  laufe(dt) {
+    const m = this.m, f = m.frei, L = this.L, C = L.c, P = L.p, [x, y] = this.richtung(), n = Math.hypot(x, y); this.v = V.tangent(this.v, f.d); const R = V.cross(this.v, f.d); f.geht = n > .1;
+    if (f.geht) {
+      let dir = V.norm(V.add(V.mul(this.v, y), V.mul(R, x))); const s = dt * (this.keys.has('shift') ? 1.7 : 1) * Math.min(1, n) / P.R;
+      for (const a of [0, .6, -.6, 1.2, -1.2]) { const e = V.rot(dir, f.d, a), d = V.norm(V.mad(f.d, e, s * Math.cos(a))); let q = f.c, b = V.dot(P.cells[q].dir, d); for (const k of P.cells[f.c].nb) { const w = V.dot(P.cells[k].dir, d); if (w > b) { b = w; q = k; } } if (q !== f.c && !(this.begehbar(q) && C.canStep(f.c, q))) continue; const voll = L.ships.some(z => z.t > 6 && z.t < 18 && V.dist(V.mul(d, V.len(z.h.mitte)), z.h.mitte) < .52 && V.dot(d, z.h.up) > V.dot(f.d, z.h.up)); if (voll) continue; f.d = d; f.c = q; break; }
+      f.f = this.sicht === 'ich' ? this.v : V.tangent(dir, f.d); if (this.sicht !== 'ich' && y > -.3) this.v = V.tangent(V.lerp(this.v, dir, dt * .9 * Math.abs(x)), f.d);
+    } else if (this.sicht === 'ich') f.f = this.v;
+    const z = this.hoehe(f.d, f.c); f.h += (z - f.h) * (1 - Math.exp(-dt * 14)); if (f.luft) { f.vy -= dt * 3.4; f.luft = Math.max(0, f.luft + f.vy * dt); } f.p = V.mul(f.d, f.h + f.luft); m.from = m.to = f.c; m.t = 1;
+  }
+  laufeDrin(dt) {
+    const m = this.m, r = m.r, Q = this.L.raum; if (!r || !Q) return; const [x, y] = this.richtung(), n = Math.hypot(x, y); if (r.hoch) { r.vy -= dt * 3; r.hoch = Math.max(0, r.hoch + r.vy * dt); } r.geht = n > .1; if (!r.geht) { if (this.sicht === 'ich' && !r.tu) r.f = this.lokal(this.blickF); return; }
+    if (r.tu) { r.tu = false; r.liegt = false; } const F = this.lokal(this.blickF || Q.v(r.f)), S = [F[1] * -1, F[0]], d = [F[0] * y + S[0] * x, F[1] * y + S[1] * x], s = dt * .6; let a = r.x + d[0] * s, b = r.z + d[1] * s; const frei = (a, b) => { const l = Math.hypot(a, b); return l < Q.ri || l < Math.hypot(r.x, r.z) || Math.hypot(a - Q.tuer.x, b - Q.tuer.z) < .16; }; if (!frei(a, b)) { const l = Math.hypot(a, b); a *= Q.ri / l; b *= Q.ri / l; } r.x = a; r.z = b; if (this.sicht === 'ich') r.f = F; else this.L.dreh(r, V.norm([d[0], 0, d[1]]).filter((_, i) => i !== 1), dt * 12);
+  }
+  lokal(w) { const Q = this.L.raum, a = V.dot(w, Q.X), b = V.dot(w, Q.Z), l = Math.hypot(a, b) || 1; return [a / l, b / l]; }
+  /** Was die Taste E hier bewirkt */
+  aktion() {
+    const m = this.m, L = this.L; if (!this.steuern || !m.frei) return null;
+    if (m.wo === 'drin') { const Q = L.raum, r = m.r; if (!Q || !r) return null; if (r.tu) return { text: 'Aufhören', tu: () => { r.tu = false; r.liegt = false; } }; const t = Math.hypot(r.x - Q.tuer.x, r.z - Q.tuer.z); let best = null, bd = .3; for (const p of Q.plaetze) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd) { bd = d; best = p; } } if (t < .2 && t < bd) return { text: 'Hinausgehen', tu: () => { const v = V.mul(Q.v(Q.tuer.f), -1); m.frei = null; L.heraus(m); this.v = v; } }; return best && { text: SM.TUN[best.id] || best.text[0].toUpperCase() + best.text.slice(1), tu: () => { Object.assign(r, { tu: true, p: best, x: best.x, z: best.z, f: [...best.f], liegt: best.pose === 'liegen', geht: false }); } }; }
+    const f = m.frei, nah = p => V.dist(f.p, p), h = L.ports.find(h => nah(h.mitte) < 1.05 || nah(h.tor) < .95); if (h) return { text: 'Mit der Fähre fliegen', tu: () => this.reiseziele(h) };
+    let t = null, bd = .62; for (const q of [f.c, ...L.p.cells[f.c].nb]) { const x = L.arbeit.find(a => a.c === q); if (!x) continue; const d = nah(L.tuerPunkt(x)); if (d < bd) { bd = d; t = x; } }
+    if (t) { const C = L.c, wer = L.folk.find(x => x !== m && x.orte[L.slot + 'heim'] === t.c), eigen = m.orte[L.slot + 'heim'] === t.c, arbeit = m.orte[L.slot + 'job'] === t.c, haus = C.kindAt(t.c, C.base(t.c)) === HAUS; return { text: eigen ? 'Nach Hause gehen' : arbeit || !haus ? `${SM.beruf(C, t.c).ort} betreten` : wer ? `Bei ${wer.name} vorbeischauen` : 'Haus betreten', tu: () => { m.frei = null; L.spur(m, [m.pos, L.tuerPunkt(t)], () => { L.phase(m, arbeit || !haus ? 'arbeit' : eigen ? 'heim' : 'bummel'); m.wo = 'drin'; m.c = t.c; m.r = null; L.raumAuf(t.c, haus && !arbeit ? 'wohnung' : SM.beruf(C, t.c).id); if (!L.raum) { L.heraus(m); return; } m.r = { x: L.raum.tuer.x, z: L.raum.tuer.z, f: [...L.raum.tuer.f], tu: false, t: 0, i: 0, q: null }; m.frei = { innen: true }; }); } }; }
+    const g = L.folk.find(x => x !== m && x.wo === 'draussen' && x.pos && nah(x.pos) < .55); return g ? { text: `${g.name} grüßen`, tu: () => { L.greet(g); this.G.audio.squeak(); this.api.sag(g); } } : null;
+  }
+  tu() { const a = this.aktion(); if (a) a.tu(); }
+  reiseziele(h) {
+    const L = this.L, box = this.$('#ziele'), K = L.K; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { box.hidden = true; const m = this.m; if (!m.frei) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); const i = L.folk.filter(x => x.wartet?.c === h.c).length % h.warten.length; Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.spur(m, [m.pos, h.warten[i]], () => { m.wartet = h; m.platzNr = i; }); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
+  }
+
+  /* ---------- Kamera ---------- */
+  vor(dt) { if (this.steuern) { this.greifZu(); const m = this.m; if (m.frei) m.wo === 'drin' ? this.laufeDrin(dt) : this.laufe(dt); } const m = this.m; m.versteckt = this.sicht === 'ich'; this.L.kabine = m.wo === 'schiff' && this.sicht === 'ich' ? m.schiff : null; }
+  /** Rückt die Kamera näher heran, wenn ein Haus oder der Boden im Weg ist */
+  frei(a, b, terminal) {
+    const C = this.L.c, P = C.p, n = 9; for (let i = 1; i <= n; i++) { const p = V.lerp(a, b, i / n), r = V.len(p), d = V.norm(p), c = P.nearest(d), top = C.topOf(c), l = Math.floor((r - P.R) / SM.H); if (!terminal && (this.L.ships.some(s => s.t > 7 && s.t < 18 && V.dist(a, s.h.mitte) > .62 && V.dist(p, V.mad(s.h.mitte, s.h.up, .3)) < .62) || this.L.ports.some(h => h.gross && V.dist(p, V.mad(h.tor, h.up, .62)) < .36))) return V.lerp(a, b, Math.max(.3, (i - 1) / n)); if (C.kindAt(c, C.base(c)) === HAFEN) continue; if (C.get(c, l) || (top >= 0 && l === top + 1 && C.kindAt(c, top) !== MARKT)) return V.lerp(a, b, Math.max(.12, (i - 1.3) / n)); } return b;
+  }
+  nach(dt) {
+    const m = this.m, L = this.L, G = this.G, P = L.p, ich = this.sicht === 'ich', Q = m.wo === 'drin' ? L.raum : null, ort = m.wo + (Q ? 'r' + Q.c : '') + this.sicht + L.slot + (m.wo === 'schiff' && m.schiff ? m.schiff.h.c : ''), schnitt = ort !== this.ort; this.ruhe += dt; if (!this.steuern && this.ruhe > 2.5) { this.yaw *= Math.exp(-dt * 1.5); this.pitch *= Math.exp(-dt * 1.5); }
+    if (schnitt) { if (this.ort) this.blende = 1; this.ort = ort; this.yaw = 0; this.pitch = 0; }
+    const dreh = (f, u, y, p) => { const a = V.norm(V.rot(f, u, y)), s = V.cross(a, u); return V.norm(V.rot(a, V.norm(s), p)); }, weich = (b, k) => { const o = this.b; if (schnitt || !o) this.b = b; else { const q = 1 - Math.exp(-dt * k); this.b = { ...b, eye: V.lerp(o.eye, b.eye, q), at: V.lerp(o.at, b.at, q), up: V.norm(V.lerp(o.up, b.up, q)) }; } G.blick = this.b; }; let wach = 1;
+    if (m.wo === 'schiff' && m.schiff?.pose) {
+      const q = m.schiff.pose, tief = clamp(V.len(q.p), 8, 60), k = m.schiff.h.gross ? 1 : 1.15; if (ich) { const e = V.mad(m.pos, q.up, .21), ziel = V.norm(V.mul(q.p, -1)), z = m.schiff.t < 6 ? .85 * smooth(6, 1, m.schiff.t) : 0, f = dreh(V.norm(V.lerp(q.f, V.dot(ziel, q.f) > .5 ? ziel : q.f, z)), q.up, this.yaw, this.pitch); G.blick = { eye: e, at: V.add(e, f), up: q.up, fov: 1.15, near: .02, far: 2500, ao: .2, dist: tief, lamp: [...V.add(V.mad(q.p, q.up, .66 * k), V.mul(q.f, -.1)), .35] }; }
+      else { const f = dreh(q.f, q.up, this.yaw + .35, -.28 + this.pitch), D = 1.6 + this.weit * .9, e0 = V.mad(V.mad(q.p, q.up, .4), f, -D), min = P.R + .7 + L.c.base(m.schiff.h.c), r = V.len(e0); weich({ eye: r < min ? V.mul(e0, min / r) : e0, at: V.mad(V.mad(q.p, q.up, .45), q.f, .5), up: q.up, fov: .95, near: .05, far: 2500, dist: tief }, 40); }
+      this.blickF = q.f;
+    } else if (Q && m.haltung && m.r) {
+      const q = m.haltung, Y = Q.Y, lamp = [...Q.w(...Q.lampe), m.phase === 'schlaf' && !m.frei ? .12 : m.h > 7.5 && m.h < 17.5 ? .3 : .75], liegt = q.f === Y || V.dot(q.f, Y) > .5; let F = q.F; if (this.steuern && m.frei) { if (schnitt || !this.blickR) this.blickR = F; F = V.tangent(V.rot(this.blickR, Y, this.yaw), Y); } else this.blickR = null; this.blickF = F;
+      if (ich) { const e = liegt ? V.add(V.mad(q.p, q.up, .2), V.mul(Y, .05)) : V.mad(V.mad(q.p, q.up, .22 * m.s), q.F, m.geht || (this.steuern && m.frei) ? .035 : -.07), w = this.steuern && m.frei ? 0 : this.yaw, f = liegt ? dreh(V.tangent(q.F, Y), Y, w, .55 + this.pitch) : dreh(V.tangent(F, Y), Y, w, -.12 + this.pitch); weich({ eye: e, at: V.add(e, f), up: Y, fov: 1.2, near: .012, far: 1500, ao: .08, lamp, dist: 1.5 }, 9); if (m.phase === 'schlaf' && liegt && !m.frei) wach = smooth(1.5, .4, m.r.t) + smooth(11.5, 13, m.r.t); }
+      else { const rx = V.dot(V.sub(q.p, Q.w(0, 0, 0)), Q.X), rz = V.dot(V.sub(q.p, Q.w(0, 0, 0)), Q.Z), l = Math.hypot(rx, rz); const selbst = this.steuern && m.frei; if (schnitt || !this.eck || (!selbst && l > .18)) { const w = Math.atan2(-rz, -rx) + .55; this.eck = [Math.cos(w), Math.sin(w)]; } const um = (e, w) => { const c = Math.cos(w), s = Math.sin(w); return [e[0] * c - e[1] * s, e[0] * s + e[1] * c]; }; let E = um(this.eck, this.yaw); if (selbst) { /* wer der Kamera zu nahe kommt, den lässt sie zur Seite hin vorbei */ const nah = (E[0] * rx + E[1] * rz) / (l || 1); if (l > .14 && nah > .1) { this.eck = um(this.eck, dt * 2.6 * nah * (E[0] * rz - E[1] * rx > 0 ? -1 : 1)); E = um(this.eck, this.yaw); } this.blickF = Q.v([-E[0], -E[1]]); } const R = Math.min(.56, Q.ri + .12); weich({ eye: Q.w(E[0] * R, clamp(.62 - this.pitch * .4, .25, .84), E[1] * R), at: V.lerp(V.mad(q.p, Y, .11), Q.w(0, .2, 0), .22), up: Y, fov: 1.15, near: .02, far: 1500, ao: .09, lamp, dist: 1.5 }, 2.6); }
+    } else if (m.wo === 'drin') { // ohne Innenraum bleibt die Kamera vor der Tür
+      const t = L.tuer(m.c); if (t) { const p = L.tuerPunkt(t), u = V.norm(p), a = V.tangent(V.sub(L.p.cells[t.out].dir, L.p.cells[t.c].dir), u); weich({ eye: V.add(V.mad(p, a, 1.7), V.mul(u, .8)), at: V.mad(p, u, .5), up: u, fov: .9, near: .03 }, 3); }
+    } else if (m.pos) {
+      const u = V.norm(m.pos); if (!m.frei) this.v = V.tangent(schnitt && m.f ? m.f : V.lerp(this.v, m.f || this.v, 1 - Math.exp(-dt * (ich ? 3.2 : 1.5))), u); if (!isFinite(this.v[0])) this.v = V.tangent([.3, .8, .5], u); const kopf = V.mad(m.pos, u, .2 * m.s), hafen = !m.frei && (m.spur || m.wartet) && L.ports.find(h => V.dist(m.pos, h.mitte) < 1.9), f = dreh(this.v, u, this.yaw, ich ? this.pitch : -.3 + this.pitch * .8); this.blickF = this.v;
+      if (ich) { const wipp = m.geht ? Math.sin(SM.now * 7) * .006 : 0, e = V.mad(V.mad(kopf, u, .02 + wipp), this.v, .04); weich({ eye: e, at: V.add(e, f), up: u, fov: 1.15, near: .02, far: 1500, ao: .4, dist: 6 }, 22); }
+      else if (hafen) { /* am Terminal steht die Kamera seitlich vor dem Tor: so sieht man die Fähre kommen */ const h = hafen, E = V.tangent(V.sub(h.tor, h.mitte), h.up), S = V.cross(h.up, E); const a = V.rot(E, h.up, .72 + this.yaw), g = V.mad(h.mitte, h.up, .3), auge = V.add(V.mad(h.mitte, a, 1.35 + this.weit * .62), V.mul(h.up, .85 - this.pitch)), e = this.frei(g, auge, true); weich({ eye: e, at: V.mad(V.lerp(m.pos, h.mitte, .4), u, .3), up: u, fov: .95, near: .03, far: 1500, ao: .5, dist: 6 }, 3); }
+      else { const a = V.mad(kopf, u, .08); let e = this.frei(a, V.mad(a, f, -this.weit)); const min = P.R + P.height(V.norm(e), P.nearest(e)) + .14; if (V.len(e) < min) e = V.mul(V.norm(e), min); weich({ eye: e, at: V.mad(a, this.v, .15), up: u, fov: .95, near: .03, far: 1500, ao: .5, dist: 6 }, m.frei ? 12 : 6); }
+    }
+    if (this.blende > 0 && !schnitt) this.blende = Math.max(0, this.blende - Math.min(dt, .1) * 1.6); this.$('#schnitt').style.opacity = smooth(0, 1, this.blende || 0).toFixed(3); this.$('#lid').style.opacity = (1 - clamp(wach)) * .94; this.anzeige();
+  }
+  /** Sonnenstand nach der Uhr des Mooslings: Wer aufsteht, sieht den Morgen */
+  licht(dt) {
+    const m = this.m, u = m.wo === 'schiff' && m.schiff ? m.schiff.h.up : m.pos ? V.norm(m.pos) : this.L.p.cells[m.from].dir, a = (m.h - 6) / 12 * Math.PI, O = V.tangent([.35, .12, .93], u), N = V.cross(u, O), hoch = Math.sin(a), z = V.norm(V.add(V.mul(O, Math.cos(a)), V.add(V.mul(u, hoch * (hoch > 0 ? .9 : .6) + .06), V.mul(N, .45)))); const w = this.welt === this.L; this.welt = this.L; this.star = this.star && w ? V.norm(V.lerp(this.star, z, 1 - Math.exp(-dt * .9))) : z; if (!isFinite(this.star[0])) this.star = z; return this.star;
+  }
+  anzeige() {
+    const m = this.m, L = this.L, s = (id, t) => { if (this.text[id] !== t) { this.text[id] = t; this.$(id).textContent = t; } }, min = Math.floor(m.h * 12) * 5; s('#pov-uhr', `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`);
+    const a = this.aktion(); s('#pov-tut', this.steuern ? m.frei ? 'hört auf dich' : m.wo === 'schiff' || m.wartet || m.phase === 'reise' ? L.tut(m) : 'gleich übernimmst du' : L.tut(m)); s('#pov-tun-text', a?.text || ''); const b = this.$('#pov-tun'); if (b.hidden === !!a) b.hidden = !a;
+    if (m.wo === 'drin' && L.raum && L.raum.art === 'wohnung' && !this.warZuhause) { this.warZuhause = true; this.api.entdeckt('zuhause'); } if (m.phase === 'schlaf' && m.r?.tu && !this.warSchlaf) { this.warSchlaf = true; this.api.entdeckt('feierabend'); }
+  }
+};
+SM.TUN = { bett: 'Hinlegen', bad: 'Waschen', kueche: 'Kochen', tisch: 'Hinsetzen und essen', lesen: 'Lesen', fenster: 'Hinausschauen', pflanze: 'Blumen gießen' };
+/** Kleines Porträt für Anzeige und Liste */
+SM.moosBild = c => { const f = k => `rgb(${c.map(x => Math.round(clamp(x * k) * 255)).join()})`; return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 12v-5M24 8c-2-5-7-5-9-4 1 4 5 6 9 4ZM24 8c2-5 7-5 9-4-1 4-5 6-9 4Z" fill="#6fbf86" stroke="#4f9c79" stroke-width="1.500"/><path d="M24 11c9 0 14 10 14 20 0 9-5 13-14 13s-14-4-14-13c0-10 5-20 14-20Z" fill="${f(1)}"/><path d="M10.500 33q13.500 5 27 0v4q-13.500 5-27 0Z" fill="#ff6b62"/><circle cx="19" cy="25" r="2.300" fill="#39375c"/><circle cx="29" cy="25" r="2.300" fill="#39375c"/><circle cx="15" cy="29" r="2" fill="#f2a0b4"/><circle cx="33" cy="29" r="2" fill="#f2a0b4"/></svg>`; };

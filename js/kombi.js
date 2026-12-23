@@ -21,7 +21,7 @@ SM.CRAFTS = [
   ['Hofastronom', 'Milchmühle', 'Mondbasar', 'Mondblumenhaus', 'Traumkarussell'], ['Waffenschmiede', 'Mühlenbäckerei', 'Garküche', 'Chilihaus', 'Feuerspucker'], ['Burgtöpferei', 'Lehmmühle', 'Krughandel', 'Setzlingshaus', 'Wurfbude'], ['Schatzkammer', 'Kornkammer', 'Gewürzstand', 'Sonnenblumenhaus', 'Goldregen'],
   ['Burggärtnerei', 'Ölmühle', 'Kräuterstand', 'Samenbank', 'Irrgarten'], ['Burgbrunnen', 'Papiermühle', 'Fischstand', 'Seerosenhaus', 'Wasserbahn'], ['Minnesänger', 'Klangmühle', 'Straßenmusik', 'Singende Blumen', 'Drehorgel'], ['Nachtwache', 'Geistermühle', 'Nachtmarkt', 'Leuchtgarten', 'Geisterbahn'],
 ];
-const SPECIAL_COL = [0, 6, 3, 2, 4, 1]; // Grundfarbe je Bauart, solange kein Haus daneben steht
+const SPECIAL_COL = [0, 6, 3, 2, 4, 1, 5]; // Grundfarbe je Bauart, solange kein Haus daneben steht
 
 /* ---------- Kleine Zeichen der acht Haustypen, etwa .6 hoch ---------- */
 const turned = (m, f) => { f(); m.push([0, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, -1]); f(); m.pop(); };
@@ -93,7 +93,7 @@ Object.assign(SM.Colony.prototype, {
     const { cells, N } = this.p, L = this.L; this.gid = new Int16Array(N).fill(-1); this.gs = new Uint32Array(N); this.crown = new Array(N).fill(''); this.mixAt = new Uint8Array(N); this.mate = new Uint8Array(N); this.mst = new Uint8Array(N); this.gable = new Uint8Array(N); this.arc = new Uint8Array(N); this.terr = new Uint8Array(N); this.rg = new Int16Array(N * L); this.tint = new Uint8Array(N); this.kin = new Map(); this.fac.fill(0);
     const hut = c => alone(c) === HAUS, groups = [];
     /* Spezialgebäude nehmen die Farbe eines Hauses nebenan an */
-    for (let k = BURG; k <= RUMMEL; k++) flood(c => this.topOf(c) >= 0 && !hut(c) && cells[c].nb.length && this.kindAt(c, this.topOf(c)) === k, () => true, Q => { let best = 2, t = SPECIAL_COL[k]; for (const c of Q) for (const q of cells[c].nb) if (hut(q)) { const h = hash(c, q, 95); if (h < best) { best = h; t = this.hue(q, this.base(q)); } } for (const c of Q) this.tint[c] = t; });
+    for (let k = BURG; k <= HAFEN; k++) flood(c => this.topOf(c) >= 0 && !hut(c) && cells[c].nb.length && this.kindAt(c, this.topOf(c)) === k, () => true, Q => { let best = 2, t = SPECIAL_COL[k]; for (const c of Q) for (const q of cells[c].nb) if (hut(q)) { const h = hash(c, q, 95); if (h < best) { best = h; t = this.hue(q, this.base(q)); } } for (const c of Q) this.tint[c] = t; });
     flood(hut, (a, b) => this.gf(a) === this.gf(b), Q => {
       const n = Q.length, a = Q.reduce((x, y) => hash(x, 83) < hash(y, 83) ? x : y), big = n > 6;
       /* Kleine Gruppen entwickeln sich mit jedem Anbau neu, große nur noch in Sprüngen */
@@ -114,7 +114,7 @@ Object.assign(SM.Colony.prototype, {
     /* Mischungen: je Berührung zweier Gruppen eine */
     const touch = new Map(), lone = t => t && !['garden', 'hip', 'glass', 'eigen'].includes(t);
     for (const G of groups) for (const c of G.Q) for (const q of cells[c].nb) {
-      const k = alone(q); if (k < 0 || (k === HAUS && this.gid[q] === G.a) || (k === HAUS && this.gid[q] < G.a)) continue; if (k === HAUS && this.hue(q, this.base(q)) === G.hue) continue; const key = k === HAUS ? G.a + '+' + this.gid[q] : G.a + 'k' + k; if (!touch.has(key)) touch.set(key, []); touch.get(key).push([c, q, k]);
+      const k = alone(q); if (k < 0 || k === HAFEN || (k === HAUS && this.gid[q] === G.a) || (k === HAUS && this.gid[q] < G.a)) continue; if (k === HAUS && this.hue(q, this.base(q)) === G.hue) continue; const key = k === HAUS ? G.a + '+' + this.gid[q] : G.a + 'k' + k; if (!touch.has(key)) touch.set(key, []); touch.get(key).push([c, q, k]);
     }
     for (const list of touch.values()) {
       list.sort((x, y) => hash(x[0], x[1], 88) - hash(y[0], y[1], 88)); const [c0, q0, k] = list[0], ha = this.hue(c0, this.base(c0)), hb = this.hue(q0, this.base(q0)), seed = hash(this.gs[c0] + this.gs[q0], 89), id = k === HAUS ? mixId(ha, hb) + 1 : CRAFT + (k - 1) * 8 + ha;
@@ -168,6 +168,6 @@ Object.assign(SM.Colony.prototype, {
 SM.DISCOVERIES.unshift(
   ['Wuchs', SM.TYPES.flatMap((T, h) => T.grow.map((n, z) => ['e' + h + z, n, `${['Zwei', 'Drei', 'Vier bis sechs', 'Sieben oder mehr'][z]} Häuser vom Typ ${T.name} nebeneinander.`]))],
   ['Mischungen', [...SM.TYPES.flatMap((A, a) => SM.TYPES.slice(a + 1).map((B, i) => ['m' + (mixId(a, a + 1 + i) + 1), SM.MIXES[mixId(a, a + 1 + i)], `${A.name} trifft ${B.name}, nebeneinander oder gestapelt.`])), ['m' + RAINBOW, 'Regenbogenturm', 'Ein freier Turm aus vier Haustypen.']]],
-  ['Nachbarschaft', SM.KINDS.slice(1).flatMap((K, k) => SM.TYPES.map((T, h) => ['m' + (CRAFT + k * 8 + h), SM.CRAFTS[h][k], `${T.name} neben ${['einer Burg', 'einer Mühle', 'einem Markt', 'einem Gewächshaus', 'einem Rummel'][k]}.`]))],
+  ['Nachbarschaft', SM.KINDS.slice(1, HAFEN).flatMap((K, k) => SM.TYPES.map((T, h) => ['m' + (CRAFT + k * 8 + h), SM.CRAFTS[h][k], `${T.name} neben ${['einer Burg', 'einer Mühle', 'einem Markt', 'einem Gewächshaus', 'einem Rummel'][k]}.`]))],
 );
 SM.ALL_FINDS = SM.DISCOVERIES.flatMap(g => g[1]);

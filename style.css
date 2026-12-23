@@ -63,3 +63,22 @@ dialog::backdrop{background:#0d0c2ba6}dialog header{display:flex;justify-content
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
 @media (max-width:360px){.tools button{min-width:44px;padding-inline:4px}.tools.small button{min-width:38px}}
 @media (max-width:760px){#side button{width:min(44px,10.8vw)}#dock .tools:not(.small) button{min-width:min(58px,14vw)}#dock .tools.small{padding-left:4px}#dock .tools.small button{width:32px;min-width:32px;padding-inline:3px}#choices button{min-width:36px;padding:0 7px!important}#choices button[aria-checked=true]{padding-right:10px!important}}
+
+
+/* Bewohner begleiten */
+#schnitt,#lid{position:fixed;inset:0;pointer-events:none;background:#141433;opacity:0}#lid{background:#0b0a22}
+.folgt .ui{opacity:0;pointer-events:none;visibility:hidden}.folgt #say{display:none}.folgt.steuert #say{display:block}
+#pov{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;max-width:calc(100vw - 16px);pointer-events:none}#pov button{pointer-events:auto}
+#pov .karte{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:26px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#pov-bild{flex:none}#pov-bild svg{width:46px;height:46px;stroke:none}#pov .wer{width:270px;line-height:1.3;min-width:0}#pov-name{font-size:17px}#pov-uhr{color:var(--moss);font-variant-numeric:tabular-nums;font-size:15px;margin-left:4px}#pov-tut{display:block;font-size:14px;color:var(--soft)}
+#pov-zurueck,#pov-vor{width:36px;height:48px;display:grid;place-items:center;color:var(--soft)}#pov-zurueck:hover,#pov-vor:hover,.knoepfe button:hover{background:#ffffff12;color:var(--ink)}
+.knoepfe{display:flex;gap:2px;border-left:1px solid var(--line);padding-left:6px}.knoepfe button{min-width:62px;height:56px;display:grid;justify-items:center;align-content:center;gap:1px;font-size:12px;color:var(--soft);border-radius:18px;transition:background .15s,color .15s}.knoepfe button[aria-pressed=true]{background:var(--moss);color:#173a35;font-weight:700}
+#pov-hilfe{font-size:14px;text-shadow:0 1px 3px #0c0b28,0 0 14px #0c0b28;text-align:center}
+#pov-tun,#einladung{display:flex;align-items:center;gap:10px;background:#f8f1e4;color:#322c58;font-weight:700;border-radius:99px;padding:9px 20px 9px 10px;box-shadow:0 6px 24px #0c0b2866}#pov-tun:hover,#einladung:hover{background:#fff}kbd{font:inherit;display:grid;place-items:center;min-width:28px;height:28px;border-radius:9px;background:#322c58;color:#f8f1e4}
+#einladung{position:fixed;left:50%;bottom:200px;transform:translateX(-50%)}#einladung svg{width:34px;height:34px;stroke:none}
+#ziele{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:22px}#ziele b{width:100%;text-align:center}#ziele button{padding:9px 16px;background:#ffffff1c}#ziele button:hover{background:var(--moss);color:#173a35}
+#stick{display:none;position:fixed;width:112px;height:112px;border-radius:50%;background:#1d1c4799;border:1px solid var(--line);touch-action:none;pointer-events:auto}#stick i{position:absolute;inset:34px;border-radius:50%;background:var(--moss)}
+#leute ul{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}#leute li button{width:100%;height:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:18px;background:#ffffff0a;line-height:1.3}#leute li button:hover{background:#ffffff18}#leute li svg{width:46px;height:46px;stroke:none;flex:none}#leute li b,#leute li span,#leute li small{display:block}#leute li span{font-size:14.5px;color:var(--soft)}#leute li small{font-size:13px;color:var(--moss)}#leute footer{margin-top:14px;color:var(--soft);font-size:14.5px}
+body[data-device=touch] kbd{display:none}body[data-device=touch] #pov-tun{padding-left:20px}
+@media (max-width:760px){#pov{width:calc(100vw - 16px)}#pov .karte{flex-wrap:wrap;width:100%;justify-content:center}#pov .wer{flex:1;width:auto}.knoepfe{width:100%;justify-content:space-around;border:0;border-top:1px solid var(--line);padding:4px 0 0}.knoepfe button{height:50px}#pov-hilfe{font-size:13px}#einladung{bottom:240px}}
+body[data-device=touch].steuert #stick{display:block;left:6px;bottom:100%;margin-bottom:10px;position:absolute}

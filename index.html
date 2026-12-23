@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Sternmoos</title>
+<title>Sternmoos Reisen</title>
 <meta name="description" content="Ein gemütliches Bauspiel auf einem winzigen Mond. Setz Häuser, zieh Wege, und schau zu, wie alles zusammenwächst.">
 <meta name="theme-color" content="#141433">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="intro">
 <canvas id="view" tabindex="0" aria-label="Dein Mond. Klicken baut, Ziehen bewegt ihn."></canvas>
@@ -29,6 +29,7 @@
     <symbol id="k-markt" viewBox="0 0 24 24"><path d="M4 10 6 4h12l2 6zM4 10a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 10M6 13v7h12v-7M6 16.500h12"/></symbol>
     <symbol id="k-glas" viewBox="0 0 24 24"><path d="M4 20v-8a8 8 0 0 1 16 0v8zM4 13h16M12 4v16"/></symbol>
     <symbol id="k-rummel" viewBox="0 0 24 24"><path d="M12 3v3M3 13q8-2 9-7 1 5 9 7zM5 13v7h14v-7M10 20l2-5 2 5"/></symbol>
+    <symbol id="k-hafen" viewBox="0 0 24 24"><path d="M12 3c3 2.500 4 5.500 4 8.500L18 15h-3.500l-1 2h-3l-1-2H6l2-3.500C8 8.500 9 5.500 12 3zM4 21h16M12 9.500h.01"/></symbol>
     <symbol id="w-1" viewBox="0 0 24 24"><use href="#i-path"/></symbol>
     <symbol id="w-2" viewBox="0 0 24 24"><path d="M9.500 20 11 5M14.500 20 13 5M5 20v-5M19 20v-5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="12" r="3"/></symbol>
     <symbol id="w-3" viewBox="0 0 24 24"><path d="M7 21 10 3M17 21 14 3M6 18h12M7 13h10M8 8h8"/></symbol>
@@ -55,6 +56,12 @@
     <symbol id="i-right" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.700-6M20 4v5h-5"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M8 7l4-4 4 4M5 12v8h14v-8"/></symbol>
+    <symbol id="i-leute" viewBox="0 0 24 24"><path d="M9 8.500c3.300 0 5 3.500 5 6.500s-2 4.500-5 4.500S4 18 4 15s1.700-6.500 5-6.500zM9 8.500V6M9 6q-2.500 0-3-2 2.500-.500 3 2 .500-2.500 3-2-.500 2-3 2M7.500 13.500h.01M10.500 13.500h.01M15 10.500c3.200-.500 5 2.200 5 5 0 2.500-1.500 4-4 4"/></symbol>
+    <symbol id="i-auge" viewBox="0 0 24 24"><path d="M2.500 12.500C5 8 8.300 6 12 6s7 2 9.500 6.500C19 17 15.700 19 12 19s-7-2-9.500-6.500z"/><circle cx="12" cy="12.500" r="3"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><rect x="2.500" y="7" width="19" height="11" rx="5.500"/><path d="M8 10.500v4M6 12.500h4M15.500 13.500h.01M18 11.500h.01"/></symbol>
+    <symbol id="i-tempo" viewBox="0 0 24 24"><path d="m4 6 7 6-7 6zM12.500 6l7 6-7 6z"/></symbol>
+    <symbol id="i-vor" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-rueck" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3.600"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </g></defs></svg>
@@ -70,6 +77,7 @@
   <button data-act="book" title="Entdeckungen"><svg><use href="#i-book"/></svg><b id="count">0</b></button>
   <button data-act="more" title="Mehr" aria-label="Mehr" aria-expanded="false" aria-controls="more"><svg><use href="#i-more"/></svg></button>
   <div id="more">
+    <button data-act="leute" title="Bewohner (M)"><svg><use href="#i-leute"/></svg></button>
     <button data-act="time" title="Tageszeit (T)"><svg><use href="#i-auto"/></svg></button>
     <button data-act="look" title="Blick einstellen (C)" aria-expanded="false" aria-controls="look"><svg><use href="#i-look"/></svg></button>
     <button data-act="world" title="Monde"><svg><use href="#i-world"/></svg></button>
@@ -109,10 +117,31 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="say" aria-hidden="true"></div>
 
+<div id="schnitt" aria-hidden="true"></div><div id="lid" aria-hidden="true"></div>
+<button id="einladung" class="ui" hidden><i></i><span></span></button>
+<section id="pov" aria-label="Begleitung" hidden>
+  <button id="pov-tun" hidden><kbd>E</kbd><span id="pov-tun-text"></span></button>
+  <div id="ziele" role="group" aria-label="Reiseziele" hidden></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div class="karte">
+    <button id="pov-zurueck" title="Vorheriger Moosling" aria-label="Vorheriger Moosling"><svg><use href="#i-rueck"/></svg></button>
+    <i id="pov-bild"></i><div class="wer"><b id="pov-name"></b> <time id="pov-uhr"></time><span id="pov-tut" role="status"></span></div>
+    <button id="pov-vor" title="Nächster Moosling (N)" aria-label="Nächster Moosling"><svg><use href="#i-vor"/></svg></button>
+    <div class="knoepfe">
+      <button id="pov-sicht" title="Durch die Augen sehen (V)"><svg><use href="#i-auge"/></svg><span>Augen</span></button>
+      <button id="pov-hand" title="Selbst steuern (Eingabetaste)"><svg><use href="#i-hand"/></svg><span>Steuern</span></button>
+      <button id="pov-tempo" title="Zeit schneller laufen lassen (T)"><svg><use href="#i-tempo"/></svg><span>Schneller</span></button>
+      <button id="pov-ende" title="Zurück zum Mond (Esc)"><svg><use href="#i-close"/></svg><span>Ende</span></button>
+    </div>
+  </div>
+  <p id="pov-hilfe"></p>
+</section>
+
+<dialog id="leute"><header><h2>Bewohner</h2><button class="x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></header><p></p><ul></ul><footer hidden>Noch gibt es hier keinen Raumhafen. Du findest ihn unter Spezial, dann können sie zu anderen Monden pendeln.</footer></dialog>
 <dialog id="book"><header><h2>Entdeckungen</h2><button class="x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></header><p>Alles richtet sich nach seiner Umgebung. Probier aus, was passiert.</p><div id="finds"></div></dialog>
 <dialog id="worlds"><header><h2>Monde</h2><button class="x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></header><p>Jeder Mond merkt sich seine eigene Siedlung.</p><ul></ul><footer><button id="reset" class="quiet">Diesen Mond neu beginnen</button></footer></dialog>
 <dialog id="fail"><h2>Hier fehlt WebGL 2</h2><p>Sternmoos braucht einen Browser mit WebGL 2 und eingeschalteter Grafikbeschleunigung.</p></dialog>
 
-<script src="js/math.js?v=21"></script><script src="js/planet.js?v=21"></script><script src="js/props.js?v=21"></script><script src="js/colony.js?v=21"></script><script src="js/buildings.js?v=21"></script><script src="js/nature.js?v=21"></script><script src="js/kombi.js?v=21"></script><script src="js/renderer.js?v=21"></script><script src="js/audio.js?v=21"></script><script src="js/life.js?v=21"></script><script src="js/main.js?v=21"></script>
+<script src="js/math.js?v=22"></script><script src="js/planet.js?v=22"></script><script src="js/props.js?v=22"></script><script src="js/colony.js?v=22"></script><script src="js/buildings.js?v=22"></script><script src="js/nature.js?v=22"></script><script src="js/hafen.js?v=22"></script><script src="js/kombi.js?v=22"></script><script src="js/raum.js?v=22"></script><script src="js/renderer.js?v=22"></script><script src="js/audio.js?v=22"></script><script src="js/life.js?v=22"></script><script src="js/alltag.js?v=22"></script><script src="js/begleiten.js?v=22"></script><script src="js/main.js?v=22"></script>
 </body>
 </html>

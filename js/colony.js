@@ -168,7 +168,7 @@ SM.Colony = class {
     this.puffs.set(c, []); this.spin.set(c, []); this.more.set(c, []); this.pickTris[c] = [];
     for (let l = 0; l < this.L; l++) {
       m.level = g.level = l;
-      const v = this.get(c, l); if (v) { this[['module', 'burg', 'muehle', 'markt', 'glas', 'rummel'][v - 1 >> 3]](m, g, c, l); this.addPick(c, l); }
+      const v = this.get(c, l); if (v) { this[['module', 'burg', 'muehle', 'markt', 'glas', 'rummel', 'hafen'][v - 1 >> 3]](m, g, c, l); this.addPick(c, l); }
       else if (this.bridge(c, l) >= 0) this.buildBridge(m, g, c, l, this.bridge(c, l));
     }
     m.level = g.level = 0; const court = this.courtyard(c);

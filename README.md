@@ -1,10 +1,32 @@
-# Sternmoos
+# Sternmoos Reisen
+
+Ein Fork von [Sternmoos](https://github.com/markus-aelfy/sternmoos). Neu sind der Alltag der Mooslinge, Raumhäfen mit Fähren zwischen den Monden und ein Begleitmodus, in dem du jemandem durch den Tag folgst oder ihn selbst steuerst.
 
 Ein gemütliches Bauspiel auf einem winzigen Mond. Du baust Häuser, Burgen, Mühlen, Märkte, Gewächshäuser und Rummel, ziehst Wege und formst Hügel, Seen und Flüsse. Der Mond kreist in einem kleinen Sonnensystem mit Stern, Ringplanet und Nachbarwelten.
 
 Im Mittelpunkt stehen Kombinationen. Es gibt acht Haustypen mit eigenem Wesen: Gleiche wachsen in vier Stufen zu etwas Größerem zusammen (Backstube, Schmiede, Brauhaus …), zwei verschiedene ergeben etwas Drittes (28 Mischungen vom Teehaus bis zur Hexenstube), auch gestapelt. Burg, Mühle, Markt, Gewächshaus und Rummel gibt es in je einer Art. Sie übernehmen die Farben ihrer Nachbarn, und neben jedem Haustyp entsteht ein eigenes Handwerk. Form, Dach und Fassade würfeln sich beim Anbauen neu.
 
 Auch sonst richtet sich alles nach der Umgebung: Dächer wachsen zusammen, Burgen bekommen Tore und Zugbrücken, Wege werden zu Gassen, Treppen oder Stegen. Wo gebaut wird, erwacht der Mond.
+
+## Alltag, Reisen und Begleiten
+
+Jeder Moosling hat eine Wohnung und eine Arbeit. Er schläft, frühstückt, geht zur Arbeit, spaziert danach herum und kehrt abends heim. Manche arbeiten auf einem anderen Mond und pendeln.
+
+**Raumhafen:** Unter *Spezial* gibt es ein Terminal, an dem Fähren landen. Auch die einfachen Landeplätze größerer Siedlungen werden angeflogen. Auf Monden, auf denen du noch nichts gebaut hast, steht ein Vorposten. Gespeichert wird er erst, wenn du dort etwas baust.
+
+**Begleiten:** Klick einen Moosling an oder öffne *Bewohner* hinter den drei Punkten (`M`). Die Kamera folgt ihm durch die Stadt, in seine Wohnung, zur Arbeit und in der Fähre bis auf den anderen Mond. Die Sonne richtet sich dabei nach seiner Uhr.
+
+| Taste | Wirkung |
+|---|---|
+| `V` | über der Schulter oder durch die Augen |
+| `Eingabe` | selbst steuern oder wieder loslassen |
+| `WASD`, Pfeile | laufen, `Umschalt` rennt, Leertaste hüpft |
+| `E` | Tür öffnen, etwas benutzen, grüßen, Fähre nehmen |
+| `T` / `N` | Zeit schneller / nächster Moosling |
+| Ziehen, Mausrad | umsehen, Abstand |
+| `Esc` | zurück zum Mond |
+
+Auf Touchgeräten erscheint beim Steuern ein kleiner Stick.
 
 ## Starten
 
@@ -26,11 +48,9 @@ Bei *Wege* und *Land* malt Ziehen, am Bildrand rollt der Mond dabei mit. Wer auf
 
 Tastatur, alles optional: Pfeiltasten oder `WASD` bewegen, `Umschalt` mit `↑` `↓` neigt, `Q` `E` dreht, `+` `-` zoomt. `B` Haus, `P` Wege, `L` Land, `G` Spezialgebäude, `R` Würfeln, `X` Abriss, `1` bis `8` Haustyp, `Z` `Y` Rückgängig und Wiederholen, `C` Blick-Regler, `0` Blick zurücksetzen, `T` Tageszeit, `F` Foto.
 
-Jeder der vier Monde speichert seine Siedlung im Browser. Der Teilen-Knopf packt die ganze Siedlung in einen Link.
+Jeder der vier Monde speichert seine Siedlung im Browser. Siedlungen aus dem Original werden beim ersten Start übernommen, das Original bleibt unverändert. Der Teilen-Knopf packt die ganze Siedlung in einen Link.
 
 ## Veröffentlichung
-
-Online spielen: https://markus-aelfy.github.io/sternmoos/
 
 Jeder Push auf `main` wird automatisch geprüft und danach über GitHub Pages veröffentlicht (`.github/workflows/deploy.yml`). Schlägt die Prüfung fehl, bleibt die bisherige Fassung online. Pull Requests werden nur geprüft.
 
@@ -46,7 +66,11 @@ Jeder Push auf `main` wird automatisch geprüft und danach über GitHub Pages ve
 | `js/nature.js` | Wege, Bewuchs, Speicherformat, Entdeckungen und ihre Modelle |
 | `js/kombi.js` | Haustypen, Wuchs, Mischungen und Nachbarschaft |
 | `js/renderer.js` | WebGL-2-Renderer und Shader |
-| `js/life.js` | Mooslinge, Mondbahn, Tiere, Frachter, Wolken, Funken |
+| `js/life.js` | Bewegung der Mooslinge, Mondbahn, Tiere, Wolken, Funken |
+| `js/alltag.js` | Tagesablauf, Wegfindung, Fährverkehr, Buchhaltung über alle Monde |
+| `js/begleiten.js` | Begleitkamera, Selbststeuern, Anzeige |
+| `js/hafen.js` | Raumhafen, Fähre, Kabine, Handdinge |
+| `js/raum.js` | Wohnungen und Arbeitsplätze von innen |
 | `js/audio.js` | Live erzeugte Musik und Klänge |
 | `js/main.js` | Spielablauf, Kamera, Eingabe, Oberfläche |
 

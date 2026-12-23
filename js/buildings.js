@@ -5,9 +5,9 @@ SM.KINDS = [
   { id: 'haus', name: 'Haus' }, { id: 'burg', name: 'Burg' }, { id: 'muehle', name: 'Mühle' },
   { id: 'markt', name: 'Markt' }, { id: 'glas', name: 'Gewächshaus' }, { id: 'rummel', name: 'Rummel' },
 ];
-const HAUS = 0, BURG = 1, MUEHLE = 2, MARKT = 3, GLAS = 4, RUMMEL = 5;
+const HAUS = 0, BURG = 1, MUEHLE = 2, MARKT = 3, GLAS = 4, RUMMEL = 5, HAFEN = 6;
 /** Bauarten mit offenen oder gläsernen Wänden verschmelzen nur mit ihresgleichen */
-const GROUP = [0, 0, 0, 3, 4, 5];
+const GROUP = [0, 0, 0, 3, 4, 5, 6];
 
 /** gestreiftes Zeltdach */
 function tent(m, r, y0, y1, ca, cb, n = 14, sag = .42) {

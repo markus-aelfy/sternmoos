@@ -2,18 +2,20 @@
 'use strict';
 
 (() => {
-  const $ = s => document.querySelector(s), canvas = $('#view'), store = { get(k) { try { return localStorage.getItem('sternmoos.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sternmoos.' + k, v); } catch { } } };
+  const $ = s => document.querySelector(s), canvas = $('#view'), /* Eigener Speicherplatz. Siedlungen aus dem Original werden übernommen, dort aber nie verändert. */
+    store = { get(k) { try { return localStorage.getItem('sternmoos-reisen.' + k) ?? localStorage.getItem('sternmoos.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sternmoos-reisen.' + k, v); } catch { } } };
   let R; try { R = new SM.Renderer(canvas); } catch (e) { console.error(e); $('#fail').showModal(); return; }
   const audio = new SM.Audio(), now0 = performance.now(); SM.now = 0;
   const G = SM.game = { R, audio, tool: 'build', color: 1, wayT: 1, special: 2, land: 'up', undo: [], redo: [], time: 'auto', sunA: .9, slot: null, colony: null, life: null, births: new Map(), found: new Set(JSON.parse(store.get('found') || '[]')), playing: false };
   const cam = G.cam = { f: [0, 0, 1], u: [0, 1, 0], zoom: .9, zoomT: .75, pitch: null, pitchT: null, high: 0, highT: 0, om: [0, 0, 0], acc: [0, 0, 0], anchor: null, spin: 0, mx: 0, my: 0, rv: 0, bump: 0 };
 
+  const K = G.kosmos = new SM.Kosmos(store);
   /* ---------- Welt laden und verändern ---------- */
   function load(colony, slot) {
-    G.colony = colony; G.slot = slot; G.undo = []; G.redo = []; G.births.clear(); R.setPlanet(colony.p); G.life = new SM.Life(colony); R.ghost.count = 0; hover = null;
+    if (G.folge && !K.springt) G.folge.stop(true); if (G.life) G.life.tot = true; if (G.life?.raum) G.life.raumZu(); K.betritt(slot, colony); G.colony = colony; G.slot = slot; G.undo = []; G.redo = []; G.births.clear(); R.setPlanet(colony.p); G.life = new SM.Life(colony, slot, K, R); R.ghost.count = 0; hover = null;
     late.clear(); colony.changed(); for (let c = 0; c < colony.p.N; c++) R.setCell(c, colony.buildCell(c)); G.life.survey();
     colony.p.cells.forEach((_, c) => { R.cellData.set([colony.life[c], colony.warm[c], soil(colony, c), colony.p.cells[c].pond], c * 4); }); G.settled = false;
-    environment(false); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); buttons();
+    environment(false); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); audio.rausch(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); };
     window.onresize?.(); dawn();
   }
   /** Wie stark der Boden festgetreten oder umgegraben ist */
@@ -47,6 +49,7 @@
   /* ---------- Entdeckungen ---------- */
   const queue = []; let toasting = false;
   function discover() { if (!G.playing) return; const names = new Map(SM.ALL_FINDS.map(d => [d[0], d])); for (const k of new Set(G.colony.found.values())) if (names.has(k) && !G.found.has(k)) { G.found.add(k); queue.push(names.get(k)); } store.set('found', JSON.stringify([...G.found])); $('#count').textContent = G.found.size || ''; if (!toasting) toast(); }
+  const entdeckt = k => { if (!G.playing || G.found.has(k)) return; G.colony.note(k, 0); discover(); };
   function toast() { if (queue.length > 3) { const n = queue.length; queue.length = 0; toasting = true; audio.discover(); show(`${n} Entdeckungen`, 'Alle stehen in deinem Buch.'); setTimeout(toast, 3400); return; } const d = queue.shift(); if (!d) { toasting = false; return; } toasting = true; audio.discover(); show(d[1], `Entdeckung ${G.found.size - queue.length} von ${SM.ALL_FINDS.length}`); setTimeout(toast, 3400); }
   let toastT; function show(a, b = '') { const t = $('#toast'); t.replaceChildren(Object.assign(document.createElement('b'), { textContent: a }), ...(b ? [Object.assign(document.createElement('span'), { textContent: b })] : [])); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2700); }
   function hints() {
@@ -73,6 +76,10 @@
   function resetLook() { cam.pitchT = null; cam.highT = 0; mouse.dirty = true; saveLook(); }
   try { const [a, b] = JSON.parse(store.get('blick')) || []; if (Number.isFinite(a)) cam.pitchT = clampTo(a, 0, FLAT); if (Number.isFinite(b)) cam.highT = clampTo(b, 0, TOP); } catch { }
   function camera() {
+    if (G.blick) { // freie Kamera: { eye, at, up, fov, near, far, ao, lamp, dist }
+      const b = G.blick, proj = M4.persp(b.fov || .9, innerWidth / innerHeight, b.near || .02, b.far || 1500), vp = M4.mul(proj, M4.look(b.eye, b.at, b.up));
+      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp }; return;
+    }
     const P = G.colony.p, asp = innerWidth / innerHeight, z = cam.zoom, s = smooth(.5, 1, z), fit = (P.R + 3.5) / Math.sin(FOV / 2) / Math.min(1, asp * (asp < 1 ? .95 : 1)), dist = 12.5 * Math.pow(fit / 12.5, z), tilt = cam.pitch ??= autoPitch(z), rf = mix(P.R + 1, 0, s) + cam.high;
     const lift = document.body.classList.contains('intro') ? -P.R * .30 : 0, fc = V.mad(V.mul(cam.f, rf), cam.u, lift), back = V.add(V.mul(cam.f, Math.cos(tilt)), V.mul(cam.u, -Math.sin(tilt))), eye0 = V.mad(fc, back, dist), eye = V.mad(eye0, V.norm(eye0), cam.bump), proj = M4.persp(FOV, asp, .5, 260), vm = M4.look(eye, fc, V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), vp = M4.mul(proj, vm);
     view = { span: Math.log(fit / 12.5), eye0, eye, focus: fc, dist, proj, vp, ivp: M4.inv(vp) };
@@ -115,17 +122,17 @@
     const C = G.colony, h = C.pick(...ray(x, y)); if (!h) return null; if (tool === 'path' || tool === 'land') return { c: h.cell, l: C.base(h.cell), h, flat: true }; if (tool === 'dice') return C.empty(h.cell) && !C.path[h.cell] ? null : { c: h.cell, l: Math.max(h.level, C.base(h.cell)), h, flat: h.face === 'ground' };
     if (tool === 'erase') return h.face === 'ground' ? (C.path[h.cell] || C.feat[h.cell] || G.tool === 'erase' && (C.pond(h.cell) || C.base(h.cell)) ? { c: h.cell, l: -1, h, flat: true } : null) : { c: h.cell, l: h.level, h };
     let c = h.cell, l = h.level; if (h.face === 'ground') { l = C.base(c); while (l < C.L && C.get(c, l)) l++; } else if (h.face === 'top') l++; else if (h.face === 'bottom') l--; else c = C.p.cells[c].nb[h.edge];
-    return l < C.base(c) || l >= C.L || C.get(c, l) ? null : { c, l, h };
+    return l < C.base(c) || l >= C.L || C.get(c, l) || (tool === 'special' && G.special === HAFEN ? l !== C.base(c) || !C.empty(c) : C.kindAt(c, C.base(c)) === HAFEN) ? null : { c, l, h };
   }
   function aim() {
-    if (!G.playing || !view) return; const t = mouse.type === 'mouse' && free() ? target(mouse.x, mouse.y, G.tool) : null, key = t && t.c + ':' + t.l + G.tool + G.color + G.special + G.land + G.wayT; canvas.classList.toggle('aim', !!t); if (key === (hover && hover.key)) return; hover = t && { ...t, key }; const m = new Mesh(); if (!t) { R.ghost.count = 0; return; }
+    if (!G.playing || !view || G.folge) return; const t = mouse.type === 'mouse' && free() ? target(mouse.x, mouse.y, G.tool) : null, key = t && t.c + ':' + t.l + G.tool + G.color + G.special + G.land + G.wayT; canvas.classList.toggle('aim', !!t); if (key === (hover && hover.key)) return; hover = t && { ...t, key }; const m = new Mesh(); if (!t) { R.ghost.count = 0; return; }
     const C = G.colony, erase = G.tool === 'erase', flat = !!t.flat, lv = t.l < 0 ? C.base(t.c) : t.l, col = erase ? hex('#ff7a6e') : flat ? hex('#ffe9c4') : G.tool === 'special' ? hex('#ffe9c4') : SM.PALETTE[G.color - 1].wall, r = C.p.levelR(lv), O = (i, y) => C.outline(t.c, lv, i, r + y);
     if (flat) { const o = C.p.cells[t.c], roof = C.gf(t.c) ? C.p.levelR(C.topOf(t.c) + 1) + .8 : 0, P = (k, s, y) => { const d = V.norm(V.lerp(o.dir, o.corners[k % o.n], s)); return V.mul(d, roof || C.p.R + C.p.height(d, t.c) + y); }; for (let k = 0; k < o.n; k++) { const n = o.dir, y = C.path[t.c] ? .3 : .12; m.quad(P(k, .82, y), P(k + 1, .82, y), P(k + 1, .94, y), P(k, .94, y), n, col, MAT.GHOST); m.tri(P(0, 0, y), P(k, .82, y), P(k + 1, .82, y), n, n, n, tone(col, .6), MAT.GHOST); } }
     else { const I = erase ? -.03 : INSET, A = O(I, .02), B = O(I, SM.H + (erase ? .12 : 0)); for (const q of [A, B]) q.segs.forEach(s => { s.ex = true; }); C.strip(m, A, B, col, col, MAT.GHOST); C.fan(m, B, V.mul(C.p.cells[t.c].dir, r + SM.H + (erase ? .12 : 0)), C.p.cells[t.c].dir, col, MAT.GHOST); }
     R.upload(R.ghost, m);
   }
   function act(x, y, tool) {
-    const [o, d] = ray(x, y); if (tool !== 'erase') for (const m of G.life.folk) { if (!m.pos) continue; const v = V.sub(V.mad(m.pos, V.norm(m.pos), .15), o), t = V.dot(v, d); if (Math.sqrt(Math.max(0, V.dot(v, v) - t * t)) < .2 && V.dot(V.norm(m.pos), V.norm(V.sub(o, m.pos))) > .1) { const h = G.colony.pick(o, d); if (h && V.dist(o, h.point) < t - .5) continue; G.life.greet(m); audio.squeak(); G.colony.note('freund', 0); discover(); say(m); return; } }
+    const [o, d] = ray(x, y); if (tool !== 'erase') for (const m of G.life.folk) { if (!m.pos) continue; const v = V.sub(V.mad(m.pos, V.norm(m.pos), .15), o), t = V.dot(v, d); if (Math.sqrt(Math.max(0, V.dot(v, v) - t * t)) < .2 && V.dot(V.norm(m.pos), V.norm(V.sub(o, m.pos))) > .1) { const h = G.colony.pick(o, d); if (h && V.dist(o, h.point) < t - .5) continue; G.life.greet(m); audio.squeak(); G.colony.note('freund', 0); discover(); say(m); einladen(m); return; } }
     const t = target(x, y, tool), C = G.colony; if (!t) return; const c = t.c, lv = t.l < 0 ? C.base(c) : t.l, p = V.mul(C.p.cells[c].dir, C.p.levelR(lv) + .15);
     if (tool === 'build' || tool === 'special') { // Wer neu baut, bekommt jedes Mal eine andere Laune
       const ch = [{ k: 'v', c, l: t.l, from: 0, to: tool === 'special' ? G.special * 8 + 1 : G.color }]; if (C.empty(c)) ch.push({ k: 'r', c, from: C.vary[c], to: Math.floor(Math.random() * 16) }); if (C.feat[c] && t.l === C.base(c)) ch.push({ k: 'f', c, from: C.feat[c], to: 0 }); if (C.path[c] === 5 && t.l === C.base(c)) ch.push({ k: 'p', c, from: 5, to: 0 });
@@ -164,6 +171,7 @@
   const mid = () => { const [a, b] = [...ptr.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(a.y - b.y, a.x - b.x) }; };
   canvas.addEventListener('pointerdown', e => {
     if (!G.playing) return; canvas.focus({ preventScroll: true }); audio.start(); try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); mouse.type = e.pointerType; if (e.pointerType !== 'mouse') device('touch'); halt(); clearTimeout(gest?.hold);
+    if (G.folge) { gest = { mode: 'folge' }; return; }
     if (ptr.size === 2) { endStroke(); const m = mid(); gest = { mode: 'two', from: m, last: m }; return; } if (ptr.size > 2) { gest = { mode: 'done' }; return; }
     const btn = e.button, x = e.clientX, y = e.clientY; gest = { mode: 'tap', btn, x, y, drag: btn || e.altKey ? 'gaze' : 'move' };
     if ((G.tool === 'path' || G.tool === 'land') && gest.drag === 'move' && target(x, y, G.tool)) { gest.mode = 'paint'; if (e.pointerType === 'mouse') paint(x, y); }
@@ -178,6 +186,7 @@
   }
   addEventListener('pointermove', e => {
     mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
+    if (gest?.mode === 'folge') { if (ptr.size === 1) G.folge?.zieh(dx, dy); return; }
     if (ptr.size === 2) { if (gest.last) twoFingers(); return; }
     if (gest.mode === 'tap' && Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 5 : 10)) { clearTimeout(gest.hold); gest.mode = gest.drag; canvas.classList.add('drag'); R.ghost.count = 0; hover = null; }
     if (gest.mode === 'move') grab(ox, oy, p.x, p.y); else if (gest.mode === 'gaze') gaze(dx, dy);
@@ -198,17 +207,33 @@
   const zoomBy = (dz, x, y) => { if (!cam.anchor || Math.hypot(cam.anchor.x - x, cam.anchor.y - y) > 2) anchorAt(x, y); cam.om = [0, 0, 0]; cam.zoomT = clamp(cam.zoomT + dz); mouse.dirty = true; };
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); if (!G.playing || ptr.size) return; const u = e.deltaMode ? 16 : 1, dx = clampTo(e.deltaX * u, -120, 120), dy = clampTo(e.deltaY * u, -120, 120);
+    if (G.folge) { G.folge.zoom(dy * (e.ctrlKey ? 6 : 1)); return; }
     if (e.ctrlKey) { zoomBy(clampTo(dy, -40, 40) * .01 / view.span, e.clientX, e.clientY); return; }
     if (isPad(e)) { device('pad'); gaze(-dx * .7, -dy * .7, true); } else { device('maus'); zoomBy(dy * .0011, e.clientX, e.clientY); }
   }, { passive: false });
   /* Safari meldet Spreizen und Drehen auf dem Trackpad als eigene Gesten. */
-  let pinch = null; for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, e => { e.preventDefault(); if (!G.playing || ptr.size || mouse.type === 'touch') return; if (t === 'gesturestart') { device('pad'); pinch = { s: e.scale, a: e.rotation }; } else if (pinch && t === 'gesturechange') { zoomBy(-Math.log(e.scale / pinch.s) / view.span, e.clientX, e.clientY); twist((e.rotation - pinch.a) / 180 * Math.PI); pinch = { s: e.scale, a: e.rotation }; } }, { passive: false });
+  let pinch = null; for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, e => { e.preventDefault(); if (!G.playing || ptr.size || G.folge || mouse.type === 'touch') return; if (t === 'gesturestart') { device('pad'); pinch = { s: e.scale, a: e.rotation }; } else if (pinch && t === 'gesturechange') { zoomBy(-Math.log(e.scale / pinch.s) / view.span, e.clientX, e.clientY); twist((e.rotation - pinch.a) / 180 * Math.PI); pinch = { s: e.scale, a: e.rotation }; } }, { passive: false });
   const keys = new Set(), mod = { shift: false }, mods = e => { mod.shift = e.shiftKey; }; addEventListener('keydown', e => {
     mods(e); if (e.target.type === 'range' && /^(Arrow|Page|Home|End)/.test(e.key)) return;
     if (!G.playing || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey)) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
-    keys.add(k); if (k >= '1' && k <= '8') { setColor(+k); setTool('build'); } else if (k === 'l') setTool('land'); else if (k === 'g') setTool('special'); else if (k === 'r') setTool('dice'); else if (k === 'b') setTool('build'); else if (k === 'p') setTool('path'); else if (k === 'x') setTool('erase'); else if (k === 'z') undo(); else if (k === 'y') redo(); else if (k === 'f') photo(); else if (k === 't') actions.time(); else if (k === 'c') { if (panel.hidden) more(true); look(); } else if (k === '0') resetLook(); else if (k === 'escape') look(false);
+    if (G.folge) { if (e.target.closest?.('#ziele') && k === 'enter') return; if (!e.repeat || k === ' ') G.folge.taste(k); G.folge?.keys.add(k); if (k.startsWith('arrow') || k === ' ' || k === 'enter') e.preventDefault(); return; }
+    keys.add(k); if (k >= '1' && k <= '8') { setColor(+k); setTool('build'); } else if (k === 'l') setTool('land'); else if (k === 'g') setTool('special'); else if (k === 'r') setTool('dice'); else if (k === 'b') setTool('build'); else if (k === 'p') setTool('path'); else if (k === 'x') setTool('erase'); else if (k === 'z') undo(); else if (k === 'y') redo(); else if (k === 'f') photo(); else if (k === 't') actions.time(); else if (k === 'c') { if (panel.hidden) more(true); look(); } else if (k === '0') resetLook(); else if (k === 'm') actions.leute(); else if (k === 'escape') look(false);
     if (k.startsWith('arrow')) e.preventDefault();
-  }); addEventListener('keyup', e => { mods(e); keys.delete(e.key.toLowerCase()); }); addEventListener('blur', () => { keys.clear(); mod.shift = false; });
+  }); addEventListener('keyup', e => { mods(e); keys.delete(e.key.toLowerCase()); begleitung.keys.delete(e.key.toLowerCase()); }); addEventListener('blur', () => { keys.clear(); begleitung.keys.clear(); mod.shift = false; });
+
+  /* ---------- Bewohner begleiten ---------- */
+  const begleitung = G.begleitung = new SM.Begleitung(G, {
+    entdeckt, sag: m => say(m), leute: () => actions.leute(),
+    zurueck(p, v) { cam.f = V.norm(p); cam.u = V.tangent(v, cam.f); cam.zoom = .12; cam.zoomT = .34; cam.pitch = null; cam.bump = 0; halt(); camera(); dawn(); hints(); canvas.focus({ preventScroll: true }); },
+  });
+  function begleite(m) { $('#einladung').hidden = true; look(false); more(false); hover = null; R.ghost.count = 0; halt(); $('#hint').textContent = ''; begleitung.start(m); canvas.focus({ preventScroll: true }); }
+  /** Die Fähre springt auf den nächsten Mond: alles Weitere geschieht dort */
+  K.sprung = (s, slot) => {
+    const alt = G.life, C = K.welt(slot), mit = s.who; if (!C || !SM.haefen(C).length) { s.t = -14; s.fern = true; return; }
+    for (const m of mit) { alt.folk.splice(alt.folk.indexOf(m), 1); m.schiff = null; } const da = mit.filter(m => alt.zielwelt(m) === slot || m === K.folge); for (const m of mit) if (!da.includes(m)) K.unterwegs.push({ m, welt: alt.slot, dort: alt.zielwelt(m), an: SM.now + 60 }); s.who = [];
+    K.springt = true; try { load(C, slot); } finally { K.springt = false; } G.life.ankunft(da); show(K.name(slot), `${K.folge.name} ist im Anflug`);
+  };
+  let ladT; function einladen(m) { const b = $('#einladung'); b.hidden = false; b.lastElementChild.textContent = `${m.name} begleiten`; b.firstElementChild.innerHTML = SM.moosBild(m.col); b.onclick = () => begleite(m); clearTimeout(ladT); ladT = setTimeout(() => { b.hidden = true; }, 7000); }
 
   /* ---------- Oberfläche ---------- */
   function setTool(t) { G.tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); document.body.dataset.tool = t; choices(); mouse.dirty = true; }
@@ -237,6 +262,11 @@
   const actions = {
     more() { more(!$('#side').classList.contains('open')); },
     undo, redo, photo, look() { look(); },
+    leute() {
+      const L = G.life, ul = $('#leute ul'), F = [...L.folk].sort((a, b) => a.name.localeCompare(b.name)); $('#leute p').textContent = F.length ? 'Such dir jemanden aus und begleite ihn durch seinen Tag.' : 'Hier wohnt noch niemand. Bau ein paar Häuser, dann ziehen die ersten Mooslinge ein.';
+      $('#leute footer').hidden = !!L.ports.length || !F.length;
+      ul.replaceChildren(...F.map(m => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('div'); b.innerHTML = SM.moosBild(m.col); const zeile = (tag, s) => t.append(Object.assign(document.createElement(tag), { textContent: s })); zeile('b', m.name); zeile('span', L.tut(m)); if (m.job !== m.heim) zeile('small', `wohnt auf ${K.name(m.heim)}, arbeitet auf ${K.name(m.job)}`); b.append(t); b.onclick = () => { $('#leute').close(); begleite(m); }; li.append(b); return li; })); $('#leute').showModal();
+    },
     time() { G.time = { auto: 'day', day: 'night', night: 'auto' }[G.time]; $('[data-act=time] use').setAttribute('href', '#i-' + G.time); if (G.time === 'day') { G.sky.s0 = ray(innerWidth * .26, innerHeight * .15)[1]; G.sunA = 0; } show({ auto: 'Die Sonne wandert', day: 'Immer Tag', night: 'Immer Nacht' }[G.time]); },
     sound() { store.set('sound', (snd() + 1) % 3); applySound(); show(['Musik und Klänge an', 'Nur Klänge', 'Alles stumm'][snd()]); },
     async share() { const u = location.href.split('#')[0] + '#' + G.colony.encode(); try { await navigator.clipboard.writeText(u); show('Link kopiert', 'Wer ihn öffnet, landet auf einer Kopie deines Mondes.'); } catch { history.replaceState(null, '', u); show('Link steht in der Adresszeile'); } },
@@ -247,13 +277,13 @@
   };
   document.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => actions[b.dataset.act](); });
   document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x')?.addEventListener('click', () => d.close()); d.addEventListener('click', e => { if (e.target === d && d.id !== 'fail') d.close(); }); });
-  const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const t = G.colony.p.themeId; load(new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000))), String(t)); cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
+  const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const t = G.colony.p.themeId; K.vergiss(String(t)); load(new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000))), String(t)); cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
   const fresh = t => new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000)));
-  function travel(i) { const s = store.get('world.' + i); load((s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
+  function travel(i) { if (String(i) === G.slot) return; const s = store.get('world.' + i), C = s ? K.welt(String(i)) : null; if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(s && C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
 
   /* ---------- Start ---------- */
   const shared = location.hash.length > 8 && SM.Colony.decode(location.hash.slice(1)), last = store.get('last'), saved = last && store.get('world.' + last) && SM.Colony.decode(store.get('world.' + last)), own = saved && saved.count > 0;
-  let begin; const showcase = () => { const c = new SM.Colony(SM.makePlanet(0, 42)); c.grow(7); return c; };
+  let begin; const showcase = () => { const c = new SM.Colony(SM.makePlanet(0, 42)); c.grow(7); SM.setzeHafen(c); return c; };
   if (shared) { load(shared, 'gast'); $('#go').textContent = 'Diesen Mond besuchen'; } else if (own) { load(saved, last); $('#go').textContent = 'Weiterbauen'; } else load(showcase(), '0');
   if (shared || own) $('#demo').hidden = true;
   begin = keep => { audio.start(); if (!keep) load(new SM.Colony(SM.makePlanet(0, 42)), '0'); G.playing = true; dawn(); document.body.classList.remove('intro'); cam.zoomT = keep ? .5 : .36; discover(); if (!shared) save(); hints(); canvas.focus(); };
@@ -267,9 +297,9 @@
     SM.now += dt; const C = G.colony, d = R.cellData; if (!G.settled) { let mv = 0; const k = 1 - Math.exp(-dt * 1.7); for (let c = 0; c < C.p.N; c++) { const i = c * 4; for (const [j, t, q] of [[0, C.life[c], k], [1, C.warm[c], k * 2], [2, soil(C, c), Math.min(1, k * 6)], [3, C.pond(c), Math.min(1, k * 9)]]) { const e = t - d[i + j]; d[i + j] += e * Math.min(1, q); mv = Math.max(mv, Math.abs(e)); } } R.uploadCells(); if (mv < .002) G.settled = true; }
     for (const o of R.cellMesh) if (o && o.anim) { const t = SM.now - o.anim.t; if (t > 1.2) { o.anim = null; o.pop = [0, 0]; } else if (t >= 0) o.pop = o.anim.k === 1 ? [o.anim.l, -Math.exp(-7.500 * t) * Math.cos(15 * t)] : [0, o.anim.k * Math.exp(-6 * t) * Math.sin(20 * t)]; }
     cam.zoom += (cam.zoomT - cam.zoom) * (1 - Math.exp(-dt * (gest?.mode === 'pinch' ? 25 : cam.anchor ? 10 : 4))); { const q = 1 - Math.exp(-dt * 8); cam.high += (wantHigh() - cam.high) * q; if (view) cam.bump += (blocked() - cam.bump) * (1 - Math.exp(-dt * 6)); cam.pitch ??= autoPitch(cam.zoom); cam.pitch += (wantPitch() - cam.pitch) * q; if (Math.abs(cam.spin) > .0005) { const a = cam.spin * q; cam.spin -= a; spin(a); mouse.dirty = true; } } if (!G.playing) { cam.zoomT = .86; if (!matchMedia('(prefers-reduced-motion:reduce)').matches) cam.f = V.rot(cam.f, cam.u, dt * .05); } camera(); holdAnchor(); if (gest?.mode !== 'pinch' && Math.abs(cam.zoomT - cam.zoom) < .0005) cam.anchor = null; if (gest?.mode === 'move') { cam.om = V.lerp(cam.om, V.mul(cam.acc, 1 / Math.max(dt, .001)), .4); cam.acc = [0, 0, 0]; } rollWhilePainting(dt);
-    if (!ptr.size) { if (Math.hypot(...cam.om) > .002) { rotW(V.mul(cam.om, dt)); cam.om = V.mul(cam.om, Math.exp(-dt * 4.500)); mouse.dirty = true; } const K = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), kx = K('a', 'd') + K('arrowleft', 'arrowright'), ky = K('w', 's') + K('arrowup', 'arrowdown'); const gx = clampTo(kx, -1, 1), gy = mod.shift ? 0 : clampTo(ky, -1, 1), sp = 520 / (Math.hypot(gx, gy) || 1), ease = 1 - Math.exp(-dt * 9); if (kx || ky) cam.anchor = null; if (mod.shift && ky) setPitch((cam.pitchT ?? cam.pitch) + ky * dt * .9); cam.mx += (gx * sp - cam.mx) * ease; cam.my += (gy * sp - cam.my) * ease; if (Math.abs(cam.mx) + Math.abs(cam.my) > 1) { turn(cam.mx * dt, cam.my * dt); mouse.dirty = true; } const s = K('q', 'e'); cam.rv += (s * 1.6 - cam.rv) * ease; if (Math.abs(cam.rv) > .002) { spin(cam.rv * dt); mouse.dirty = true; } const z = K('-', '+'); if (z) cam.zoomT = clamp(cam.zoomT + z * dt * .7); }
-    if (!G.playing) dawn(); G.drift += dt * .0012; if (G.time === 'auto') G.sunA += dt * TAU / 600; if (G.time === 'night') star = V.mul(cam.f, -1); else star = V.rot(G.sky.s0, G.sky.ax, G.sunA); const want = G.time === 'night' ? V.norm(V.add(V.mul(cam.f, -.85), V.add(V.mul(V.cross(cam.u, cam.f), .5), V.mul(cam.u, .35)))) : light(star); sun = V.norm(V.lerp(sun, want, 1 - Math.exp(-dt * 2.500))); if (!isFinite(sun[0])) sun = want;
-    syncLook(); camera(); G.life.update(dt, SM.now, view.eye, R); if (mouse.dirty && free()) { mouse.dirty = false; if (mouse.over) aim(); else { R.ghost.count = 0; hover = null; } }
+    if (!ptr.size && !G.folge) { if (Math.hypot(...cam.om) > .002) { rotW(V.mul(cam.om, dt)); cam.om = V.mul(cam.om, Math.exp(-dt * 4.500)); mouse.dirty = true; } const K = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), kx = K('a', 'd') + K('arrowleft', 'arrowright'), ky = K('w', 's') + K('arrowup', 'arrowdown'); const gx = clampTo(kx, -1, 1), gy = mod.shift ? 0 : clampTo(ky, -1, 1), sp = 520 / (Math.hypot(gx, gy) || 1), ease = 1 - Math.exp(-dt * 9); if (kx || ky) cam.anchor = null; if (mod.shift && ky) setPitch((cam.pitchT ?? cam.pitch) + ky * dt * .9); cam.mx += (gx * sp - cam.mx) * ease; cam.my += (gy * sp - cam.my) * ease; if (Math.abs(cam.mx) + Math.abs(cam.my) > 1) { turn(cam.mx * dt, cam.my * dt); mouse.dirty = true; } const s = K('q', 'e'); cam.rv += (s * 1.6 - cam.rv) * ease; if (Math.abs(cam.rv) > .002) { spin(cam.rv * dt); mouse.dirty = true; } const z = K('-', '+'); if (z) cam.zoomT = clamp(cam.zoomT + z * dt * .7); }
+    if (!G.playing) dawn(); G.drift += dt * .0012; if (G.time === 'auto') G.sunA += dt * TAU / 600; if (G.time === 'night') star = V.mul(cam.f, -1); else star = V.rot(G.sky.s0, G.sky.ax, G.sunA); const want = G.time === 'night' ? V.norm(V.add(V.mul(cam.f, -.85), V.add(V.mul(V.cross(cam.u, cam.f), .5), V.mul(cam.u, .35)))) : light(star); sun = V.norm(V.lerp(sun, want, 1 - Math.exp(-dt * 2.500))); if (!isFinite(sun[0])) sun = want; if (G.folge) sun = star = G.folge.licht(dt);
+    syncLook(); camera(); if (G.folge) { const k = G.folge.tempo; G.folge.vor(dt); G.life.update(dt * k, SM.now, view.eye, R); G.folge?.nach(dt); camera(); } else G.life.update(dt, SM.now, view.eye, R); if (mouse.dirty && free()) { mouse.dirty = false; if (mouse.over) aim(); else { R.ghost.count = 0; hover = null; } }
     if (sayM) { if (SM.now > sayT || !sayM.pos) { $('#say').classList.remove('on'); sayM = null; } else { const q = toScreen(V.mad(sayM.pos, V.norm(sayM.pos), .75)); $('#say').style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; } }
   }
   function frame(t, once) {
