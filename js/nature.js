@@ -1,0 +1,303 @@
+/* Sternmoos – Wege, Bewuchs, Speicherformat, Beispielsiedlung und die Modelle dafür */
+'use strict';
+
+SM.WAYS = [{ id: 1, name: 'Pfad' }, { id: 2, name: 'Allee' }, { id: 3, name: 'Gleis' }, { id: 4, name: 'Sternenweg' }, { id: 5, name: 'Mauer' }];
+SM.LANDS = [{ id: 'up', name: 'Hügel' }, { id: 'down', name: 'Senken' }, { id: 'water', name: 'Wasser' }, { id: 'f1', name: 'Wald' }, { id: 'f2', name: 'Blumen' }, { id: 'f3', name: 'Feld' }, { id: 'f4', name: 'Kristalle' }];
+
+/* ================= Modelle ================= */
+{
+  const F = [[0, 0, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0]], P = SM.props, I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  Object.assign(P, {
+    /* Drehteile: Ebene XY, Achse Z */
+    sails(m) {
+      m.push(...F).lathe([[.09, -.05], [.11, .04], [0, .1]], 10, C.bark).pop();
+      for (let i = 0; i < 4; i++) { const a = i * TAU / 4; m.push([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]); m.box([.5, 0, 0], [1.0, .045, .04], C.bark, 0, .008); tint(m, () => m.box([.62, .115, -.004], [.72, .18, .014], C.white, 0, .004)); for (let k = 0; k < 6; k++) m.box([.28 + k * .136, .115, .01], [.016, .2, .018], C.bark, 0, .003); m.box([.62, .21, .01], [.74, .016, .018], C.bark, 0, .003); m.pop(); }
+    },
+    rotor(m) { m.ball([0, 0, 0], .1, C.cream, 0, { seg: 10, rings: 6 }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3; m.push([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]); tint(m, () => m.plate([[.05, -.035], [.3, -.07], [.88, -.012], [.92, .012], [.3, .035], [.05, .035]], -.012, .012, C.white)); m.push([0, 0, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1]); tint(m, () => m.plate([[.05, -.035], [.3, -.035], [.92, -.012], [.88, .012], [.3, .07], [.05, .035]], -.012, .013, C.white)); m.pop(); m.pop(); } },
+    wheel(m) {
+      m.push(...F); for (const y of [-.09, .09]) { m.push([0, y, 0], ...I).torus(.36, .022, C.bark, 0, 20, 5).pop(); } m.lathe([[0, -.12], [.06, -.12], [.06, .12], [0, .12]], 9, C.dark); m.pop();
+      for (let i = 0; i < 10; i++) { const a = i * TAU / 10; m.push([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]); m.box([.37, 0, 0], [.14, .02, .2], C.plank, 0, .004); if (i % 2 === 0) for (const z of [-.09, .09]) m.box([.18, 0, z], [.36, .028, .02], C.bark, 0, .004); m.pop(); }
+    },
+    ferris(m) {
+      m.push(...F); for (const y of [-.12, .12]) { m.push([0, y, 0], ...I); tint(m, () => m.torus(.86, .025, C.white, 0, 32, 6)); m.torus(.5, .014, C.cream, 0, 24, 5); m.pop(); } m.lathe([[0, -.2], [.09, -.2], [.09, .2], [0, .2]], 12, C.gold, MAT.METAL); m.pop();
+      for (let i = 0; i < 8; i++) { const a = i * TAU / 8, x = Math.cos(a), y = Math.sin(a); for (const z of [-.12, .12]) { m.rod([0, 0, z], [x * .86, y * .86, z], .014, .014, C.cream, 0, 5, false); m.tag = i * 30; m.ball([x * .86, y * .86, z * 1.25], .032, [C.warm, C.pink, C.cyan][i % 3], MAT.LAMP, { seg: 6, rings: 4 }); m.tag = 128; } m.ball([x * .9, y * .9, 0], .115, [C.red, C.gold, hex('#8fd0b0'), C.blue][i % 4], 0, { seg: 10, rings: 7 }); m.push([x * .9, y * .9, 0], ...I).push(...F).torus(.115, .016, C.cream, 0, 14, 4).pop().pop(); }
+    },
+    carousel(m) { // dreht um Y
+      for (let i = 0; i < 6; i++) { const a = i * TAU / 6, y = i % 2 ? .3 : .22; m.push([Math.cos(a) * .56, 0, Math.sin(a) * .56], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]); m.rod([0, 0, 0], [0, .8, 0], .012, .012, C.gold, MAT.METAL, 6); const c = [C.white, C.pink, C.cyan][i % 3]; m.ball([0, y, 0], .085, c, 0, { sz: 1.6, seg: 9 }); m.ball([0, y + .12, .13], .055, c, 0, { sz: 1.3, seg: 8, rings: 5 }); m.rod([0, y + .16, .13], [0, y + .27, .15], .014, .002, C.gold, 0, 6); m.ball([0, y + .06, -.15], .04, C.red, 0, { seg: 6, rings: 4 }); m.box([0, y + .07, 0], [.1, .035, .1], C.red); for (const s of [-1, 1]) for (const z of [-.07, .07]) m.rod([s * .04, y - .05, z], [s * .045, y - .15, z + .03], .016, .012, c, 0, 5); m.pop(); }
+    },
+    swing(m) { for (let i = 0; i < 9; i++) { const a = i * TAU / 9; m.push([0, 0, 0], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]); for (const z of [-.035, .035]) m.rod([.58, 0, z], [.98, -.52, z], .005, .005, C.dark, 0, 4, false); m.box([.99, -.54, 0], [.1, .03, .1], [C.red, C.cyan, C.gold][i % 3]); m.box([1.03, -.49, 0], [.02, .1, .1], [C.red, C.cyan, C.gold][i % 3], 0, .005); m.pop(); } },
+    beam(m) { for (const s of [-1, 1]) m.ball([s * .3, 0, 0], .1, C.warm, MAT.LAMP, { sx: 1.9, seg: 10, rings: 6 }); },
+    tram(m) { // Mondbahn
+      tint(m, () => { m.box([0, .19, 0], [.24, .2, .4], C.white, 0, .05); m.box([0, .1, .2], [.2, .06, .1], C.white, 0, .02); }); m.box([0, .31, 0], [.26, .035, .42], C.cream, 0, .015); m.box([0, .215, 0], [.246, .085, .32], C.dark, 0, .01); m.tag = 9; for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) m.push([s * .1235, .215, i * .1], [0, 0, -s], [0, 1, 0], [s, 0, 0]).plate(pillShape(.075, .07, 0), 0, .002, C.warm, MAT.WINDOW).pop(); m.tag = 128;
+      m.rod([0, .32, .13], [0, .42, .13], .035, .045, C.dark, 0, 9); m.ball([0, .14, .255], .035, C.warm, MAT.LAMP, { seg: 8, rings: 5 }); for (const x of [-.1, .1]) for (const z of [-.12, .12]) m.push([x, .06, z], [0, 0, 1], [1, 0, 0], [0, 1, 0]).lathe([[0, -.015], [.05, -.015], [.05, .015], [0, .015]], 10, C.dark).pop();
+    },
+    wagon(m) { tint(m, () => m.box([0, .14, 0], [.24, .11, .34], C.white, 0, .02)); m.box([0, .2, 0], [.2, .02, .3], C.soil); [[-.05, .08, C.gold], [.05, .06, C.green], [0, -.04, C.red], [-.05, -.1, C.cyan], [.06, -.09, C.gold]].forEach(([x, z, c]) => m.ball([x, .225, z], .05, c, 0, { seg: 7, rings: 5 })); for (const x of [-.1, .1]) for (const z of [-.1, .1]) m.push([x, .06, z], [0, 0, 1], [1, 0, 0], [0, 1, 0]).lathe([[0, -.015], [.05, -.015], [.05, .015], [0, .015]], 10, C.dark).pop(); },
+    /* Tiere */
+    duck(m) { m.ball([0, .04, 0], .085, C.white, 0, { sz: 1.45, sy: .8, seg: 9, rings: 6 }); m.ball([0, .13, .09], .052, C.white, 0, { seg: 8, rings: 6 }); m.rod([0, .125, .13], [0, .118, .19], .022, .01, C.gold, 0, 6); for (const s of [-1, 1]) m.ball([s * .035, .145, .125], .009, C.dark, 0, { seg: 5, rings: 3 }); m.rod([0, .06, -.1], [0, .12, -.17], .035, .004, C.white, 0, 6); },
+    whale(m) { // Mondwal
+      const b = hex('#6f86c9'); m.ball([0, 0, .05], .42, b, 0, { sz: 1.55, sy: .8, seg: 16, rings: 10 }); m.ball([0, -.06, .1], .4, C.cream, 0, { sz: 1.5, sy: .75, seg: 14, rings: 8 }); m.rod([0, 0, -.45], [0, .22, -.98], .22, .05, b, 0, 10); for (const s of [-1, 1]) { m.push([0, .24, -1.0], [s * .8, .25, -.5], [-s * .25, .95, .1], [0, 0, 1]).ball([.17, 0, 0], .19, b, 0, { sy: .22, sz: .55, seg: 9, rings: 5 }).pop(); m.push([s * .36, -.12, .22], [s * .8, -.5, -.2], [s * .5, .85, 0], [0, 0, 1]).ball([.14, 0, 0], .18, b, 0, { sy: .2, sz: .55, seg: 9, rings: 5 }).pop(); m.ball([s * .33, .03, .48], .032, C.dark, MAT.METAL, { seg: 8, rings: 5 }); }
+      for (const [x, y, z] of [[0, .345, .1], [.12, .31, -.12], [-.13, .3, .25], [-.1, .31, -.25]]) m.ball([x, y, z], .035, C.cyan, MAT.GLOW, { sy: .4, seg: 7, rings: 4 });
+    },
+    sheep(m) { for (const [x, y, z, r] of [[0, .17, 0, .12], [.05, .19, .07, .08], [-.05, .19, -.06, .085], [.03, .2, -.09, .075], [-.04, .2, .08, .075]]) m.ball([x, y, z], r, C.white, 0, { seg: 8, rings: 5 }); m.ball([0, .2, .17], .06, C.dark, 0, { sz: 1.25, seg: 8, rings: 5 }); for (const s of [-1, 1]) { m.ball([s * .06, .225, .15], .024, C.dark, 0, { seg: 5, rings: 3, sy: .6 }); for (const z of [-.06, .07]) m.rod([s * .055, 0, z], [s * .055, .12, z], .015, .018, C.dark, 0, 5); } },
+    dragon(m) { // schläft gern auf großen Burgen
+      tint(m, () => { for (let i = 0; i < 15; i++) { const a = -.6 + i * .33, r = .26 + (i > 11 ? (i - 11) * .03 : 0); m.ball([Math.cos(a) * r, .09 + (i > 11 ? (i - 11) * .025 : 0), Math.sin(a) * r], .035 + Math.sin(Math.min(1, i / 10) * Math.PI * .62) * .095, C.white, 0, { seg: 9, rings: 6 }); } m.ball([.02, .2, -.32], .1, C.white, 0, { sx: 1.35, seg: 10, rings: 7 }); m.ball([.14, .17, -.31], .06, C.white, 0, { sx: 1.3, seg: 8, rings: 5 }); });
+      for (const s of [-1, 1]) { m.rod([-.05, .27, -.32 + s * .05], [-.13, .37, -.32 + s * .08], .02, .003, C.gold, 0, 6); m.box([.08, .235, -.32 + s * .082], [.05, .012, .012], C.dark, 0, .003); const n = [0, 1, s * .2]; for (const q of [1, -1]) m.tri([-.18, .22, s * .05], [-.5, .32, s * .34], [-.2, .2, s * .36], V.mul(V.norm(n), q), V.mul(V.norm(n), q), V.mul(V.norm(n), q), C.gold); } for (let i = 0; i < 8; i++) { const a = .1 + i * .42; m.push([Math.cos(a) * .27, .2, Math.sin(a) * .27], ...I).lathe([[.03, 0], [0, .07]], 5, C.gold).pop(); }
+    },
+    /* Einrichtung */
+    parasol(m) { m.rod([0, 0, 0], [0, .62, 0], .014, .012, C.bark, 0, 6); tent(m, .36, .56, .74, C.red, C.cream, 12, .5); m.lathe([[.1, 0], [.02, .32], [.17, .34], [0, .36]], 10, C.cream); for (const s of [-1, 1]) { m.box([s * .27, .14, 0], [.12, .025, .12], C.plank); m.rod([s * .27, 0, 0], [s * .27, .13, 0], .015, .015, C.bark, 0, 5); } },
+    hive(m) { m.box([0, .06, 0], [.22, .05, .22], C.bark); for (let i = 0; i < 4; i++) m.lathe([[.115 - i * .018, .08 + i * .055], [.13 - i * .024, .107 + i * .055], [.1 - i * .02, .138 + i * .055]], 12, i % 2 ? C.gold : hex('#e0a94c')); m.ball([0, .3, 0], .045, C.gold, 0, { seg: 8, rings: 4 }); m.ball([0, .12, .125], .022, C.dark, 0, { seg: 6, rings: 4 }); },
+    fountain(m) { m.lathe([[.5, -.05], [.5, .1], [.46, .15], [.42, .15], [.42, .08]], 24, C.stone); m.lathe([[.425, .1], [0, .101]], 24, C.cyan, MAT.METAL); m.lathe([[.09, .08], [.05, .2], [.06, .3], [.22, .36], [.23, .4], [.19, .38], [0, .37]], 16, C.stone); m.lathe([[.19, .385], [0, .386]], 16, C.cyan, MAT.METAL); m.lathe([[.04, .37], [.03, .5], [.07, .54], [0, .6]], 10, C.gold, MAT.METAL); m.sway = 40; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; let p = [0, .56, 0]; for (let j = 1; j <= 4; j++) { const t = j / 4, q = [Math.cos(a) * t * .32, .56 + .16 * t - .62 * t * t, Math.sin(a) * t * .32]; m.rod(p, q, .012, .012, hex('#d6f6ff'), MAT.GLOW, 5, false); p = q; } } m.sway = 0; },
+    statue(m) { m.box([0, .1, 0], [.4, .26, .4], C.stone, 0, .03); m.box([0, .25, 0], [.3, .06, .3], C.cream, 0, .02); m.push([0, .27, 0], ...I, 1.35); const g = C.gold; m.lathe([[.075, 0], [.108, .06], [.105, .13], [.08, .2], [.045, .25], [0, .262]], 12, g, MAT.METAL); m.rod([.09, .13, 0], [.19, .27, .03], .025, .02, g, MAT.METAL, 7); m.ball([.2, .3, .03], .045, C.warm, MAT.LAMP, { seg: 8, rings: 5 }); m.rod([0, .26, 0], [0, .33, 0], .008, .008, g, MAT.METAL, 5); for (const s of [-1, 1]) m.ball([s * .04, .34, 0], .035, g, MAT.METAL, { sy: .4, seg: 6, rings: 4 }); m.pop(); },
+    maypole(m) { m.rod([0, -.05, 0], [0, 1.35, 0], .03, .02, C.cream, 0, 8); m.push([0, 1.1, 0], ...I).torus(.24, .035, C.green, 0, 18, 6).pop(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8, c = [C.red, C.gold, C.cyan, C.pink][i % 4]; m.ball([Math.cos(a) * .24, 1.12, Math.sin(a) * .24], .035, c, 0, { seg: 6, rings: 4 }); m.sway = 25; m.rod([Math.cos(a) * .22, 1.08, Math.sin(a) * .22], [Math.cos(a) * .5, .14, Math.sin(a) * .5], .008, .008, c, 0, 4, false); m.sway = 0; } m.ball([0, 1.38, 0], .05, C.gold, MAT.METAL); },
+    signpost(m) { m.rod([0, -.05, 0], [0, .56, 0], .02, .017, C.bark, 0, 7); [[.4, .3], [.48, 2.2], [.32, 4.1]].forEach(([y, a], i) => { m.push([0, y, 0], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]); m.plate([[0, -.03], [.2, -.03], [.25, 0], [.2, .03], [0, .03]], .015, .035, [C.plank, C.cream, C.gold][i]); m.push([0, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, -1]).plate([[-.2, -.03], [0, -.03], [0, .03], [-.2, .03], [-.25, 0]], -.035, -.015, [C.plank, C.cream, C.gold][i]).pop(); m.pop(); }); },
+    halt(m) { m.box([0, .05, 0], [.86, .14, .26], C.stone, 0, .015); m.box([0, .125, .1], [.86, .012, .04], C.gold, 0, .003); for (const x of [-.3, .3]) m.rod([x, .1, -.08], [x, .62, -.08], .018, .018, C.dark, 0, 6); m.push([0, .64, -.02], [1, 0, 0], [0, .97, .24], [0, -.24, .97]).box([0, 0, 0], [.84, .03, .34], C.red, 0, .01).pop(); m.box([0, .22, -.07], [.32, .025, .09], C.plank); m.box([0, .52, -.07], [.24, .1, .025], C.cream); m.ball([.36, .55, .02], .035, C.warm, MAT.LAMP, { seg: 7, rings: 5 }); },
+    /* Natur */
+    wheat(m) { tint(m, () => { for (let i = 0; i < 7; i++) { const x = (hash(i, 1) - .5) * .2, z = (hash(i, 2) - .5) * .2, h = .2 + hash(i, 3) * .08; m.sway = 0; m.rod([x, -.02, z], [x, .02, z], .007, .007, C.white, 0, 3, false); m.sway = 100; m.rod([x, .02, z], [x * 1.15, h, z * 1.15], .007, .006, tone(C.white, .85), 0, 3, false); m.ball([x * 1.18, h + .035, z * 1.18], .02, C.white, 0, { sy: 2.3, seg: 5, rings: 3 }); } }); m.sway = 0; },
+    sheaf(m) { const g = hex('#e8c266'); m.lathe([[.1, 0], [.045, .16], [.05, .19], [.13, .36], [0, .33]], 10, g); m.lathe([[.053, .15], [.058, .175], [.053, .2]], 10, C.red); },
+    scare(m) { m.rod([0, 0, 0], [0, .5, 0], .016, .014, C.bark, 0, 6); m.rod([-.2, .38, 0], [.2, .38, 0], .014, .014, C.bark, 0, 6); m.box([0, .34, 0], [.16, .18, .07], C.red); m.box([-.13, .38, 0], [.12, .07, .06], C.red); m.box([.13, .38, 0], [.12, .07, .06], C.red); m.ball([0, .5, 0], .07, C.cream, 0, { seg: 8, rings: 6 }); m.lathe([[.12, .54], [.07, .56], [.05, .65], [0, .67]], 10, C.gold); },
+    bigtree(m) { // Weltenbaum
+      m.lathe([[.42, -.1], [.25, .1], [.18, .5], [.17, 1.0], [.1, 1.5]], 10, C.bark); for (let i = 0; i < 5; i++) { const a = i * TAU / 5; m.rod([Math.cos(a) * .14, .14, Math.sin(a) * .14], [Math.cos(a) * .52, -.08, Math.sin(a) * .52], .08, .03, C.bark); m.rod([0, .95, 0], [Math.cos(a) * .55, 1.42, Math.sin(a) * .55], .07, .035, C.bark); m.rod([Math.cos(a) * .5, 1.3, Math.sin(a) * .5], [Math.cos(a) * .5, 1.02, Math.sin(a) * .5], .004, .004, C.dark, 0, 4, false); m.ball([Math.cos(a) * .5, .98, Math.sin(a) * .5], .045, C.warm, MAT.LAMP, { seg: 7, rings: 5 }); }
+      m.sway = 25; tint(m, () => { [[0, 2.0, 0, .55], [.55, 1.6, .1, .4], [-.5, 1.65, .25, .42], [.1, 1.6, -.58, .4], [.12, 1.55, .58, .36], [-.42, 1.62, -.38, .36], [.3, 2.05, -.2, .36]].forEach((b, i) => m.ball(b.slice(0, 3), b[3], tone(C.white, .84 + (i % 3) * .08), 0, { seg: 12, rings: 8, sy: .84 })); }); m.sway = 0; m.push([0, .34, .185], [1, 0, 0], [0, 1, 0], [0, 0, 1]).frame(archShape(.2, .32, -.2), archShape(.14, .27, -.2), -.04, .03, C.plank).plate(archShape(.145, .275, -.2), -.04, .012, C.red).pop(); m.rod([0, .4, .2], [0, .42, .28], .008, .008, C.dark, 0, 4); m.ball([0, .4, .29], .03, C.warm, MAT.LAMP);
+    },
+    geode(m) { tint(m, () => { for (let i = 0; i < 11; i++) { const a = i * 2.4, r = i ? .12 + i * .035 : 0, h = i ? .85 - i * .055 : 1.5, tl = Math.min(.6, r * 1.1), w = i ? .1 : .17; const Y = V.norm([Math.cos(a) * tl, 1, Math.sin(a) * tl]), X = V.tangent([1, 0, 0], Y); m.push([Math.cos(a) * r, -.05, Math.sin(a) * r], X, Y, V.cross(X, Y)).lathe([[w * .75, 0], [w, h * .72], [0, h]], 6, tone(C.white, .8 + (i % 3) * .1), MAT.GLOW, { flat: true }).pop(); } }); },
+    stump(m) { m.lathe([[.15, -.04], [.11, .06], [.1, .14]], 9, C.bark); m.lathe([[.1, .14], [.05, .142], [0, .142]], 9, [C.plank, hex('#e2bd98')]); },
+    topiary(m) { m.lathe([[.1, 0], [.12, .12], [.09, .13], [0, .13]], 9, C.stone); m.rod([0, .1, 0], [0, .25, 0], .018, .018, C.bark); m.ball([0, .33, 0], .12, C.green2, 0, { seg: 9, rings: 6 }); m.ball([0, .5, 0], .075, C.green2, 0, { seg: 8, rings: 5 }); },
+    startor(m) { m.box([0, .04, 0], [.66, .1, .22], C.stone, 0, .02); m.push([0, .48, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0]).torus(.38, .055, C.stone, 0, 26, 8).torus(.385, .02, C.cyan, MAT.LAMP, 26, 5); m.lathe([[.34, -.012], [.2, -.03], [0, -.012]].reverse(), 20, hex('#8f7cf0'), MAT.GLOW); m.lathe([[.34, .012], [.2, .03], [0, .012]], 20, hex('#8f7cf0'), MAT.GLOW).pop(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + .5; m.ball([Math.cos(a) * .4, .48 + Math.sin(a) * .4, .05], .032, C.gold, MAT.LAMP, { seg: 6, rings: 4 }); } },
+  });
+  SM.PROP_NAMES.push(...['sails', 'rotor', 'wheel', 'ferris', 'carousel', 'swing', 'beam', 'tram', 'wagon', 'duck', 'whale', 'sheep', 'dragon', 'parasol', 'hive', 'fountain', 'statue', 'maypole', 'signpost', 'halt', 'wheat', 'sheaf', 'scare', 'bigtree', 'geode', 'stump', 'topiary', 'startor']);
+}
+/** bewegte Dinge, die life.js in jedem Bild neu setzt */
+SM.MOVING = ['mossling', 'ship', 'cloud', 'aster', 'spark', 'heart', 'sails', 'rotor', 'wheel', 'ferris', 'carousel', 'swing', 'beam', 'tram', 'wagon', 'duck', 'whale'];
+
+Object.assign(SM.Colony.prototype, {
+  /* ================= Wege ================= */
+  edgeDir(c, k) { const o = this.p.cells[c]; return V.norm(V.add(o.corners[k], o.corners[(k + 1) % o.n])); },
+  /** Steht in dieser Mauer ein Tor? Dann liegen Wege auf beiden Seiten. */
+  wallGate(c) { if (this.path[c] !== 5 || this.gf(c)) return 0; const o = this.p.cells[c], h = Math.floor(o.n / 2), ok = k => { const q = o.nb[k % o.n]; return this.way(q) && this.path[q] !== 3; }; for (let k = 0; k < o.n; k++) if (ok(k) && ok(k + h)) return k + 1; return 0; },
+  links(c) {
+    const o = this.p.cells[c], t = this.path[c], out = [];
+    o.nb.forEach((q, k) => {
+      const b = this.path[q], near = Math.abs(this.base(q) - o.alt) <= 1; let on;
+      if (t === 5) on = b === 5 || !!this.gf(q); else if (t === 3) on = b === 3 && near;
+      else { on = this.way(q) && b !== 3 && (near || (t === 4 && b === 4)); if (!on && b === 5) { const g = this.wallGate(q); if (g) { const nb = this.p.cells[q].nb; on = nb[g - 1] === c || nb[(g - 1 + Math.floor(nb.length / 2)) % nb.length] === c; } } if (!on && near && !this.gf(c) && this.gf(q)) on = this.doors(q).some(j => this.p.cells[q].nb[j] === c); }
+      if (on) out.push(k);
+    }); return out;
+  },
+  plaza(c) { return (this.path[c] === 1 || this.path[c] === 2) && !this.gf(c) && !this.pond(c) && this.p.cells[c].nb.filter(q => (this.path[q] === 1 || this.path[q] === 2) && !this.gf(q) && this.base(q) === this.base(c)).length >= 4; },
+  wayStyle(c) {
+    const o = this.p.cells[c], t = this.path[c]; if (t !== 1) return ['', '', 'allee', 'gleis', 'stern', 'mauer'][t]; if (o.pond) return 'steg'; if (this.plaza(c)) return 'platz';
+    if (o.nb.filter(q => this.gf(q)).length >= 2 || this.gf(c)) return 'gasse'; if (o.nb.some(q => this.feat[q] === 1)) return 'wald'; return 'stein';
+  },
+  /** Punkte einer Wegkurve: von Kante a nach Kante b, -1 ist die Mitte */
+  course(c, a, b, n = 8, over = 0) {
+    const o = this.p.cells[c], A = a < 0 ? o.dir : this.edgeDir(c, a), B = b < 0 ? o.dir : this.edgeDir(c, b), pts = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, d = a < 0 || b < 0 ? V.lerp(A, B, t) : V.add(V.add(V.mul(A, (1 - t) ** 2), V.mul(o.dir, 2 * t * (1 - t))), V.mul(B, t * t)); pts.push({ d: V.norm(d) }); }
+    if (over) for (const [k, at] of [[a, 0], [b, 1]]) if (k >= 0 && over(k)) { const E = this.edgeDir(c, k), q = { d: V.norm(V.mad(E, V.sub(E, o.dir), .2)) }; at ? pts.push(q) : pts.unshift(q); }
+    pts.forEach((q, i) => { const T = V.sub((pts[i + 1] || q).d, (pts[i - 1] || q).d); q.s = V.norm(V.cross(q.d, T)); const k = i === 0 ? a : i === pts.length - 1 ? b : -1; if (k >= 0) { const e = V.tangent(V.sub(o.corners[(k + 1) % o.n], o.corners[k]), q.d); q.s = V.dot(e, q.s) < 0 ? V.mul(e, -1) : e; } q.h = this.p.deck(q.d, c); });
+    return pts;
+  },
+  /** Punkt neben der Kurve */
+  off(q, x, lift = 0) { const R = this.p.R, d = V.norm(V.mad(q.d, q.s, x / R)); return V.mul(d, R + q.h + lift); },
+  ribbon(m, pts, bands, drop = .1) {
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], up = a.d;
+      bands.forEach(([x0, x1, lift, col, mat = 0], j) => { const A = this.off(a, x0, lift), B = this.off(a, x1, lift), D = this.off(b, x1, lift), E = this.off(b, x0, lift); m.quad(A, B, D, E, V.norm(V.cross(V.sub(E, A), V.sub(B, A))).map((v, _, n) => V.dot(n, up) < 0 ? -v : v), col, mat); });
+      for (const [x, s, l, col] of [[bands[0][0], -1, bands[0][2], bands[0][3]], [bands[bands.length - 1][1], 1, bands[bands.length - 1][2], bands[bands.length - 1][3]]]) m.quad(this.off(a, x, l), this.off(b, x, l), this.off(b, x, l - drop), this.off(a, x, l - drop), V.norm(V.mad(up, a.s, s * .7)), tone(col, .86));
+    }
+  },
+  frameAt(q, lift = 0) { const Y = q.d, X = q.s; return [this.off(q, 0, lift), X, Y, V.cross(X, Y)]; },
+  buildPath(m, g, c) {
+    const o = this.p.cells[c], t = this.path[c], R = this.p.R, inside = !!this.gf(c), st = this.wayStyle(c); if (inside && (t === 5 || t === 1 || this.kindAt(c, o.alt) >= MARKT)) return;
+    const ks = inside ? this.openings(c) : this.links(c), h = Math.floor(o.n / 2), dist = (a, b) => Math.min(Math.abs(a - b), o.n - Math.abs(a - b)), wet = o.pond, col = C.stone;
+    const arms = () => !ks.length ? [[0, h]] : ks.length === 1 ? [[ks[0], -1]] : ks.length === 2 ? [ks] : ks.map(k => [k, -1]), slope = k => k >= 0 && this.base(o.nb[k]) !== o.alt;
+    if (!inside && ks.some(k => slope(k) && t < 4 && this.path[o.nb[k]])) this.note(t === 3 ? 'bergbahn' : 'treppe', c);
+    const piers = (pts, w, cc, r = .05) => { for (const q of [pts[0], pts[pts.length >> 1]]) for (const s of [-1, 1]) m.rod(V.mad(this.off(q, s * w, 0), q.d, -.95), this.off(q, s * w, .02), r, r * .9, cc, 0, 7, false); };
+    if (t === 5) { this.buildWall(m, c, ks); return; }
+    if (st === 'steg') {
+      this.note('steg', c); for (const [a, b] of arms()) { const P = this.course(c, a, b, a < 0 || b < 0 ? 4 : 9); piers(P, .24, C.bark, .032); for (let i = 0; i < P.length - 1; i++) { const q = P[i], n = P[i + 1], mid = { d: V.norm(V.add(q.d, n.d)), s: V.norm(V.add(q.s, n.s)), h: (q.h + n.h) / 2 }; const L = V.dist(this.off(q, 0), this.off(n, 0)); m.push(...this.frameAt(mid, .0)).box([0, 0, 0], [.52, .045, L * .84], tone(C.plank, .9 + hash(c, i) * .16), 0, .01).pop(); } for (const s of [-1, 1]) for (let i = 0; i < P.length - 1; i++) { m.rod(this.off(P[i], s * .24, .24), this.off(P[i + 1], s * .24, .24), .012, .012, C.bark, 0, 4, false); if (i % 4 === 0) m.rod(this.off(P[i], s * .24, 0), this.off(P[i], s * .24, .27), .018, .016, C.bark, 0, 6); } } return;
+    }
+    if (st === 'platz') { this.buildPlaza(m, c); return; }
+    if (st === 'gasse' || st === 'allee') {
+      const w = st === 'allee' ? .27 : .19, edge = st === 'allee' ? C.cream : tone(col, .86), pave = st === 'allee' ? hex('#c9b9b4') : hex('#b5a5aa'); if (!inside) this.note(wet ? 'steinbruecke' : st, c);
+      arms().forEach(([a, b], i) => {
+        const P = this.course(c, a, b, a < 0 || b < 0 ? 4 : 8), l = wet ? .02 : .032; this.ribbon(m, P, [[-w - .05, -w, l + .02, edge], [-w, w, l, pave, MAT.PAVE], [w, w + .05, l + .02, edge]], wet ? .2 : .14);
+        if (wet) { for (const q of [P[0], P[P.length >> 1]]) { m.push(...this.frameAt(q, -.55)); m.box([0, 0, 0], [w * 2 + .02, 1.0, .16], tone(col, .88), MAT.STONE, .02); m.pop(); } for (let i = 0; i < P.length - 1; i++) for (const s of [-1, 1]) { const q = { d: V.norm(V.add(P[i].d, P[i + 1].d)), s: V.norm(V.add(P[i].s, P[i + 1].s)), h: (P[i].h + P[i + 1].h) / 2 }, L = V.dist(this.off(P[i], 0), this.off(P[i + 1], 0)); m.push(...this.frameAt(q, .08)).box([s * (w + .02), 0, 0], [.07, .16, L + .01], edge, 0, .012).pop(); } }
+        if (!inside) [a, b].forEach((k, e) => { if (slope(k) && this.base(o.nb[k]) > o.alt) for (let j = 0; j < 6; j++) { const x = (e ? 1 - (j + .5) / 12 : (j + .5) / 12) * (P.length - 1), i0 = Math.min(P.length - 2, x | 0), f = x - i0, q = { d: V.norm(V.lerp(P[i0].d, P[i0 + 1].d, f)), s: V.norm(V.lerp(P[i0].s, P[i0 + 1].s, f)), h: mix(P[i0].h, P[i0 + 1].h, f) }; m.push(...this.frameAt(q, .02)).box([0, 0, 0], [w * 2, .13, .13], tone(edge, .92 + (j % 2) * .06), 0, .015).pop(); } });
+      });
+      if (ks.length > 2 || ks.length === 1) { const Y = o.dir, X = o.ax; m.push(V.mul(Y, R + this.p.deck(Y, c)), X, Y, V.cross(X, Y)); const r = ks.length > 2 ? w + .13 : w + .05; m.lathe([[r + .05, -.1], [r + .05, .058], [r, .06], [r, .04], [0, .042]], 18, [edge, edge, edge, pave], MAT.PAVE); m.pop(); }
+      return;
+    }
+    if (st === 'gleis') {
+      this.note(wet ? 'viadukt' : 'gleis', c); const run = (a, b, ties) => { const P = this.course(c, a, b, a < 0 || b < 0 ? 5 : 10); for (let i = 0; i < P.length - 1; i++) { for (const s of [-1, 1]) m.rod(this.off(P[i], s * .1, .075), this.off(P[i + 1], s * .1, .075), .013, .013, C.steel, MAT.METAL, 5, false); if (ties) { const q = { d: V.norm(V.add(P[i].d, P[i + 1].d)), s: V.norm(V.add(P[i].s, P[i + 1].s)), h: (P[i].h + P[i + 1].h) / 2 }; m.push(...this.frameAt(q, .035)).box([0, 0, 0], [.32, .04, .07], C.bark, 0, .008).pop(); } } if (ties) this.ribbon(m, P, [[-.19, .19, wet ? .005 : .012, wet ? C.plank : hex('#a79aa6'), wet ? 0 : MAT.PAVE]], wet ? .07 : .1); if (wet && ties) { piers(P, .17, C.bark, .035); const q = P[P.length >> 1]; m.rod(V.mad(this.off(q, -.17, 0), q.d, -.5), this.off(q, .17, -.05), .02, .02, C.bark, 0, 5, false); m.rod(V.mad(this.off(q, .17, 0), q.d, -.5), this.off(q, -.17, -.05), .02, .02, C.bark, 0, 5, false); } return P; };
+      if (ks.length < 3) { const P = run(...arms()[0], true); if (ks.length === 1) { m.push(...this.frameAt(P[P.length - 1], 0)); for (const s of [-1, 1]) m.box([s * .1, .1, 0], [.05, .18, .06], C.bark); m.box([0, .19, 0], [.34, .07, .06], C.red); m.pop(); } }
+      else { const done = new Set(); for (const a of ks) for (const b of ks) if (a < b && dist(a, b) >= 2) { const fresh = !done.has(a) || !done.has(b); run(a, b, fresh); done.add(a).add(b); } for (const a of ks) if (!done.has(a)) run(a, -1, true); this.note('weiche', c); }
+      return;
+    }
+    if (st === 'stern') {
+      this.note('sternenweg', c); const pink = o.nb.some(q => this.feat[q] === 4), cols = pink ? [C.pink, hex('#c9a2ff')] : [C.cyan, hex('#a9c4ff')]; let j = 0;
+      for (const [a, b] of arms()) { const P = this.course(c, a, b, a < 0 || b < 0 ? 4 : 8); for (let i = a < 0 ? 0 : 1; i < P.length; i += 2) { const q = P[i], rr = ks.length === 1 && i === P.length - 1 ? .2 : .13; m.push(...this.frameAt(q, .1 + .025 * Math.sin(j * 2.1))); m.lathe([[.02, -.09], [rr * .75, -.02], [rr, .0], [rr, .02], [rr * .86, .032], [0, .033]], 6, [tone(cols[j % 2], .5), tone(cols[j % 2], .6), C.cream, C.cream, cols[j % 2]], MAT.GLOW, { flat: true }); m.pop(); j++; } }
+      if (inside) return; if (ks.length === 1) { const E = this.edgeDir(c, ks[0]), F = V.tangent(V.sub(E, o.dir), o.dir); this.extra(c, { type: 'startor', p: V.mul(V.norm(V.mad(o.dir, F, -.2 / R)), R + this.p.deck(o.dir, c)), up: o.dir, f: F, s: 1.05 }); this.note('sternentor', c); }
+      if (ks.length > 2) { m.push(V.mul(o.dir, R + this.p.deck(o.dir, c)), o.ax, o.dir, V.cross(o.ax, o.dir)); m.lathe([[.08, 0], [.03, .1], [.025, .5]], 6, C.stone); m.lathe([[0, .5], [.12, .66], [0, .86]], 5, pink ? C.pink : C.cyan, MAT.LAMP, { flat: true }); m.pop(); }
+    }
+  },
+  buildPlaza(m, c) {
+    this.note('platz', c); const o = this.p.cells[c], R = this.p.R, rim = [], n = o.n, ok = k => this.plaza(o.nb[(k + n) % n]) && this.base(o.nb[(k + n) % n]) === o.alt, ks = this.links(c), grand = this.path[c] === 2, a = grand ? hex('#d9cbc4') : hex('#c2b1ae'), b = grand ? hex('#c08f8a') : hex('#a898a2');
+    for (let k = 0; k < n; k++) { rim.push([o.corners[k], ok(k - 1) && ok(k) ? 1 : .88]); rim.push([this.edgeDir(c, k), ok(k) || ks.includes(k) ? 1 : .88]); }
+    const pt = (i, s) => { const [d, f] = rim[i % rim.length], q = V.norm(V.lerp(o.dir, d, s * f)); return V.mul(q, R + this.p.deck(q, c) + .036); }, N = rim.length;
+    for (let i = 0; i < N; i++) { const A = [0, .3, .62, 1].map(s => pt(i, s)), B = [0, .3, .62, 1].map(s => pt(i + 1, s)); m.tri(A[0], A[1], B[1], o.dir, o.dir, o.dir, b, MAT.PAVE); m.quad(A[1], B[1], B[2], A[2], o.dir, a, MAT.PAVE); m.quad(A[2], B[2], B[3], A[3], o.dir, (i >> 1) % 2 && grand ? V.lerp(a, b, .45) : a, MAT.PAVE); m.quad(A[3], B[3], V.mad(B[3], o.dir, -.14), V.mad(A[3], o.dir, -.14), V.norm(V.mad(o.dir, V.norm(V.tangent(A[3], o.dir)), .7)), tone(a, .84)); }
+  },
+  buildWall(m, c, ks) {
+    const o = this.p.cells[c], st = this.wallSt[c], gate = this.wallGate(c), h = Math.floor(o.n / 2), R = this.p.R, wet = o.pond; let near = null; for (const q of o.nb) if (this.kindAt(q, this.base(q)) === BURG) near = this.pal(q, this.base(q)); const stone = st === 2 ? (near ? this.stoneOf(near) : hex('#d3ccd8')) : C.stone, trim = V.lerp(stone, C.white, .5), roof = near ? near.roof : hex('#6d7fbe');
+    const W = [.11, .08, .11][st], H = [.32, .25, .62][st], mat = st ? MAT.STONE : 0, body = st ? stone : C.green2; this.note(['hecke', 'feldmauer', 'stadtmauer'][st], c); if (gate) this.note('mauertor', c);
+    const over = k => !!this.gf(o.nb[k]) && !this.path[o.nb[k]];
+    const run = P => {
+      for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = a.s; for (const s of [-1, 1]) m.quad(this.off(a, s * W, H), this.off(b, s * W, H), this.off(b, s * W * 1.12, wet ? -.95 : -.3), this.off(a, s * W * 1.12, wet ? -.95 : -.3), V.mul(n, s), body, mat); const w2 = st === 2 ? W + .025 : W; m.quad(this.off(a, -w2, H), this.off(b, -w2, H), this.off(b, w2, H), this.off(a, w2, H), a.d, st === 2 ? trim : st ? tone(stone, 1.04) : C.green, 0);
+        if (st === 2) for (const s of [-1, 1]) { m.quad(this.off(a, s * w2, H), this.off(b, s * w2, H), this.off(b, s * w2, H - .05), this.off(a, s * w2, H - .05), V.mul(n, s), trim); m.quad(this.off(a, s * w2, H - .05), this.off(b, s * w2, H - .05), this.off(b, s * W, H - .05), this.off(a, s * W, H - .05), V.mul(a.d, -1), tone(trim, .7)); }
+        const q = { d: V.norm(V.add(a.d, b.d)), s: V.norm(V.add(a.s, b.s)), h: (a.h + b.h) / 2 }, L = V.dist(this.off(a, 0), this.off(b, 0)); if (L < .02) continue;
+        if (st === 2) { m.push(...this.frameAt(q, H)); for (const s of [-1, 1]) m.box([s * (W - .02), .055, 0], [.06, .13, L * .56], trim, 0, .012); m.pop(); }
+        else if (st === 0) { m.push(...this.frameAt(q, H)); m.ball([0, -.03, 0], .13, i % 2 ? C.green : C.green2, 0, { seg: 8, rings: 5, sy: .75 }); if (hash(c, i, 4) < .6) m.ball([(i % 2 ? .1 : -.1), -.02 - hash(c, i) * .14, .03], .03, [C.pink, C.white, C.gold][i % 3], 0, { seg: 5, rings: 3 }); m.pop(); }
+        else if (st === 1) { m.push(...this.frameAt(q, H)); const n = Math.max(1, Math.round(L / .13)); for (let j = 0; j < n; j++) { const v = hash(c, i, j + 20); m.box([(v - .5) * .02, .012 + v * .018, (j + .5 - n / 2) * L / n], [W * 2 + .05, .07 + v * .03, L / n * .88], tone(stone, .84 + v * .3), 0, .022); } if (hash(c, i, 6) < .3) m.ball([.08, -.08, 0], .06, C.green, 0, { seg: 6, rings: 4 }); m.pop(); }
+        else if (hash(c, i, 6) < .25) { m.push(...this.frameAt(q, H)).ball([.07, -.09, 0], .06, C.green, 0, { seg: 6, rings: 4 }).pop(); }
+      } };
+    const arms = ks.length === 2 ? [ks] : ks.map(k => [k, -1]);
+    for (const [a, b] of arms) { const P = this.course(c, a, b, gate ? 28 : b < 0 ? 4 : 8, over); if (!gate) run(P); else { const near2 = q => V.dist(q.d, o.dir) * R > (st === 2 ? .36 : .29); let part = []; for (const q of P) if (near2(q)) part.push(q); else { if (part.length > 1) run(part); part = []; } if (part.length > 1) run(part); } }
+    const Y = o.dir, base = R + this.p.deck(Y, c);
+    if (gate) {
+      const Z = V.tangent(V.sub(this.edgeDir(c, gate - 1), Y), Y), X = V.cross(Y, Z); const P = this.course(c, gate - 1, (gate - 1 + h) % o.n, 8); this.ribbon(m, P, [[-.19, .19, .034, hex('#b5a5aa'), MAT.PAVE]], .14); m.push(V.mul(Y, base), X, Y, Z);
+      if (st === 2) { for (const s of [-1, 1]) { m.push([s * .36, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]); m.lathe([[.17, -.4], [.15, .1], [.15, .92], [.19, .98], [.19, 1.04], [0, 1.05]], 12, stone, MAT.STONE); m.lathe([[.21, 1.03], [.1, 1.3], [0, 1.55]], 12, roof, MAT.ROOF); m.ball([0, .7, .17], .035, C.warm, MAT.LAMP); m.pop(); } m.box([0, .78, 0], [.5, .26, .2], stone, 0, .02); for (let i = -1; i <= 1; i++) m.box([i * .15, .96, 0], [.09, .12, .2], trim, 0, .012); for (let i = 0; i < 4; i++) m.rod([-.15 + i * .1, .5, 0], [-.15 + i * .1, .67, 0], .012, .004, C.dark, MAT.METAL, 5); }
+      else if (st === 1) { for (const s of [-1, 1]) { m.box([s * .3, .17, 0], [.13, .5, .15], stone, MAT.STONE, .02); m.ball([s * .3, .47, 0], .07, trim, 0, { seg: 9, rings: 6 }); m.push([s * .24, .17, .02], [-s * .5, 0, .87], [0, 1, 0], [-s * .87, 0, -.5]); m.box([.12, 0, 0], [.24, .05, .025], C.plank); m.box([.12, .12, 0], [.24, .05, .025], C.plank); m.pop(); } }
+      else { m.push([0, .22, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]).torus(.3, .06, C.green2, 0, 14, 7, 0, Math.PI).pop(); for (const s of [-1, 1]) m.rod([s * .3, -.05, 0], [s * .3, .24, 0], .065, .06, C.green2); for (let i = 0; i < 8; i++) { const a = Math.PI * i / 7; m.ball([Math.cos(a) * .3, .22 + Math.sin(a) * .3, i % 2 ? .06 : -.06], .04, [C.pink, C.white][i % 2], 0, { seg: 6, rings: 4 }); } }
+      m.pop(); return;
+    }
+    const bend = ks.length === 2 ? Math.min(Math.abs(ks[0] - ks[1]), o.n - Math.abs(ks[0] - ks[1])) : 0, knot = ks.length !== 2 || bend < 2 || (bend === 2 && st === 2 && this.rnd(c, 71) < .5) || (st === 2 && this.rnd(c, 72) < .12); if (!knot) return;
+    m.push(V.mul(Y, base), o.ax, Y, V.cross(o.ax, Y));
+    if (st === 2) { const r = this.rnd(c, 73), t = r * .25; m.lathe([[.31, wet ? -1 : -.4], [.27, .1], [.26, .95 + t], [.33, 1.03 + t], [.33, 1.1 + t], [0, 1.11 + t]], 14, stone, MAT.STONE); if (r < .62) { m.lathe([[.36, 1.08 + t], [.24, 1.3 + t], [.1, 1.62 + t], [0, 1.85 + t]], 14, roof, MAT.ROOF); m.ball([0, 1.87 + t, 0], .035, C.gold, MAT.METAL); } else { for (let i = 0; i < 6; i++) { const a = i * TAU / 6; m.push([Math.cos(a) * .28, 1.16 + t, Math.sin(a) * .28], [-Math.sin(a), 0, Math.cos(a)], [0, 1, 0], [Math.cos(a), 0, Math.sin(a)]).box([0, 0, 0], [.14, .14, .08], trim, 0, .012).pop(); } m.ball([0, 1.2 + t, 0], .1, hex('#ffae5c'), MAT.LAMP, { sy: 1.3 }); } for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + r * 6; m.push([Math.cos(a) * .255, .66 + t, Math.sin(a) * .255], [-Math.sin(a), 0, Math.cos(a)], [0, 1, 0], [Math.cos(a), 0, Math.sin(a)]); m.tag = i * 60 + 9; m.plate(archShape(.09, .18, -.08), -.02, .016, C.warm, MAT.WINDOW); m.tag = 128; m.pop(); } }
+    else if (st === 1) { m.box([0, .14, 0], [.24, .44, .24], stone, MAT.STONE, .02); m.box([0, .37, 0], [.28, .05, .28], trim); m.ball([0, .46, 0], .085, trim, 0, { seg: 10, rings: 7 }); }
+    else { m.ball([0, .3, 0], .2, C.green2, 0, { seg: 11, rings: 8 }); m.ball([0, .56, 0], .13, C.green, 0, { seg: 10, rings: 7 }); m.ball([0, .73, 0], .07, C.green2, 0, { seg: 8, rings: 5 }); }
+    m.pop();
+  },
+
+  /* ================= Alles, was am Boden wächst oder steht ================= */
+  decor() {
+    const P = this.p, { cells, theme, R } = P, out = [], leaf = theme.leaf.map(hex), rock = hex(theme.rock), cry = hex(theme.crystal), moss = theme.moss.map(hex);
+    const flowers = ['#ffb3c7', '#fff0b8', '#c8b6ff', '#ffffff', '#ffa585'].map(hex); if (cells.some(o => o.alt >= 2 && !this.found.has('huegel:0'))) this.note('huegel', 0);
+    for (const o of cells) {
+      const c = o.id, L = this.life[c], h = i => this.rnd(c, i, 101), ft = this.feat[c]; let idx = 0;
+      const put = (type, a, r, ang, s, col = C.white, lift = 0) => {
+        const p = P.at(c, a, r, lift), up = V.norm(p); out.push({ key: c + type + idx++, type, p, up, f: V.rot(V.tangent(o.ax, up), up, ang), s, col, cell: c });
+      }, onDeck = (type, a, r, ang, s, col = C.white) => { const d = P.dirAt(c, a, r); out.push({ key: c + type + idx++, type, p: V.mul(d, R + P.deck(d, c)), up: d, f: V.rot(V.tangent(o.ax, d), d, ang), s, col, cell: c }); };
+      const dirTo = q => Math.atan2(V.dot(cells[q].dir, o.ay), V.dot(cells[q].dir, o.ax)), face = a => -a + Math.PI / 2;
+      for (const p of this.puffs.get(c) || []) for (let i = 0; i < 4; i++) out.push({ key: c + 'puff' + idx++, type: 'puff', p, up: o.dir, f: o.ax, s: 1, col: C.white, cell: c, rnd: i / 4 });
+      for (const e of this.more.get(c) || []) out.push({ ...e, key: c + e.type + idx++, cell: c });
+      if (o.pond) { if (o.alt) this.note('bergsee', c); if (o.nb.some(q => this.pond(q) && this.base(q) < o.alt)) this.note('wasserfall', c); if (o.pond !== o.pond0 && this.lake[c] >= 4 && o.nb.filter(q => this.pond(q)).length <= 2) this.note('fluss', c); }
+      if (this.gf(c)) continue;
+      const covered = !this.empty(c), b = o.nb.filter(q => this.gf(q) && this.base(q) === o.alt).length, D = this.dist[c];
+      if (this.courtyard(c)) { const K = o.nb.filter(q => this.kindAt(q, this.base(c)) === BURG).length >= 3; put(K ? 'fountain' : 'tree', 0, 0, h(1) * 6, K ? 1 : 1.75, leaf[2]); for (let i = 0; i < 9; i++) put(K && i % 3 === 0 ? 'topiary' : ['flower', 'bush', 'tuft'][i % 3], i * .7, .56 + (i % 2) * .18, i, 1.1, i % 3 ? leaf[i % 2] : flowers[i % 5]); put('lantern', 2, .66, 0, .9); put('bench', 4.4, .6, face(4.4) + Math.PI, .9); continue; }
+      const t = this.path[c];
+      if (t) {
+        const st = this.wayStyle(c), ks = this.links(c), link = ks.map(k => o.nb[k]), off = o.nb.filter((q, k) => !ks.includes(k) && !this.gf(q)); if (st === 'mauer') { for (let i = 0; i < 3; i++) if (off.length && !o.pond) put(i ? 'tuft' : 'bush', dirTo(off[i % off.length]) + h(i) - .5, .6, i, .8, i ? moss[1] : leaf[0]); continue; }
+        if (st === 'platz') { const all = o.nb.every(q => this.plaza(q) || this.gf(q)), k = h(2); if (all || k < .75) onDeck(all && k < .5 ? 'fountain' : ['fountain', 'maypole', 'statue', 'parasol', 'signpost'][Math.floor(k * 6.6) % 5], 0, 0, h(3) * 6, all ? 1.05 : .95); for (let i = 0; i < 2; i++) if (off[i]) { onDeck('lantern', dirTo(off[i]), .66, 0, 1); onDeck('bench', dirTo(off[i]) + .5, .6, face(dirTo(off[i]) + .5) + Math.PI, .85); } continue; }
+        if (o.pond) { if (off.length && h(3) < .4) onDeck('lantern', dirTo(off[0]), .3, 0, .8); continue; }
+        if (st === 'stein' || st === 'wald') {
+          const tint = i => tone(st === 'wald' ? C.plank : C.stone, .88 + h(i) * .24); put('slab', 0, 0, h(1) * 6, 1.25, tint(1)); if (st === 'wald') this.note('waldpfad', c);
+          link.forEach((q, i) => { const a = dirTo(q), up = this.base(q) > o.alt; for (let j = 0; j < (up ? 5 : 3); j++) put('slab', a + (hash(c, q, j) - .5) * (up ? .1 : .55) / (j + 1), up ? .24 + j * .15 : .3 + j * .27, up ? face(a) : hash(c, q, j + 9) * 6, up ? 1 : .75 + hash(c, j, q) * .5, tint(i + j)); });
+          if (st === 'wald' && off.length) { put('shroom', dirTo(off[0]) + .4, .62, 1, .55, h(7) < .5 ? cry : leaf[2]); if (off.length > 1) put('stump', dirTo(off[1]) - .3, .64, 2, .8); }
+        }
+        if (st === 'allee') { for (let i = 0; i < off.length; i++) { const a = dirTo(off[i]); if (i % 2 === 0) { put(o.alt ? 'pine' : 'tree', a, .68, h(i) * 6, .62, leaf[Math.floor(h(30) * 3)]); } else put(h(i) < .6 ? 'lantern' : 'topiary', a, .62, 0, 1); } }
+        else if (st === 'gleis') { const s = o.nb.find(q => this.gf(q)); if (s !== undefined && ks.length === 2 && !ks.includes(o.nb.indexOf(s)) && h(5) < .6) { const a = dirTo(s); put('halt', a, .47, face(a) + Math.PI, .82); this.note('haltestelle', c); } }
+        else if (off.length && h(3) < .45) { put(link.length > 2 ? 'signpost' : 'lantern', dirTo(off[0]), .68, h(8) * 6, 1); this.note('weg', c); }
+        if (st !== 'gleis' && st !== 'stern' && off.length > 1 && h(4) < .5) { const a = dirTo(off[off.length - 1]); put(h(5) < .5 ? 'bench' : 'bush', a, .7, face(a) + Math.PI, .95, leaf[0]); }
+        for (let i = 0; i < 4; i++) if (off.length) put(i % 2 ? 'tuft' : 'flower', dirTo(off[i % off.length]) + (h(i + 20) - .5) * .8, .64 + h(i + 30) * .18, i, .9, i % 2 ? moss[1] : flowers[i % 5]);
+        continue;
+      }
+      const like = o.nb.filter(q => this.feat[q] === ft).length;
+      if (ft && !covered && !this.pads.includes(c) && c !== this.start) {
+        const wide = o.nb.every(q => this.feat[q] === ft), spec = f => o.nb.some(q => this.kindAt(q, this.base(q)) === f);
+        if (o.pond) { for (let i = 0; i < 6; i++) put(ft === 4 ? 'crystal' : ft === 1 || ft === 3 ? 'reed' : 'lily', i * 1.05 + h(i), .2 + h(i + 5) * .5, i, 1, ft === 4 ? cry : flowers[i % 5]); continue; }
+        if (ft === 1) { if (wide) { put('bigtree', 0, 0, h(1) * 6, 1.15, leaf[Math.floor(h(2) * 3)]); this.note('weltenbaum', c); for (let i = 0; i < 4; i++) put('shroom', i * 1.6 + h(i), .7, i, .55 + h(i) * .4, [leaf[2], cry][i % 2]); }
+          else { const bloom = o.nb.some(q => this.feat[q] === 2); for (let i = 0; i < 4 + like / 2; i++) { const pine = o.alt > 0 ? h(i + 4) < .8 : h(i + 4) < .35; put(pine && !bloom ? 'pine' : 'tree', i * 2.4 + h(1) * 6, i ? .28 + i * .085 : 0, h(i + 9) * 6, .72 + h(i + 11) * .5, bloom ? leaf[2] : leaf[Math.floor(h(i + 13) * 2.6)]); } if (h(5) < .5) put('shroom', h(6) * 6, .5, 0, .6, cry); if (h(7) < .3) put('stump', h(8) * 6, .6, 0, 1); put('bush', h(16) * 6.3, .66, 0, .9, leaf[0]); } this.note('wald', c); }
+        else if (ft === 2) { const n = 15; for (let i = 0; i < n; i++) put('flower', i * 2.4, .08 + Math.sqrt(i / n) * .74, i, 1 + h(i) * .5, flowers[Math.floor(h(9) * 5 + (i % 3 === 0 ? 2 : 0)) % 5]); for (let i = 0; i < 6; i++) put('tuft', i * 1.1, .6, i, 1, moss[1]); if (wide) { put('hive', h(1) * 6, .25, h(2) * 6, 1.2); put('hive', h(1) * 6 + 2, .3, h(3) * 6, 1); this.note('bienen', c); } }
+        else if (ft === 3) { const mill = spec(MUEHLE), market = spec(MARKT), wet = o.nb.some(q => this.pond(q)), g = mill ? hex('#f0c95e') : wet ? hex('#9fd37a') : [hex('#e6c56a'), hex('#c9d06e'), hex('#d9a8c9')][Math.floor(h(40) * 3)], w = .24; let best = o.ax, k0 = 0; void best; if (market) { for (let i = 0; i < 6; i++) put('veg', i * 1.05, .52, face(i * 1.05), .8); put('veg', 0, 0, 0, 1); }
+          else for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { const X = x * w, Z = z * w, r = Math.hypot(X, Z); if (r > .8 || (z === 0 && like > 1 && wide)) continue; if (mill && (x + z * 3 + 9) % 4 === 0) { if ((k0++) % 2 === 0) put('sheaf', Math.atan2(Z, X), r, 0, .8 + h(k0) * .3); continue; } put('wheat', Math.atan2(Z, X), r, h(x * 7 + z + 60) * 6, .9 + h(x + z * 9 + 90) * .3, g); }
+          if (like >= 3 && h(50) < .5) put('scare', h(51) * 6, .15, h(52) * 6, 1.1); this.note('feld', c); if (mill) this.note('ernte', c); }
+        else { if (wide || like >= 4) { put('geode', 0, 0, h(1) * 6, 1.1, V.lerp(cry, C.white, .15)); this.note('geode', c); for (let i = 0; i < 4; i++) put('crystal', i * 1.6, .62, i, .8, i % 2 ? C.pink : cry); } else for (let i = 0; i < 5; i++) put(i === 4 ? 'rock' : 'crystal', i * 2.4 + h(1) * 6, i ? .2 + i * .11 : 0, h(i) * 6, .9 + h(i + 3) * .9, i === 4 ? rock : i % 3 === 1 ? C.pink : cry); }
+        continue;
+      }
+      if (o.pond) {
+        const big = this.lake[c] >= 3; if (L > .45 && h(1) < .8) { const q = o.nb.find(x => !this.pond(x)); if (q !== undefined) for (let i = 0; i < (big ? 1 : 2); i++) put('reed', dirTo(q) + i * .7 - .3, .6, i, 1); }
+        if (L > .5 && big) for (let i = 0; i < 3; i++) put('lily', h(i + 2) * 6.3, .15 + h(i + 5) * .5, h(i) * 6, .8 + h(i + 8) * .6, flowers[i]); if (!big && L > .4) for (let i = 0; i < 2; i++) put('rock', h(i + 2) * 6.3, .45, h(i) * 6, .4, rock, -.05);
+        if (b && h(12) < .5 && big) put('boat', h(13) * 6.3, .25, h(14) * 6, 1); continue;
+      }
+      if (c === this.start) { put('capsule', 0, 0, 1, 1.05); put('flag', 2.4, .62, 1, 1, hex('#ff8f7a')); for (let i = 0; i < 6; i++) put(i % 2 ? 'tuft' : 'flower', i * 1.05 + .3, .62 + h(i) * .15, i, 1, i % 2 ? moss[1] : flowers[i % 5]); continue; }
+      if (this.pads.includes(c)) { put('pad', 0, 0, h(1) * 6, 1); this.note('pad', c); continue; }
+      if (covered) { for (let i = 0; i < 4; i++) put('tuft', h(i) * 6.3, .2 + h(i + 4) * .5, i, 1, moss[1]); continue; }
+      const nTuft = Math.floor(L * 9); for (let i = 0; i < nTuft; i++) put('tuft', h(i + 40) * 6.3, .2 + h(i + 50) * .65, i, .8 + h(i + 60) * .7, V.lerp(moss[0], moss[1], .35 + h(i + 70) * .65));
+      if (L > .5) for (let i = 0; i < 2 + h(7) * 3; i++) put('flower', h(i + 80) * 6.3, .3 + h(i + 90) * .5, i, .85 + h(i) * .4, flowers[Math.floor(h(9) * 5 + i * .4) % 5]);
+      if (b >= 1) { // Vorgarten, passend zum Nachbarn
+        const q = o.nb.find(x => this.gf(x) && this.base(x) === o.alt), a = dirTo(q) + Math.PI, k = h(2), kind = this.kindAt(q, this.base(q)), back = face(a) + Math.PI;
+        if (kind === BURG) { if (k < .3) { put('topiary', a, .2, 0, 1.2); put('topiary', a + 1.5, .5, 0, 1); } else if (k < .45) put('statue', a, .2, back, .8); else if (k < .7) { put('tree', a, .3, 1, .9, leaf[2]); put('bench', a + 1, .5, back, 1); } }
+        else if (kind === MUEHLE) { if (k < .6) for (let i = 0; i < 4; i++) put('sheaf', a + i * .5 - .7, .3 + (i % 2) * .2, i, 1); else put('sheep', a, .3, h(3) * 6, 1.1); }
+        else if (kind === RUMMEL) { put('parasol', a, .25, h(3) * 6, .95); if (k < .5) put('flag', a + 1.2, .5, 1, .8, C.gold); }
+        else if (kind === MARKT) { if (k < .5) put('parasol', a, .3, 0, 1); put('veg', a + 1.4, .5, back, .8); }
+        else if (k < .14) put('veg', a, .22, back, 1); else if (k < .25) put('laundry', a, .2, back, 1); else if (k < .32) put('scope', a, .3, h(3) * 6, 1); else if (k < .42) { put('bench', a, .35, back, 1); put('lantern', a + .9, .5, 0, 1); } else if (k < .5) put('parasol', a, .3, 0, .95); else if (k < .56) put('hive', a, .3, back, 1.1); else if (k < .62) put('sheep', a, .3, h(3) * 6, 1);
+        else if (k < .8) put(h(4) < .5 ? 'tree' : 'pine', a + h(5) - .5, .38, h(6) * 6, .72 + h(7) * .3, leaf[Math.floor(h(8) * 3)]);
+        for (let i = 0; i < 2; i++) if (h(i + 14) < .6) put('bush', a + (i ? 1.4 : -1.4), .55, h(i) * 6, .8 + h(i + 16) * .5, leaf[Math.floor(h(i + 18) * 2)]);
+        continue;
+      }
+      if (L > .42) { // Wildwuchs
+        const k = h(2), nT = k < .5 ? 1 + Math.floor(h(3) * 2.6) : 0;
+        for (let i = 0; i < nT; i++) put(h(i + 4) < (o.alt ? .25 : .55) ? 'tree' : 'pine', h(6) * 6.3 + i * 2.2, .15 + i * .33, h(i + 9) * 6, (.8 + h(i + 11) * .5) * smooth(.3, .8, L), leaf[Math.floor(h(i + 13) * 3)]);
+        if (k > .5 && k < .72) { put('shroom', h(5) * 6.3, .25, h(6) * 6, .9 + h(7) * .7, leaf[2]); if (h(8) < .5) put('shroom', h(5) * 6.3 + 2.5, .5, 1, .6, cry); } if (k > .72 && k < .82) for (let i = 0; i < 2; i++) put('sheep', h(5) * 6 + i * 2.4, .35, h(i + 6) * 6, 1 - i * .25);
+        if (h(15) < .5) put('bush', h(16) * 6.3, .55, 0, .9, leaf[0]); if (h(17) < .25) put('rock', h(18) * 6.3, .5, h(19) * 6, .6 + h(20) * .5, rock);
+      } else { if (h(17) < .38) put('rock', h(18) * 6.3, .4, h(19) * 6, .6 + h(20) * h(20) * 1.5, rock); if (h(21) < .13) put('crystal', h(22) * 6.3, .3, h(23) * 6, .8 + h(24) * .9, cry); }
+    }
+    return out;
+  },
+
+  /* ================= Speichern =================
+     Version 2: 4 Byte Kopf, 2 Byte Anzahl, dann je 3 Byte. Baustein: Zelle 10 Bit, Etage 4, Farbe und Bauart 6. Zelle: Nummer 10 Bit, Weg 3, Höhe 2, Wasser geändert 1, Bewuchs 3, Würfel 4. */
+  encode() {
+    const b = [2, this.p.themeId, this.p.seed >> 8 & 255, this.p.seed & 255, this.count >> 8, this.count & 255], put = x => b.push(x >> 16 & 255, x >> 8 & 255, x & 255);
+    this.vox.forEach((v, i) => { if (v) put(Math.floor(i / this.L) << 10 | i % this.L << 6 | v - 1); });
+    this.p.cells.forEach((o, c) => { const x = this.path[c] << 10 | o.alt << 8 | (o.pond !== o.pond0) << 7 | this.feat[c] << 4 | this.vary[c] & 15; if (x) put(c << 13 | x); });
+    let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  /** Beispielsiedlung: Burgberg mit Fluss, Altstadt, Mühle, Markt und Rummel */
+  grow(seed) {
+    const { cells, N } = this.p, r = rng(seed), S = this.start, U = cells[S], D = new Int16Array(N).fill(-1), Q = [S]; D[S] = 0; for (let i = 0; i < Q.length; i++) for (const q of cells[Q[i]].nb) if (D[q] < 0) { D[q] = D[Q[i]] + 1; Q.push(q); }
+    const step = (c, dir, bend = 0) => { const o = cells[c], d = V.tangent(V.rot(dir, o.dir, bend), o.dir); return [o.nb.reduce((a, b) => V.dot(cells[a].dir, d) > V.dot(cells[b].dir, d) ? a : b), d]; }, line = (c, dir, n, bend = 0, w = .4) => { const L = []; for (let i = 0; i < n; i++) { [c, dir] = step(c, dir, bend + (r() - .5) * w); L.push(c); } return L; }, at = (a, n) => line(S, V.rot(U.ax, U.dir, a), n, 0, 0).pop();
+    const a0 = r() * TAU, put = (c, hh, k, kind = 0) => { if (c === S || this.path[c]) return; for (let l = 0; l < hh; l++) { const y = cells[c].alt + l; if (y < this.L) this.set(c, y, kind * 8 + k + 1); } }, dry = c => { cells[c].pond = 0; }, ring = c => [c, ...cells[c].nb];
+    const K = at(a0, 5), top = ring(K); for (const c of top) { cells[c].alt = 2; dry(c); } for (const c of new Set(top.flatMap(c => cells[c].nb))) if (cells[c].alt < 2 && c !== S) { cells[c].alt = 1; dry(c); }
+    const out = [...new Set(top.flatMap(c => cells[c].nb))].filter(c => cells[c].alt === 1).sort((a, b) => D[b] - D[a]), spring = out[2]; let c = spring, dir = V.tangent(V.sub(cells[c].dir, cells[K].dir), cells[c].dir); cells[c].pond = 1; for (let i = 0; i < 8; i++) { [c, dir] = step(c, dir, .32); if (cells[c].alt < 2 && c !== S) { cells[c].pond = 1; if (i > 5) for (const q of cells[c].nb) if (!cells[q].alt && r() < .7) cells[q].pond = 1; } }
+    const toCastle = line(S, V.rot(U.ax, U.dir, a0), 4, 0, 0), street = [...line(S, V.rot(U.ax, U.dir, a0 + 2.4), 6, .2), ...line(S, V.rot(U.ax, U.dir, a0 - 1.9), 6, -.2)]; for (const q of toCastle) this.path[q] = 2; for (const q of street) this.path[q] = 1;
+    const M = at(a0 + Math.PI, 2); for (const q of ring(M)) if (q !== S && !cells[q].alt) { this.path[q] = 1; dry(q); }
+    put(K, 5, 6, BURG); cells[K].nb.forEach((q, i) => { if (!this.path[q]) put(q, [2, 1, 3, 1, 2, 1][i % 6], 6, BURG); else { this.path[q] = 2; for (let l = 0; l < 2; l++) this.set(q, 2 + l, BURG * 8 + 7); } });
+    const W = at(a0 + 1.35, 5); dry(W); put(W, 2, 3, MUEHLE); for (const q of cells[W].nb) if (!this.path[q] && !cells[q].pond && !cells[q].alt) this.feat[q] = 3;
+    const J = at(a0 - 1.0, 5); dry(J); put(J, 2, 1, RUMMEL); const j2 = cells[J].nb.find(q => !this.path[q] && !cells[q].pond && !cells[q].alt); if (j2 !== undefined) put(j2, 1, 4, RUMMEL);
+    const G = at(a0 + 3.6, 4); dry(G); put(G, 1, 4, GLAS); const Y = at(a0 + 2.9, 4); dry(Y); put(Y, 3, 2, MARKT); const T = at(a0 + 2.2, 8); for (const q of [T, ...cells[T].nb]) if (!this.path[q] && !cells[q].pond) this.feat[q] = 1;
+    const main = Math.floor(r() * 8);
+    for (const q of Q.filter(x => D[x] > 0 && D[x] < 8)) { if (this.path[q] || this.gf(q) || this.feat[q] || cells[q].alt || cells[q].pond && r() < .8) continue; const by = cells[q].nb.some(x => this.path[x]), bl = noise3(cells[q].dir[0] * 7 + seed % 50, cells[q].dir[1] * 7, cells[q].dir[2] * 7); this.vary[q] = Math.floor(r() * 16);
+      if (r() < (by ? .66 : .1) + (bl - .5) * .6) { const t = r(), hh = t < .46 ? 1 : t < .78 ? 2 : t < .92 ? 3 : t < .97 ? 4 : 5; put(q, hh, (main + Math.floor(bl * 9)) % 8); } else if (r() < .1) this.feat[q] = 1 + Math.floor(r() * 2); }
+    this.refresh();
+  },
+});
+SM.Colony.decode = str => {
+  try {
+    const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')), b = i => s.charCodeAt(i), ver = b(0); if ((ver !== 1 && ver !== 2) || !SM.THEMES[b(1)]) return null;
+    const col = new SM.Colony(SM.makePlanet(b(1), b(2) << 8 | b(3))), n = b(4) << 8 | b(5), N = col.p.N;
+    if (ver === 1) { if (s.length < 6 + n * 2) return null; for (let i = 0; i < n; i++) { const x = b(6 + i * 2) << 8 | b(7 + i * 2), v = x >> 3; if (v < N * 7) col.set(Math.floor(v / 7), v % 7, (x & 7) + 1); } for (let i = 6 + n * 2; i + 1 < s.length; i += 2) { const c = b(i) << 8 | b(i + 1); if (c < N) col.path[c] = 1; } }
+    else { if (s.length < 6 + n * 3) return null; for (let i = 6; i + 2 < s.length; i += 3) { const x = b(i) << 16 | b(i + 1) << 8 | b(i + 2); if (i < 6 + n * 3) { const c = x >> 10, l = x >> 6 & 15, v = x & 63; if (c < N && l < col.L && v < SM.KINDS.length * 8) col.set(c, l, v + 1); } else { const c = x >> 13; if (c >= N) continue; const o = col.p.cells[c]; col.path[c] = Math.min(5, x >> 10 & 7); o.alt = x >> 8 & 3; if (x >> 7 & 1) o.pond = 1 - o.pond0; col.feat[c] = Math.min(4, x >> 4 & 7); col.vary[c] = x & 15; } } }
+    col.refresh(); return col;
+  } catch (e) { return null; }
+};
+
+SM.DISCOVERIES = [
+  ['Häuser', [['kuppel', 'Kuppelhütte', 'Ein Haus steht ganz für sich.'], ['pilzhaus', 'Pilzhaus', 'Ein kleines Haus am Waldrand.'], ['jurte', 'Jurte', 'Manche Häuschen sind aus Stoff.'], ['almhuette', 'Almhütte', 'Ein kleines Haus hoch oben.'], ['dach', 'Gemeinsames Dach', 'Zwei Häuser rücken zusammen.'], ['steildach', 'Steildach', 'Dächer fallen verschieden aus.'], ['mansarde', 'Mansarde', 'Ein Dach mit Knick.'], ['schwung', 'Schwungdach', 'Ein Dach mit Bogen.'], ['gaube', 'Gaube', 'Ein Fenster schaut aus dem Dach.'], ['storch', 'Storchennest', 'Jemand zieht oben ein.'],
+    ['spitz', 'Laternenturm', 'Ein schlanker Turm mit zwei Etagen.'], ['zwiebel', 'Zwiebelturm', 'Würfle einen schlanken Turm neu.'], ['pagode', 'Pagode', 'Dach über Dach über Dach.'], ['stern', 'Sternwarte', 'Drei Etagen, freie Sicht nach oben.'], ['hausuhr', 'Uhrenhaus', 'Ein Turm, der die Zeit kennt.'], ['leuchtturm', 'Leuchtturm', 'Ein hoher Turm am Wasser.'], ['rakete', 'Raketenturm', 'Noch höher. Und allein.'], ['ringturm', 'Ringturm', 'Ein Turm mit eigener Umlaufbahn.'], ['raumhaus', 'Raumstation', 'Ab der fünften Etage wird es blank.'],
+    ['garten', 'Dachgarten', 'Ein flaches Dach zwischen höheren Nachbarn.'], ['pool', 'Dachpool', 'Ein Dachgarten zum Abtauchen.'], ['bruecke', 'Himmelsbrücke', 'Zwei Türme, dazwischen genau eine Lücke.'], ['lichter', 'Lichterkette', 'Zwei Häuser, die sich gegenüberstehen.'], ['biodom', 'Biodom', 'Ein Hof, ringsum von Häusern umschlossen.'], ['glashaus', 'Glashaus', 'Die Mitte eines großen gemeinsamen Dachs.'], ['stelzen', 'Stelzenhaus', 'Nimm das Erdgeschoss weg.'], ['schwebe', 'Schwebemodul', 'Weit oben, und nichts mehr darunter.'],
+    ['fachwerk', 'Fachwerk', 'Häuser im Schatten einer Burg.'], ['ziegel', 'Backstein', 'Manche Reihen mögen es rot.'], ['hafen', 'Hafenviertel', 'Holzhäuser am Wasser.'], ['laden', 'Laden', 'Ein Haus an einem belebten Weg.'], ['erker', 'Erker', 'Etwas mehr Platz im Obergeschoss.'], ['efeu', 'Efeu', 'Wo viel wächst, klettert es auch.'], ['see', 'Haus am See', 'Bau direkt auf dem Wasser.']]],
+  ['Burgen', [['zinnen', 'Zinnen', 'Der erste Stein einer Burg.'], ['wehrturm', 'Wehrturm', 'Zwei Etagen Burg.'], ['bergfried', 'Bergfried', 'Der höchste Turm der Burg.'], ['ecktuermchen', 'Ecktürmchen', 'Burgteile stehen nebeneinander.'], ['palas', 'Palas', 'Die Mitte einer Burg bekommt ein Dach.'], ['koenig', 'Königsschloss', 'Eine richtig große Burg.'], ['burgtor', 'Burgtor', 'Ein Weg führt mitten hindurch.'], ['zugbruecke', 'Zugbrücke', 'Das Burgtor liegt am Wasser.'], ['wasserburg', 'Wasserburg', 'Eine Burg im See.'], ['wehrgang', 'Steinbrücke', 'Zwei Burgtürme mit einer Lücke.'], ['burghof', 'Burghof', 'Burg ringsum, in der Mitte frei.'], ['wolkenschloss', 'Wolkenschloss', 'Nimm einer Burg den Boden.'], ['drache', 'Drache', 'Große Burgen ziehen jemanden an.']]],
+  ['Besondere Gebäude', [['windmuehle', 'Windmühle', 'Eine Mühle, die Platz hat.'], ['wassermuehle', 'Wassermühle', 'Eine Mühle am Ufer.'], ['windrad', 'Windrad', 'Eine Mühle, die hoch hinaus will.'], ['saegewerk', 'Sägewerk', 'Zwei Mühlen tun sich zusammen.'], ['stand', 'Marktstand', 'Ein Markt fängt klein an.'], ['halle', 'Markthalle', 'Marktstände rücken zusammen.'], ['uhrturm', 'Uhrturm', 'Ein Markt wächst nach oben.'], ['rathaus', 'Rathaus', 'Ein hoher Markt mit Nachbarn.'], ['schwimmmarkt', 'Schwimmender Markt', 'Handel auf dem See.'], ['glaskuppel', 'Glaskuppel', 'Ein einzelnes Gewächshaus.'], ['orangerie', 'Orangerie', 'Mehrere Gewächshäuser.'], ['palmenhaus', 'Palmenhaus', 'Ein Gewächshaus mit zwei Etagen.'], ['aquarium', 'Aquarium', 'Ein Gewächshaus im See.'], ['kristallgarten', 'Kristallgarten', 'Glas neben Kristallen.'], ['karussell', 'Karussell', 'Ein bisschen Rummel.'], ['riesenrad', 'Riesenrad', 'Zwei Etagen Rummel.'], ['kettenkarussell', 'Kettenkarussell', 'Noch höher, noch schneller.'], ['zirkus', 'Zirkuszelt', 'Rummel neben Rummel.']]],
+  ['Wege', [['weg', 'Laternenweg', 'Zieh einen Pfad über den Mond.'], ['gasse', 'Gasse', 'Ein Pfad zwischen Häusern.'], ['waldpfad', 'Waldpfad', 'Ein Pfad am Wald entlang.'], ['platz', 'Marktplatz', 'Viele Wege auf einem Fleck.'], ['treppe', 'Treppe', 'Ein Weg geht den Hügel hinauf.'], ['bogen', 'Torbogen', 'Ein Pfad führt mitten durch ein Haus.'], ['steg', 'Steg', 'Ein Pfad will über einen See.'], ['allee', 'Allee', 'Ein Weg mit Bäumen.'], ['steinbruecke', 'Brücke aus Stein', 'Eine Allee übers Wasser.'], ['gleis', 'Gleis', 'Leg die ersten Schienen.'], ['weiche', 'Weiche', 'Gleise verzweigen sich.'], ['haltestelle', 'Haltestelle', 'Ein Gleis am Haus.'], ['viadukt', 'Viadukt', 'Schienen übers Wasser.'], ['bergbahn', 'Bergbahn', 'Schienen den Hügel hinauf.'], ['bahn', 'Mondbahn', 'Vier Gleise am Stück, und sie fährt.'], ['sternenweg', 'Sternenweg', 'Ein Weg, der leuchtet.'], ['sternentor', 'Sternentor', 'Dort endet ein Sternenweg.'], ['feldmauer', 'Feldmauer', 'Eine Mauer in der Landschaft.'], ['hecke', 'Hecke', 'Eine Mauer neben Häusern oder Blumen.'], ['stadtmauer', 'Stadtmauer', 'Eine Mauer an der Burg. Oder eine sehr lange.'], ['mauertor', 'Mauertor', 'Wege auf beiden Seiten einer Mauer.']]],
+  ['Landschaft', [['huegel', 'Hoher Hügel', 'Heb denselben Fleck zweimal an.'], ['fluss', 'Fluss', 'Zieh Wasser durch das Land.'], ['bergsee', 'Bergsee', 'Wasser auf einem Hügel.'], ['wasserfall', 'Wasserfall', 'Wasser sucht den Weg nach unten.'], ['enten', 'Enten', 'Ein kleiner See in guter Nachbarschaft.'], ['wal', 'Mondwal', 'Ein See, der wirklich groß ist.'], ['wald', 'Wald', 'Pflanz ein paar Bäume.'], ['weltenbaum', 'Weltenbaum', 'Ganz tief im Wald.'], ['bienen', 'Bienenwiese', 'Blumen, so weit man sieht.'], ['feld', 'Feld', 'Säe etwas aus.'], ['ernte', 'Ernte', 'Ein Feld an der Mühle.'], ['geode', 'Geode', 'Kristalle wachsen zusammen.'], ['pad', 'Landeplatz', 'Eine größere Siedlung bekommt Besuch.'], ['wolken', 'Eigene Wolken', 'Genug Leben für eine Atmosphäre.'], ['freund', 'Neuer Freund', 'Begrüße einen Moosling.']]],
+];
+SM.ALL_FINDS = SM.DISCOVERIES.flatMap(g => g[1]);

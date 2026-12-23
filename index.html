@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sternmoos</title>
+<meta name="description" content="Ein gemütliches Bauspiel auf einem winzigen Mond. Setz Häuser, zieh Wege, und schau zu, wie alles zusammenwächst.">
+<meta name="theme-color" content="#141433">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=21">
+</head>
+<body class="intro">
+<canvas id="view" tabindex="0" aria-label="Dein Mond. Klicken baut, Ziehen bewegt ihn."></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="logo" viewBox="0 0 408 84"><g fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 37C27 28 8 29 8 40s24 9 24 20c0 12-20 13-26 3"/><path d="M53 16v41q0 12 11 12M43 33h21"/><path d="M80 51h31c1-26-31-26-31 0 0 21 22 23 30 11"/><path d="M129 69V32M129 47c1-12 9-17 18-14"/><path d="M163 69V32M163 48c0-23 29-23 29 0v21"/>
+    <path d="M212 69V32M212 47c0-21 23-21 23 0v22M235 47c0-21 23-21 23 0v22"/></g>
+    <g transform="translate(1 0)"><circle cx="288" cy="50.5" r="18.5" fill="none" stroke="#8fe0b0" stroke-width="9.5"/><path d="M288 28c0-5 0-8 1-11M289 20c-9 1-14-4-14-11 9-1 14 4 14 11ZM289 18c0-8 5-12 13-12 0 8-5 12-13 12Z" fill="#8fe0b0" stroke="#8fe0b0" stroke-width="2.5" stroke-linejoin="round"/></g>
+    <g fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round"><circle cx="339" cy="50.5" r="18.5"/><path transform="translate(369 0)" d="M32 37C27 28 8 29 8 40s24 9 24 20c0 12-20 13-26 3"/></g></symbol>
+  <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <symbol id="i-build" viewBox="0 0 24 24"><path d="M4 20v-6a8 8 0 0 1 16 0v6zM9.5 20v-4a2.5 2.5 0 0 1 5 0v4M12 6V3"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><ellipse cx="7" cy="18.5" rx="3.6" ry="2.3"/><ellipse cx="15.5" cy="13.5" rx="3.3" ry="2"/><ellipse cx="9" cy="9" rx="2.7" ry="1.6"/><ellipse cx="15.5" cy="5" rx="2" ry="1.2"/></symbol>
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M2.5 16 9 6.500l4 6 2.500-3L21.500 16M3 20q2.250-2 4.500 0t4.500 0 4.500 0 4.500 0"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" stroke-width="2.800"/></symbol>
+    <symbol id="k-haus" viewBox="0 0 24 24"><path d="M5 20v-8h14v8zM3 12q1-7 9-7t9 7zM10 20v-3a2 2 0 0 1 4 0v3"/></symbol>
+    <symbol id="k-burg" viewBox="0 0 24 24"><path d="M4 20V6h3v2.500h3V6h4v2.500h3V6h3v14zM9.500 20v-4a2.500 2.500 0 0 1 5 0v4"/></symbol>
+    <symbol id="k-muehle" viewBox="0 0 24 24"><path d="m8 21 1.500-10h5L16 21zM12 9 5 3M12 9l7-6M12 9l-6 6M12 9l6 6"/></symbol>
+    <symbol id="k-markt" viewBox="0 0 24 24"><path d="M4 10 6 4h12l2 6zM4 10a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 10M6 13v7h12v-7M6 16.500h12"/></symbol>
+    <symbol id="k-glas" viewBox="0 0 24 24"><path d="M4 20v-8a8 8 0 0 1 16 0v8zM4 13h16M12 4v16"/></symbol>
+    <symbol id="k-rummel" viewBox="0 0 24 24"><path d="M12 3v3M3 13q8-2 9-7 1 5 9 7zM5 13v7h14v-7M10 20l2-5 2 5"/></symbol>
+    <symbol id="w-1" viewBox="0 0 24 24"><use href="#i-path"/></symbol>
+    <symbol id="w-2" viewBox="0 0 24 24"><path d="M9.500 20 11 5M14.500 20 13 5M5 20v-5M19 20v-5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="12" r="3"/></symbol>
+    <symbol id="w-3" viewBox="0 0 24 24"><path d="M7 21 10 3M17 21 14 3M6 18h12M7 13h10M8 8h8"/></symbol>
+    <symbol id="w-4" viewBox="0 0 24 24"><path d="m12 3 2.500 6 6.500.500-5 4.200 1.600 6.300L12 16.500 6.400 20 8 13.700 3 9.500 9.500 9z"/></symbol>
+    <symbol id="w-5" viewBox="0 0 24 24"><path d="M3 19V8h3.500v2.500H10V8h4v2.500h3.500V8H21v11zM3 14.700h18M9 14.700V19M15 14.700V19"/></symbol>
+    <symbol id="l-up" viewBox="0 0 24 24"><path d="M3 20q5 0 6.500-4.500T12 11t2.500 4.500T21 20zM12 8V2.500M9.500 5 12 2.500 14.500 5"/></symbol>
+    <symbol id="l-down" viewBox="0 0 24 24"><path d="M3 13q4 0 5.500 3.500T12 20t3.500-3.500T21 13M12 3v9M9.500 9.500 12 12l2.500-2.500"/></symbol>
+    <symbol id="l-water" viewBox="0 0 24 24"><path d="M3 9q2.250-2.500 4.500 0t4.500 0 4.500 0 4.500 0M3 14q2.250-2.500 4.500 0t4.500 0 4.500 0 4.500 0M3 19q2.250-2.500 4.500 0t4.500 0 4.500 0 4.500 0"/></symbol>
+    <symbol id="l-f1" viewBox="0 0 24 24"><path d="M12 21v-4M12 3 7 10h2.500L5.500 17h13L14.500 10H17z"/></symbol>
+    <symbol id="l-f2" viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="2"/><path d="M12 6.500a2.200 2.200 0 1 1 1.900 1.300 2.200 2.200 0 1 1-1.200 3 2.200 2.200 0 1 1-2.600-1.200A2.200 2.200 0 1 1 12 6.500zM12 12.500V21M12 18q3.500 0 4.500-3"/></symbol>
+    <symbol id="l-f3" viewBox="0 0 24 24"><path d="M12 21V9M12 9q-3-2 0-6 3 4 0 6M12 14q-4 0-4-4 4 0 4 4M12 14q4 0 4-4-4 0-4 4M12 19q-4 0-4-4 4 0 4 4M12 19q4 0 4-4-4 0-4 4"/></symbol>
+    <symbol id="l-f4" viewBox="0 0 24 24"><path d="m10 21-3-3V8l3-5 3 5v13zM13 21h4l2-2v-6l-2.500-3.500L13 13M10 8v13M7 8h6"/></symbol>
+    <symbol id="i-erase" viewBox="0 0 24 24"><path d="M4 20v-6a8 8 0 0 1 12.5-6.6M20 14v6H4M9 14h6M17 3l4 4M21 3l-4 4"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.4 6.4L3 16M3 21v-5h5"/></symbol>
+    <symbol id="i-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+    <symbol id="i-night" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5ZM17 4v4M15 6h4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 4.8 7 4.5 3.5 5v13.5c3.500-.5 6.500-.2 8.500 1.500 2-1.700 5-2 8.500-1.500V5C17 4.500 14 4.800 12 6.500zM12 6.500V20"/></symbol>
+    <symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.500"/><path d="M17 9.500c3.300.200 5 1 4.800 2-.300 1.800-5 3.700-10.400 4.300S1.900 15.900 2.200 14.200c.200-1 1.900-2.100 4.500-3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/></symbol>
+    <symbol id="i-look" viewBox="0 0 24 24"><path d="M2.500 12.500C5 8 8.300 6 12 6s7 2 9.500 6.500C19 17 15.700 19 12 19s-7-2-9.500-6.500z"/><circle cx="12" cy="12.500" r="3"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.700-6M4 4v5h5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.700-6M20 4v5h-5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M8 7l4-4 4 4M5 12v8h14v-8"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3.600"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </g></defs></svg>
+
+<main id="title">
+  <h1><svg class="logo" role="img" aria-label="Sternmoos"><use href="#logo"/></svg></h1>
+  <p>Ein winziger Mond, ein paar Häuser, sonst nichts zu tun.</p>
+  <button id="go" class="primary">Landen</button>
+  <button id="demo" class="quiet">Mit einer fertigen Siedlung anfangen</button>
+</main>
+
+<nav id="side" class="ui" aria-label="Menü">
+  <button data-act="book" title="Entdeckungen"><svg><use href="#i-book"/></svg><b id="count">0</b></button>
+  <button data-act="more" title="Mehr" aria-label="Mehr" aria-expanded="false" aria-controls="more"><svg><use href="#i-more"/></svg></button>
+  <div id="more">
+    <button data-act="time" title="Tageszeit (T)"><svg><use href="#i-auto"/></svg></button>
+    <button data-act="look" title="Blick einstellen (C)" aria-expanded="false" aria-controls="look"><svg><use href="#i-look"/></svg></button>
+    <button data-act="world" title="Monde"><svg><use href="#i-world"/></svg></button>
+    <button data-act="sound" title="Musik und Klänge"><svg><use href="#i-sound"/></svg></button>
+    <button data-act="photo" title="Foto speichern (F)"><svg><use href="#i-cam"/></svg></button>
+    <button data-act="share" title="Link zu diesem Mond kopieren"><svg><use href="#i-share"/></svg></button>
+  </div>
+</nav>
+
+<section id="look" class="ui" aria-label="Blick einstellen" hidden>
+  <label for="angle" title="Umschalt und Pfeiltasten">Blickwinkel</label><input id="angle" type="range" min="0" max="1.75" step="0.01"><div class="ends"><span>von oben</span><span>vom Boden</span></div>
+  <label for="high">Blickhöhe</label><input id="high" type="range" min="0" max="8" step="0.05"><div class="ends"><span>am Boden</span><span>über den Dächern</span></div>
+  <div class="row"><button data-spin="1" title="Blick nach links drehen (Q)"><svg><use href="#i-left"/></svg></button><button data-spin="-1" title="Blick nach rechts drehen (E)"><svg><use href="#i-right"/></svg></button><button id="lookreset" title="Blick zurücksetzen (0)">Zurücksetzen</button></div>
+  <dl class="help touch"><div><dt>Bewegen</dt><dd>Ein Finger</dd></div><div><dt>Blickwinkel</dt><dd>Zwei Finger schieben</dd></div><div><dt>Zoomen</dt><dd>Zwei Finger spreizen</dd></div><div><dt>Entfernen</dt><dd>Lange tippen</dd></div></dl>
+  <dl class="help pad"><div><dt>Bewegen</dt><dd>Klicken und ziehen</dd></div><div><dt>Blickwinkel</dt><dd>Zwei Finger wischen</dd></div><div><dt>Zoomen</dt><dd>Zwei Finger spreizen</dd></div><div><dt>Entfernen</dt><dd>Zwei-Finger-Klick</dd></div></dl>
+  <dl class="help maus"><div><dt>Bewegen</dt><dd>Links ziehen</dd></div><div><dt>Blickwinkel</dt><dd>Rechts ziehen</dd></div><div><dt>Zoomen</dt><dd>Mausrad</dd></div><div><dt>Entfernen</dt><dd>Rechtsklick</dd></div></dl>
+  <label class="scroll">Scrollen <select id="scroll"><option value="auto">Automatisch</option><option value="zoom">Zoomt (Maus)</option><option value="blick">Blick (Trackpad)</option></select></label>
+</section>
+
+<div id="dock" class="ui" role="toolbar" aria-label="Werkzeuge">
+  <div id="choices" role="radiogroup"></div>
+  <div id="colors" role="radiogroup" aria-label="Haustyp"></div>
+  <div class="tools">
+    <button data-tool="build" title="Haus (B)"><svg><use href="#i-build"/></svg><span>Haus</span></button>
+    <button data-tool="path" title="Wege ziehen (P)"><svg><use href="#i-path"/></svg><span>Wege</span></button>
+    <button data-tool="land" title="Landschaft formen (L)"><svg><use href="#i-land"/></svg><span>Land</span></button>
+    <button data-tool="special" title="Spezialgebäude (G)"><svg><use href="#k-burg"/></svg><span>Spezial</span></button>
+  </div>
+  <div class="tools small">
+    <button data-tool="erase" title="Abreißen (X)" aria-label="Abreißen"><svg><use href="#i-erase"/></svg></button>
+    <button data-act="undo" title="Rückgängig (Z)"><svg><use href="#i-undo"/></svg></button>
+    <button data-act="redo" title="Wiederholen (Y)"><svg><use href="#i-redo"/></svg></button>
+  </div>
+</div>
+
+<div id="hint" class="ui" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="say" aria-hidden="true"></div>
+
+<dialog id="book"><header><h2>Entdeckungen</h2><button class="x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></header><p>Alles richtet sich nach seiner Umgebung. Probier aus, was passiert.</p><div id="finds"></div></dialog>
+<dialog id="worlds"><header><h2>Monde</h2><button class="x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></header><p>Jeder Mond merkt sich seine eigene Siedlung.</p><ul></ul><footer><button id="reset" class="quiet">Diesen Mond neu beginnen</button></footer></dialog>
+<dialog id="fail"><h2>Hier fehlt WebGL 2</h2><p>Sternmoos braucht einen Browser mit WebGL 2 und eingeschalteter Grafikbeschleunigung.</p></dialog>
+
+<script src="js/math.js?v=21"></script><script src="js/planet.js?v=21"></script><script src="js/props.js?v=21"></script><script src="js/colony.js?v=21"></script><script src="js/buildings.js?v=21"></script><script src="js/nature.js?v=21"></script><script src="js/kombi.js?v=21"></script><script src="js/renderer.js?v=21"></script><script src="js/audio.js?v=21"></script><script src="js/life.js?v=21"></script><script src="js/main.js?v=21"></script>
+</body>
+</html>
