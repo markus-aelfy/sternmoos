@@ -5,7 +5,7 @@ SM.NAMES = ['Pim', 'Olla', 'Knuffo', 'Zibbel', 'Mirre', 'Tapsi', 'Bohne', 'Lumi'
 
 SM.Life = class {
   constructor(colony, slot, K, R) {
-    this.c = colony; this.p = colony.p; this.slot = slot; this.K = K; this.R = R; this.ships = []; this.raum = null; this.folk = K.leute.get(slot) || []; K.leute.set(slot, this.folk); this.sparks = []; this.r = rng(colony.p.seed + 99); const r = this.r;
+    this.c = colony; this.p = colony.p; this.slot = slot; this.K = K; this.R = R; this.ships = []; this.raum = null; this.folk = K.leute.get(slot) || []; { const wer = colony.p.themeId + '/' + colony.p.seed; if (this.folk.mond && this.folk.mond !== wer) this.folk = []; this.folk.mond = wer; } K.leute.set(slot, this.folk); this.sparks = []; this.r = rng(colony.p.seed + 99); const r = this.r;
     this.belt = Array.from({ length: 90 }, () => ({ a: r() * TAU, d: this.p.R * (1.75 + r() * .5), h: (r() - .5) * 1.6, s: .5 + r() * r() * 3, v: .008 + r() * .008, up: V.norm([r() - .5, r() - .5, r() - .5]) }));
     this.sky = Array.from({ length: 9 }, () => { const ax = V.norm([r() - .5, 1.4, r() - .5]); return { ax, d: V.rot(V.tangent([1, r(), r()], ax), ax, r() * TAU), lat: (r() - .5) * 1.3, v: .012 + r() * .014, s: .55 + r() * .6, h: 5.6 + r() * 1.3 }; });
   }
@@ -48,7 +48,7 @@ SM.Life = class {
       m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; this.sitz(m, folk, time); continue; }
       if (m.wo === 'drin') { this.drinnen(m, dt); if (m.wo === 'drin') { this.imRaum(m, folk, dinge, time); continue; } }
       if (!m.frei) { this.gehe(m, dt); if (m.wo !== 'draussen') { if (m.wo === 'drin') this.imRaum(m, folk, dinge, time); else this.sitz(m, folk, time); continue; } }
-      let up, p, want, moving = m.wait <= 0;
+      if (m.frei && !m.frei.d) m.frei = null; let up, p, want, moving = m.wait <= 0;
       if (m.frei) { up = m.frei.d; p = m.frei.p; want = m.frei.f; moving = m.frei.geht; }
       else if (m.spur) { const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); want = V.dist(s.pts[i], s.pts[i - 1]) > .01 ? V.tangent(V.sub(s.pts[i], s.pts[i - 1]), up) : m.f; moving = s.s > 0; }
       else if (m.wartet) { p = m.wartet.warten[m.platzNr % m.wartet.warten.length]; up = V.norm(p); want = V.tangent(V.sub(m.wartet.mitte, p), up); moving = false; }
@@ -59,7 +59,7 @@ SM.Life = class {
       const U = V.norm(V.mad(up, V.cross(up, m.f), moving ? Math.sin(time * 7 * m.v + m.oa) * .09 : 0)); if (m.versteckt) continue; folk.push({ p, up: U, f: m.f, s: m.s, birth: m.birth, col: m.col });
       if ((m.phase === 'hin' && m.job !== m.heim || m.phase === 'reise' || m.phase === 'zurueck') && !m.frei) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s });
     }
-    if (this.kabine?.pose) { const q = this.kabine.pose; dinge.kabine.push({ p: q.p, up: q.up, f: q.f, s: this.kabine.h.gross ? 1 : 1.15, col: this.kabine.col }); } for (const k in dinge) R.setInstances(k, dinge[k]);
+    if (this.kabine?.pose) { const q = this.kabine.pose; dinge.kabine.push({ p: q.p, up: q.up, f: q.f, s: SM.gross(this.kabine) ? 1 : 1.15, col: this.kabine.col }); } for (const k in dinge) R.setInstances(k, dinge[k]);
     R.setInstances('mossling', folk);
     this.machines(dt, time, R);
     const ax = V.norm([.22, 1, -.14]), bx = V.tangent([1, 0, 0], ax), by = V.cross(ax, bx), col = hex(this.p.theme.rock);

@@ -52,17 +52,19 @@ vec3 lin(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 float rim(float d,float k){return pow(clamp(1.-d,0.,1.),k);} vec3 unit(vec3 v,vec3 e){float l=dot(v,v);return l>1e-8?v/sqrt(l):e;}
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float dayAt(vec3 P){return smoothstep(-.16,.22,dot(normalize(P),uSun));}
+/* Weit draußen gibt es keine Tag- und Nachtseite: gleichmäßiges Weltraumlicht */
+float weit(vec3 P){return smoothstep(uR+10.,uR+45.,length(P));}
+float dayAt(vec3 P){return mix(smoothstep(-.16,.22,dot(normalize(P),uSun)),.4,weit(P));}
 float shadow(vec3 P,vec3 N){
   vec4 q=uLVP*vec4(P+N*.035,1.);vec3 s=q.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.002)))||any(greaterThan(s.xy,vec2(.998))))return 1.;
   float a=h31(vec3(gl_FragCoord.xy,1.))*6.283,r=0.;mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));vec2 px=vec2(1.7/float(textureSize(uShadow,0).x));
   for(int i=0;i<10;i++){float f=float(i);vec2 o=m*vec2(cos(f*2.4),sin(f*2.4))*sqrt((f+.5)/10.)*1.6;r+=texture(uShadow,vec3(s.xy+o*px,s.z-.0007));}
   return r/10.;}
 vec3 shade(vec3 alb,vec3 N,vec3 P,float gloss){
-  vec3 up=normalize(P),Vv=normalize(uEye-P);float hs=dot(up,uSun),day=dayAt(P),nl=dot(N,uSun);
-  float d=max(0.,(nl+.12)/1.12);if(d>0.&&day>0.)d*=shadow(P,N);d*=smoothstep(-.2,.05,hs);
+  vec3 up=normalize(P),Vv=normalize(uEye-P);float fern=weit(P),hs=mix(dot(up,uSun),.5,fern),day=dayAt(P),nl=dot(N,uSun);
+  float d=max(0.,(nl+.12)/1.12);if(d>0.&&day>0.)d*=shadow(P,N);d*=smoothstep(-.2,.05,hs)*(1.-.4*fern);
   vec3 sun=mix(vec3(2.1,.95,.6),vec3(1.95,1.74,1.48),smoothstep(-.02,.5,hs))*d;
-  float h=.5+.5*dot(N,up);
+  float h=mix(.5+.5*dot(N,up),.62,fern);
   vec3 dayA=mix(vec3(.42,.34,.40),mix(vec3(.55,.62,.86),uAir,.35)*.95,h),nightA=mix(vec3(.10,.09,.19),vec3(.19,.24,.47),h);
   vec3 c=alb*(sun+mix(nightA,dayA,day));
   c+=alb*max(0.,dot(N,Vv))*mix(vec3(.10,.11,.19),vec3(.05),day);
@@ -166,8 +168,16 @@ o=vec4(clamp(1.-s*.155,0.,1.));}`);
     this.program('down', FULL, DEC + `in vec2 uv;uniform sampler2D uT;uniform float uK;out vec4 o;vec4 tap(vec2 u,float k){vec3 c=texture(uT,u).rgb;if(uK>0.)c=dec(c);c=min(max(c,vec3(0.)),vec3(24.));if(uK>0.)k/=1.+max(c.r,max(c.g,c.b));return vec4(c*k,k);}
 void main(){vec2 e=1./vec2(textureSize(uT,0));vec4 s=tap(uv,4.)+tap(uv+e,1.)+tap(uv-e,1.)+tap(uv+vec2(e.x,-e.y),1.)+tap(uv-vec2(e.x,-e.y),1.);vec3 c=s.rgb/s.a;if(uK>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(uK,uK+1.2,l);}o=vec4(c,1.);}`);
     this.program('up', FULL, `in vec2 uv;uniform sampler2D uT;out vec4 o;void main(){vec2 e=1./vec2(textureSize(uT,0));vec3 c=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)c+=texture(uT,uv+vec2(x,y)*e).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.,1.);}`);
-    this.program('final', FULL, DEC + `in vec2 uv;uniform sampler2D uT,uB,uAO;uniform float uTime;out vec4 o;vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec3 c=dec(texture(uT,uv).rgb);float a=texture(uAO,uv).r;c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);vec2 q=uv-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
+    this.program('final', FULL, DEC + `in vec2 uv;uniform sampler2D uT,uB,uAO,uD;uniform float uTime,uAsp;uniform vec4 uW;uniform vec2 uNF;out vec4 o;
+float hw(float n){return fract(sin(n*91.7)*4375.85);}
+/* Sternenflug: weiche Lichtfäden ziehen vom Flugziel nach außen. Nur der Himmel wird überdeckt, Schiff und Kabine bleiben scharf. */
+vec3 flug(vec2 p){vec2 q=(p-uW.xy)*vec2(uAsp,1.);float r=length(q)+1e-4,a=atan(q.y,q.x)/6.28318+.5,g=log(r);
+vec3 c=mix(vec3(.10,.08,.24),vec3(.20,.13,.38),.5+.5*sin(a*12.566+uTime*.12));c=mix(c,vec3(.13,.24,.40),.5+.5*sin(a*18.85-uTime*.09+g*.7)*.6);c+=vec3(.42,.33,.46)*exp(-r*3.2);
+for(int i=0;i<3;i++){float I=float(i),n=70.+60.*I,s=floor(a*n),f=abs(fract(a*n)-.5)*2.,h=hw(s+I*131.),z=fract(g*.42-uW.w*uTime*(.10+.07*h)+h*7.3);
+c+=mix(vec3(.75,.85,1.),mix(vec3(1.,.78,.86),vec3(.72,1.,.92),hw(s+7.)),.6)*step(.62,hw(s*1.7+I))*smoothstep(0.,.3,z)*smoothstep(.95,.35,z)*smoothstep(.75,.0,f)*smoothstep(.05,.6,r)*.3;}
+return c;}
+vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){vec3 c=dec(texture(uT,uv).rgb);float a=texture(uAO,uv).r;c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.){float d=texture(uD,uv).r*2.-1.,e=2.*uNF.x*uNF.y/(uNF.y+uNF.x-d*(uNF.y-uNF.x));c=mix(c,flug(uv),uW.z*smoothstep(12.,40.,e));}vec2 q=uv-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
   }
 
   /* ---------- Netze ---------- */
@@ -202,7 +212,7 @@ void main(){vec3 c=dec(texture(uT,uv).rgb);float a=texture(uAO,uv).r;c*=mix(vec3
 
   setPlanet(p) {
     const gl = this.gl; this.planet = p; const t = p.theme; this.col = { dust: t.dust.flatMap(hex), moss: t.moss.flatMap(hex), water: hex(t.water), air: hex(t.air), neb: t.neb.map(hex) };
-    const T = p.makeTerrain(); this.stride = p.stride;
+    const T = p.vorab || p.makeTerrain(); p.vorab = null; this.stride = p.stride;
     for (const k of ['ground', 'water']) {
       const old = this[k]; if (old) { gl.deleteVertexArray(old.vao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
       const idx = k === 'ground' ? T.idx : T.wet, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
@@ -284,6 +294,7 @@ void main(){vec3 c=dec(texture(uT,uv).rgb);float a=texture(uAO,uv).r;c*=mix(vec3
     this.full('ao', F.ao, q => { this.bind(0, F.main.depth, q.uD); gl.uniformMatrix4fv(q.uIP, false, M4.inv(s.proj)); gl.uniform1f(q.uAR, s.ao || .62); gl.uniform2f(q.uPS, s.proj[0] * .5, s.proj[5] * .5); }); this.full('blur', F.ao2, q => this.bind(0, F.ao.t, q.uT));
     let src = F.main; F.bloom.forEach((b, i) => { this.full('down', b, q => { this.bind(0, src.t, q.uT); gl.uniform1f(q.uK, i ? 0 : .85); }); src = b; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = F.bloom.length - 1; i > 0; i--) this.full('up', F.bloom[i - 1], q => this.bind(0, F.bloom[i].t, q.uT)); gl.disable(gl.BLEND);
-    this.full('final', null, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, F.ao2.t, q.uAO); }); gl.bindVertexArray(null);
+    this.full('final', null, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, F.ao2.t, q.uAO); const W = s.warp; this.bind(3, F.main.depth, q.uD); gl.uniform1f(q.uTime, s.time % 1000);
+      if (W && W.k > 0) { const M = s.vp, d = W.d, w = M[3] * d[0] + M[7] * d[1] + M[11] * d[2], z = Math.abs(w) < .02 ? .02 : w; gl.uniform4f(q.uW, .5 + .5 * (M[0] * d[0] + M[4] * d[1] + M[8] * d[2]) / z, .5 + .5 * (M[1] * d[0] + M[5] * d[1] + M[9] * d[2]) / z, W.k, W.ruhig ? 0 : Math.sign(z)); gl.uniform2f(q.uNF, W.near, W.far); gl.uniform1f(q.uAsp, this.w / this.h); } else gl.uniform4f(q.uW, .5, .5, 0, 0); }); gl.bindVertexArray(null);
   }
 };

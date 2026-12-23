@@ -6,6 +6,10 @@ SM.PHASEN = {
   schlaf: { h: [22.5, 30], sek: 14 }, morgen: { h: [6, 7.6], sek: 9 }, hin: { h: [7.6, 9] }, arbeit: { h: [9, 17], sek: 30 },
   zurueck: { h: [17, 18.3] }, bummel: { h: [18.3, 19.3], sek: 38 }, heim: { h: [19.3, 19.8] }, abend: { h: [19.8, 22.5], sek: 12 }, reise: { h: [10, 11.5] },
 };
+/** Zeitmarken einer begleiteten Reise */
+SM.FLUG = { raus: 36, rein: -14 };
+/** Große Fähre oder kleiner Hüpfer; ein Schiff behält seine Bauart auch auf dem Zielmond */
+SM.gross = s => s.modell ?? s.h.gross;
 SM.TAG = { morgen: ['bett', 'bad', 'kueche', 'tisch', 'pflanze'], abend: ['kueche', 'tisch', 'lesen', 'fenster'], schlaf: ['bett'] };
 
 /** Alle Monde und wer gerade wo ist. Nur der geladene Mond wird wirklich berechnet, der Rest lebt in dieser Buchhaltung weiter. */
@@ -94,10 +98,12 @@ Object.assign(SM.Life.prototype, {
     const gaeste = this.folk.filter(m => m.heim !== this.slot).length + K.unterwegs.filter(u => u.welt === this.slot && u.m.heim !== this.slot).length, soll = Z.length ? Math.min(6, 2 + Math.floor(this.c.count / 25)) : 0;
     for (let i = gaeste; i < soll; i++) { const heim = Z[i % Z.length], m = this.neu(L[0] ?? 0, heim, this.slot, 'hin'); K.unterwegs.push({ m, welt: this.slot, dort: heim, an: SM.now + 2 + i * 7 }); }
   },
+  /** Kommt jemand von einem anderen Mond, gilt nichts mehr, was mit dessen Waben zu tun hatte: Monde sind verschieden groß */
+  fremd(m) { const c = this.c.start; return Object.assign(m, { from: c, to: c, last: c, c: undefined, t: 1, pos: null, f: null, spur: null, weg: null, wartet: null, einstieg: null, schiff: null, frei: null, r: null, haltung: null }); },
   /** Setzt jemanden an die nächste begehbare Stelle, wenn ihm Haus, Weg oder Hafen abhandenkommt */
   stranden(m) {
-    const C = this.c, d = m.pos && V.len(m.pos) < this.p.R + 14 ? V.norm(m.pos) : this.p.cells[m.c ?? m.from ?? C.start].dir; let b = -2, best = C.start; for (const o of this.p.cells) if (this.ok(o.id)) { const q = V.dot(o.dir, d) + (this.comp && this.comp[o.id] === this.gebiet ? .05 : 0); if (q > b) { b = q; best = o.id; } }
-    if (m.schiff) m.schiff.who = m.schiff.who.filter(x => x !== m); Object.assign(m, { from: best, to: best, last: best, t: 1, spur: null, weg: null, wartet: null, schiff: null, wo: 'draussen', r: null, wait: .5 }); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'bummel'); if (m === this.K.folge) { this.raumZu(); if (m.frei) m.frei = null; }
+    const C = this.c, d = m.pos && V.len(m.pos) < this.p.R + 14 ? V.norm(m.pos) : (this.p.cells[m.c] || this.p.cells[m.from] || this.p.cells[C.start]).dir; let b = -2, best = C.start; for (const o of this.p.cells) if (this.ok(o.id)) { const q = V.dot(o.dir, d) + (this.comp && this.comp[o.id] === this.gebiet ? .05 : 0); if (q > b) { b = q; best = o.id; } }
+    if (m.schiff) m.schiff.who = m.schiff.who.filter(x => x !== m); Object.assign(m, { from: best, to: best, last: best, t: 1, spur: null, weg: null, wartet: null, einstieg: null, schiff: null, wo: 'draussen', r: null, wait: .5 }); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'bummel'); if (m === this.K.folge) { this.raumZu(); if (m.frei) m.frei = null; }
   },
   phase(m, p) { m.phase = p; m.tp = 0; m.rest = (SM.PHASEN[p].sek || 0) * (.7 + this.r() * .6); m.weg = null; },
   /** Eine kurze Strecke abseits des Wabennetzes: Haustür, Bahnsteig, Einstieg */
@@ -118,7 +124,7 @@ Object.assign(SM.Life.prototype, {
     const w = o.map(q => (this.c.path[q] ? 5 : 1) * (q === m.last ? .12 : 1) * (D[q] === 1 ? 1.6 : 1)); let k = this.r() * w.reduce((a, b) => a + b), i = 0; while (i < o.length - 1 && (k -= w[i]) > 0) i++; m.to = o[i]; if (this.r() < .3) m.wait = 1 + this.r() * 4;
   },
   hinein(m, c) { Object.assign(m, { wo: 'drin', c, spur: null, r: null, joy: 0 }); if (!m.frei) this.phase(m, c === m.orte[this.slot + 'heim'] && m.phase !== 'hin' ? 'abend' : 'arbeit'); if (m === this.K.folge) this.raumAuf(c, this.artVon(m)); },
-  heraus(m) { const t = this.tuer(m.c); if (!t) { this.stranden(m); return; } const p = this.tuerPunkt(t); Object.assign(m, { wo: 'draussen', from: t.out, to: t.out, last: t.out, t: 1, wait: 0, r: null, pos: p, f: null, birth: -99 }); if (m === this.K.folge) this.raumZu(); this.spur(m, [p, this.punkt(m, t.out)], () => { }); },
+  heraus(m) { const t = this.tuer(m.c); if (!t) { this.stranden(m); return; } const p = this.tuerPunkt(t); Object.assign(m, { wo: 'draussen', from: t.out, to: t.out, last: t.out, t: 1, wait: 0, r: null, frei: null, pos: p, f: null, birth: -99 }); if (m === this.K.folge) this.raumZu(); this.spur(m, [p, this.punkt(m, t.out)], () => { }); },
   /** Wohnung oder Arbeitsraum? */
   artVon(m) { return m.phase === 'arbeit' && m.c !== m.orte[this.slot + 'heim'] ? SM.beruf(this.c, m.c).id : this.c.kindAt(m.c, this.c.base(m.c)) === HAUS && m.phase !== 'arbeit' ? 'wohnung' : SM.beruf(this.c, m.c).id; },
   drinnen(m, dt) { m.tp += dt; if (m === this.K.folge && this.raum) { this.zimmer(m, dt); return; } m.rest -= dt; if (m.rest > 0) return; this.feierabend(m); },
@@ -161,23 +167,25 @@ Object.assign(SM.Life.prototype, {
   },
 
   /* ================= Fähren =================
-     s.t: unter 0 unterwegs, 0 bis 8 Anflug, 8 bis 17 am Boden, danach Abflug. Wer beobachtet wird, fliegt den ganzen Weg: hinaus bis 31, herein ab -14. */
+     s.t: unter 0 unterwegs, 0 bis 8 Anflug, 8 bis 17 am Boden, danach Abflug. Wer beobachtet wird, fliegt den ganzen Weg: hinaus bis SM.FLUG.raus, herein ab SM.FLUG.rein. */
   schiffPose(s, time) {
     const { h } = s, an = s.t < 8.01, x = s.t < 0 ? 1 - s.t * .3 : s.t < 8 ? (1 - s.t / 8) ** 2.4 : s.t < 17 ? 0 : s.t < 24 ? ((s.t - 17) / 7) ** 2.4 : 1 + (s.t - 24) * .34, hov = x > 0 && x < .02 ? Math.sin(time * 3) * .02 : 0, p = V.add(V.mad(h.mitte, h.up, x * 15 + hov), V.mul(h.bug, x * x * 34 * (an ? -1 : 1)));
-    const tilt = x > 0 ? Math.min(.5, x * 2, .22 / x) : 0, f = V.norm(V.mad(h.bug, h.up, an ? -tilt : tilt)), wank = Math.sin(time * .7 + h.c) * .03 * Math.min(1, x * 4), S = V.cross(h.up, h.bug), up = V.tangent(V.mad(h.up, S, wank), f); return { p, f, up, x };
+    /* Begleitete Reise: beim Start legt sich die Fähre in die Kurve, damit der Mond ins Seitenfenster rückt; im Anflug zeigt die Nase aufs Ziel */
+    const reise = s.fern || s.begleitet, ziel = reise && an ? 1 - smooth(1.5, 7.2, s.t) : 0, roll = reise && !an ? (s === this.kabine ? .85 * smooth(17.6, 21, s.t) : .6 * smooth(20.5, 24, s.t)) * smooth(28.5, 24.5, s.t) : 0;
+    const tilt = x > 0 ? mix(Math.min(.5, x * 2, .22 / x), Math.min(.85, .44 / x), ziel) : 0, f = V.norm(V.mad(h.bug, h.up, an ? -tilt : tilt)), wank = Math.sin(time * .7 + h.c) * .03 * Math.min(1, x * 4), S = V.cross(h.up, h.bug), lot = V.tangent(h.up, f), up = V.rot(V.tangent(V.mad(h.up, S, wank), f), f, -roll); return { p, f, up, lot, x };
   },
   schiffe(dt, time) {
-    const K = this.K, bunt = [hex('#e7dfe9')]; const an = { faehre: [], ship: [] };
-    for (const u of K.unterwegs) if (u.welt === this.slot && u.an <= SM.now) { const s = this.ships.find(x => x.h.gross) || this.ships[u.m.id % (this.ships.length || 1)]; if (s && s.t < 0 && !s.fern && s.who.length < 5) { u.m.platzNr = s.who.length; s.who.push(u.m); u.weg = true; const m = u.m; m.wo = 'schiff'; m.schiff = s; m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; m.tp = 0; this.folk.push(m); if (s.t < -3) s.t = -3; } }
+    const K = this.K, bunt = [hex('#e7dfe9')], gross = SM.gross; const an = { faehre: [], ship: [] };
+    for (const u of K.unterwegs) if (u.welt === this.slot && u.an <= SM.now) { const s = this.ships.find(x => x.h.gross) || this.ships[u.m.id % (this.ships.length || 1)]; if (s && s.t < 0 && !s.fern && s.who.length < 5) { u.weg = true; const m = this.fremd(u.m); m.platzNr = s.who.length; s.who.push(m); m.wo = 'schiff'; m.schiff = s; m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; m.tp = 0; this.folk.push(m); if (s.t < -3) s.t = -3; } }
     K.unterwegs = K.unterwegs.filter(u => !u.weg);
     for (const s of this.ships) {
       const vor = s.t, folgt = K.folge && s.who.includes(K.folge), warten = this.folk.filter(m => m.wartet && m.wartet.c === s.h.c), steigt = this.folk.some(m => m.spur && m.einstieg === s); s.t += dt;
       if (s.t < -3 && warten.length && !s.fern) s.t = -3; if (vor < 8 && s.t >= 8) { s.t = 8; s.fern = false; this.aussteigen(s); }
       if (s.t > 9.6 && s.t < 15.8) for (const m of warten) if (s.who.length < 5) this.einsteigen(m, s); if (s.t > 16 && s.t < 17 && steigt) s.t = 16;
       if (vor < 17 && s.t >= 17 && this.beiAbflug) this.beiAbflug(s, folgt);
-      const ende = folgt ? 31 : 24; if (s.t > ende) { this.abgeflogen(s, folgt); if (this.tot) return; continue; } if (s.t < 0 && !s.fern) continue;
-      const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
-      if (s === this.kabine) continue; an[s.h.gross ? 'faehre' : 'ship'].push({ p: q.p, up: q.up, f: q.f, s: (s.h.gross ? 1 : 1.15) * s.zeig, col: s.col });
+      const ende = folgt ? SM.FLUG.raus : 24; if (s.t > ende) { this.abgeflogen(s, folgt); if (this.tot) return; continue; } if (s.t < 0 && !s.fern) continue;
+      s.begleitet = folgt; const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
+      if (s === this.kabine) continue; an[gross(s) ? 'faehre' : 'ship'].push({ p: q.p, up: q.up, f: q.f, s: (gross(s) ? 1 : 1.15) * s.zeig, col: s.col });
     }
     for (const k in an) this.R.setInstances(k, an[k]);
   },
@@ -188,19 +196,19 @@ Object.assign(SM.Life.prototype, {
   /** Das Schiff hat den Mond verlassen. Folgt die Kamera jemandem, geht es auf dem Zielmond weiter, sonst kommt die Fähre später wieder. */
   abgeflogen(s, folgt) {
     const K = this.K; if (folgt) { K.sprung?.(s, this.zielwelt(K.folge)); return; }
-    for (const m of s.who) { this.folk.splice(this.folk.indexOf(m), 1); m.schiff = null; m.wo = 'weg'; K.unterwegs.push({ m, welt: this.slot, dort: this.zielwelt(m), an: SM.now + 45 + this.r() * 60 }); }
+    for (const m of s.who) { const i = this.folk.indexOf(m); if (i >= 0) this.folk.splice(i, 1); m.schiff = null; m.wo = 'weg'; K.unterwegs.push({ m, welt: this.slot, dort: this.zielwelt(m), an: SM.now + 45 + this.r() * 60 }); }
     s.who = []; s.t = -(s.h.gross ? 5 : 12) - this.r() * 9;
   },
   /** Neuer Mond ist geladen: Fähre mit allen Mitreisenden weit draußen aufstellen */
-  ankunft(leute) { const s = this.ships.find(x => x.h.gross) || this.ships[0]; if (!s) { for (const m of leute) { this.folk.push(m); m.schiff = null; this.stranden(m); } return; } s.t = -14; s.fern = true; s.who = leute; leute.forEach((m, i) => { m.schiff = s; m.wo = 'schiff'; m.platzNr = i; this.folk.push(m); }); },
+  ankunft(leute, alt) { leute.forEach(m => this.fremd(m)); const s = this.ships.find(x => x.h.gross) || this.ships[0]; if (!s) { for (const m of leute) { this.folk.push(m); m.schiff = null; this.stranden(m); } return; } for (const m of s.who) if (!leute.includes(m)) this.stranden(m); s.t = SM.FLUG.rein; s.fern = true; s.who = leute; if (alt) { s.col = alt.col; s.modell = SM.gross(alt); } leute.forEach(m => { m.schiff = s; m.wo = 'schiff'; this.folk.push(m); }); },
 
   /** Wer hier zuletzt zurückblieb oder inzwischen angekommen sein müsste */
   beginne() {
     for (const m of this.folk) if (m.wo === 'schiff' || m.wartet || m.einstieg) { m.schiff = null; m.einstieg = null; this.stranden(m); }
-    for (const u of this.K.unterwegs) if (u.dort === this.slot) { u.weg = true; const m = u.m; this.folk.push(m); m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; m.pos = null; m.schiff = null; this.stranden(m); const t = this.platz(m, m.heim === this.slot ? 'heim' : 'job'); if (t) { this.hinein(m, t.c); m.rest *= Math.random(); } } this.K.unterwegs = this.K.unterwegs.filter(u => !u.weg);
+    for (const u of this.K.unterwegs) if (u.dort === this.slot) { u.weg = true; const m = this.fremd(u.m); this.folk.push(m); m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; this.stranden(m); const t = this.platz(m, m.heim === this.slot ? 'heim' : 'job'); if (t) { this.hinein(m, t.c); m.rest *= Math.random(); } } this.K.unterwegs = this.K.unterwegs.filter(u => !u.weg);
   },
   /** Mitreisende sitzen nur dann sichtbar in der Kabine, wenn die Kamera drin ist */
-  sitz(m, folk, time) { const s = m.schiff; if (!s || !s.pose) return; const q = s.pose, S = V.cross(q.up, q.f), a = SM.SITZE[m.platzNr % SM.SITZE.length], k = s.h.gross ? 1 : 1.15; m.pos = V.add(V.mad(q.p, q.up, a[1] * k), V.add(V.mul(S, a[0] * k), V.mul(q.f, a[2] * k))); m.f = q.f; m.auf = q.up; if (s === this.kabine && !m.versteckt) folk.push({ p: m.pos, up: V.norm(V.mad(q.up, S, Math.sin(time * 1.3 + m.id) * .03)), f: q.f, s: m.s, birth: -99, col: m.col }); },
+  sitz(m, folk, time) { const s = m.schiff; if (!s || !s.pose) return; const q = s.pose, S = V.cross(q.up, q.f), a = SM.SITZE[m.platzNr % SM.SITZE.length], k = SM.gross(s) ? 1 : 1.15; m.pos = V.add(V.mad(q.p, q.up, a[1] * k), V.add(V.mul(S, a[0] * k), V.mul(q.f, a[2] * k))); m.f = q.f; m.auf = q.up; if (s === this.kabine && !m.versteckt) folk.push({ p: m.pos, up: V.norm(V.mad(q.up, S, Math.sin(time * 1.3 + m.id) * .03)), f: q.f, s: m.s, birth: -99, col: m.col }); },
   /** Alle, die im offenen Zimmer sind */
   imRaum(m, folk, by, time) {
     const Q = this.raum; if (!Q || Q.c !== m.c) return; let r = m.r; if (m !== this.K.folge) { const P = Q.plaetze, da = this.K.folge?.r?.p, i = P.findIndex((p, k) => p !== da && (k + m.id) % 2 === 0 && !this.folk.some(x => x !== m && x.c === m.c && x.wo === 'drin' && x.r?.p === p)); r = m.r ||= { fest: true }; if (!r.p || r.p === da) { const p = P[Math.max(0, i)]; m.r = r = { fest: true, p, tu: true, x: p.x, z: p.z, f: p.f }; } } if (!r) return;
@@ -209,7 +217,7 @@ Object.assign(SM.Life.prototype, {
 
   /* ================= Zeit und Worte ================= */
   uhr(m, dt) {
-    if (m.frei) { m.h = (m.h + dt / 45) % 24; return; } const [a, b] = SM.PHASEN[m.phase].h, r = m.r, f = m.wo === 'drin' && r?.q && m === this.K.folge ? (r.i + (r.tu ? r.t / (m.phase === 'schlaf' ? 13 : r.p?.sek || 9) : 0)) / r.q.length : m.wo === 'drin' ? clamp(m.tp / (m.tp + Math.max(0, m.rest) + .1)) : 1 - Math.exp(-m.tp / 45); let z = a + (b - a) * clamp(f); while (z < m.h - 12) z += 24; while (z > m.h + 12) z -= 24; m.h += (z - m.h) * (1 - Math.exp(-dt * .9)); if (m.h >= 24) m.h -= 24; if (m.h < 0) m.h += 24;
+    if (m.frei) { m.h = (m.h + dt / 45) % 24; return; } const [a, b] = SM.PHASEN[m.phase].h, r = m.r, f = m.wo === 'drin' && r?.q && m === this.K.folge ? (r.i + (r.tu ? r.t / (m.phase === 'schlaf' ? 13 : r.p?.sek || 9) : 0)) / r.q.length : m.wo === 'drin' ? clamp(m.tp / (m.tp + Math.max(0, m.rest) + .1)) : 1 - Math.exp(-m.tp / 45); let z = a + (b - a) * clamp(f); while (z < m.h - 12) z += 24; while (z > m.h + 12) z -= 24; if (z < m.h) z = m.h; /* die Uhr läuft nie rückwärts */ m.h += (z - m.h) * (1 - Math.exp(-dt * .9)); if (m.h >= 24) m.h -= 24; if (m.h < 0) m.h += 24;
   },
   /** Ein Satz darüber, was jemand gerade tut */
   tut(m) {
