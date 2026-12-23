@@ -28,9 +28,11 @@ Tastatur, alles optional: Pfeiltasten oder `WASD` bewegen, `Umschalt` mit `↑` 
 
 Jeder der vier Monde speichert seine Siedlung im Browser. Der Teilen-Knopf packt die ganze Siedlung in einen Link.
 
-## GitHub Pages
+## Veröffentlichung
 
-Den Inhalt dieses Ordners in ein Repository legen und unter *Settings → Pages* den Branch auswählen. Alle Pfade sind relativ, ein Unterpfad wie `name.github.io/sternmoos/` funktioniert also.
+Online spielen: https://markus-aelfy.github.io/sternmoos/
+
+Jeder Push auf `main` wird automatisch geprüft und danach über GitHub Pages veröffentlicht (`.github/workflows/deploy.yml`). Schlägt die Prüfung fehl, bleibt die bisherige Fassung online. Pull Requests werden nur geprüft.
 
 ## Aufbau
 
