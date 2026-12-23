@@ -29,7 +29,7 @@
     const C = G.colony, by = {}; for (const n of SM.PROP_NAMES) if (!SM.MOVING.includes(n)) by[n] = [];
     const seen = new Set(); for (const d of C.decor()) { if (!G.births.has(d.key)) G.births.set(d.key, animate ? SM.now + .1 + Math.random() * .9 : -99); d.birth = G.births.get(d.key); d.rnd ??= hash(d.cell, d.key.length, 6); seen.add(d.key); by[d.type].push(d); }
     for (const k of G.births.keys()) if (!seen.has(k)) G.births.delete(k);
-    for (const n in by) R.setInstances(n, by[n]);
+    for (const n in by) R.setInstances(n, by[n]); G.life.baenke = by.bench || [];
     let sum = 0; const ff = []; C.p.cells.forEach((o, c) => { sum += C.life[c]; if (C.life[c] > .5 && !C.gf(c)) for (let i = 0; i < 2; i++) ff.push(...C.p.at(c, hash(c, i) * TAU, .5, .15), .95, 1, .45, 1, 5, hash(c, i, 3), 1); }); R.setFireflies(ff); G.life.air = sum / C.p.N; G.settled = false;
     if (G.life.air > .25 && G.playing) C.note('wolken', 0);
   }

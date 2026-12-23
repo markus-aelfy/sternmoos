@@ -33,7 +33,7 @@ SM.Life = class {
     const by = {}; for (const k of ['sails', 'rotor', 'wheel', 'ferris', 'carousel', 'swing', 'beam', 'tram', 'wagon', 'duck', 'whale']) by[k] = [];
     for (const list of this.c.spin.values()) for (const q of list) { const a = time * q.v; by[q.type].push(q.flat ? { ...q, f: V.rot(V.tangent(q.f, q.up), q.up, a) } : { ...q, up: V.rot(V.tangent(q.up, q.f), q.f, a) }); }
     for (const T of this.trains || []) {
-      const gap = .5, tail = (T.cars - 1) * gap; if (T.wait > 0) T.wait -= dt; else { T.s += dt * .85 * T.dir; if (!T.loop && (T.s > T.total - .3 && T.dir > 0 || T.s < tail + .3 && T.dir < 0)) { T.dir *= -1; T.wait = 2; } }
+      const gap = .5, tail = (T.cars - 1) * gap; if (T.wait > 0) { T.wait -= dt; T.v = 0; } else { /* anfahren und vor dem Prellbock bremsen */ const rest = T.loop ? 9 : T.dir > 0 ? T.total - .3 - T.s : T.s - tail - .3; T.v = Math.min((T.v || 0) + dt * .5, .85, Math.sqrt(Math.max(0, rest) * .9) + .02); T.s += dt * T.v * T.dir; if (!T.loop && rest < .012) { T.dir *= -1; T.wait = 2.4; } }
       for (let i = 0; i < T.cars; i++) { const s = T.s - i * gap, p = this.along(T, s), a = this.along(T, s + .12), b = this.along(T, s - .12), up = V.norm(p), f = V.norm(V.sub(a, b)), U = V.tangent(up, f); by[i ? 'wagon' : 'tram'].push({ p, up: U, f: i || T.dir > 0 || T.loop ? f : f, s: 1, col: i ? C.steel : T.col }); }
     }
     for (const d of this.ducks || []) { const a = d.a + time * d.v, o = this.p.cells[d.c], n = this.p.dirAt(d.c, a, d.r), t = this.p.dirAt(d.c, a + .1, d.r); by.duck.push({ p: V.mul(n, this.p.levelR(o.alt) + SM.WATER + Math.sin(time * 2 + d.a) * .012), up: n, f: V.tangent(V.sub(t, n), n), s: d.s }); }
@@ -44,20 +44,25 @@ SM.Life = class {
   greet(m, R) { m.joy = 1.6; m.wait = Math.max(m.wait, 1.6); this.sparks.push({ heart: true, p: V.mad(m.pos, V.norm(m.pos), .42), v: V.mul(V.norm(m.pos), .45), t: 0, d: 1.7, s: 1.5 }); }
   update(dt, time, eye, R) {
     const folk = [], K = this.K, dinge = { becher: [], buch: [], brot: [], werkzeug: [], kanne: [], koffer: [], kabine: [] }; this.schiffe(dt, time); if (this.tot) return;
-    for (const m of [...this.folk]) {
-      m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; this.sitz(m, folk, time); continue; }
+    this.dt = dt; for (const m of [...this.folk]) {
+      m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; m.lauf = null; this.sitz(m, folk, time); continue; }
       if (m.wo === 'drin') { this.drinnen(m, dt); if (m.wo === 'drin') { this.imRaum(m, folk, dinge, time); continue; } }
       if (!m.frei) { this.gehe(m, dt); if (m.wo !== 'draussen') { if (m.wo === 'drin') this.imRaum(m, folk, dinge, time); else this.sitz(m, folk, time); continue; } }
-      if (m.frei && !m.frei.d) m.frei = null; let up, p, want, moving = m.wait <= 0;
-      if (m.frei) { up = m.frei.d; p = m.frei.p; want = m.frei.f; moving = m.frei.geht; }
-      else if (m.spur) { const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); want = V.dist(s.pts[i], s.pts[i - 1]) > .01 ? V.tangent(V.sub(s.pts[i], s.pts[i - 1]), up) : m.f; moving = s.s > 0; }
-      else if (m.wartet) { p = m.wartet.warten[m.platzNr % m.wartet.warten.length]; up = V.norm(p); want = V.tangent(V.sub(m.wartet.mitte, p), up); moving = false; }
-      else { const A = this.spot(m, m.from), B = this.spot(m, m.to), t = m.from === m.to ? 1 : m.t; up = V.norm(V.lerp(A, B, t)); p = V.mul(up, t < .5 ? this.foot(up, m.from, m.to) : this.foot(up, m.to, m.from)); want = V.dist(A, B) > .01 && !m.joy ? V.tangent(V.sub(B, A), up) : null; if (t === 1) moving = false; }
-      if (m.joy && !m.frei) want = V.tangent(V.sub(eye, p), up); want ||= m.f || V.tangent(this.p.cells[m.from].ax, up);
-      const hop = m.joy > 0 ? Math.abs(Math.sin(m.joy * 9)) * .22 : moving ? Math.abs(Math.sin(time * 7 * m.v + m.oa)) * .06 : 0; m.pos = p; p = V.mad(p, up, hop); m.auf = up; m.geht = moving;
-      m.f = V.tangent(m.f ? V.lerp(m.f, want, Math.min(1, dt * (m.frei ? 14 : 7))) : want, up); if (!isFinite(m.f[0])) m.f = V.tangent(this.p.cells[m.from].ax, up);
-      const U = V.norm(V.mad(up, V.cross(up, m.f), moving ? Math.sin(time * 7 * m.v + m.oa) * .09 : 0)); if (m.versteckt) continue; folk.push({ p, up: U, f: m.f, s: m.s, birth: m.birth, col: m.col });
-      if ((m.phase === 'hin' && m.job !== m.heim || m.phase === 'reise' || m.phase === 'zurueck') && !m.frei) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s });
+      if (m.frei && !m.frei.d) m.frei = null; let up, p, want = null, w = 12, geste = 0;
+      if (m.frei) { up = m.frei.d; p = m.frei.p; want = m.frei.f; }
+      else if (m.sitzt) { const b = m.sitzt; p = m.sitzplatz; up = b.up; want = b.f; geste = 3; w = 9; }
+      else if (m.spur) { const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); w = 14; }
+      else if (m.wartet) { p = m.wartet.warten[m.platzNr % m.wartet.warten.length]; up = V.norm(p); want = V.tangent(V.sub(m.wartet.mitte, p), up); }
+      else { const A = this.spot(m, m.from), B = this.spot(m, m.to), t = m.from === m.to ? 1 : m.t; up = V.norm(V.lerp(A, B, t));
+        if (t < 1 && this.c.path[m.from] && this.c.path[m.to]) up = V.norm(V.mad(up, V.cross(V.tangent(V.sub(B, A), up), up), .055 / this.p.R)); /* auf Wegen geht man rechts */
+        p = this.beiseite(m, V.mul(up, t < .5 ? this.foot(up, m.from, m.to) : this.foot(up, m.to, m.from)), up); if (m.mit && m.wait > 0) { want = V.sub(m.mit.pos, p); geste = Math.sin((m.plausch - m.wait) * 1.7 + (m.id > m.mit.id ? 0 : Math.PI)) > .1 ? 5 : 0; if (m.wait > m.plausch - 1.2) geste = 1; } }
+      if (m.frei) { const alt = m.lauf?.p || p, v = dt > 0 ? V.mul(V.sub(p, alt), 1 / dt) : [0, 0, 0], l = V.len(v); m.lauf = { p: [...p], v: l > 4 ? [0, 0, 0] : v }; this.schritt(m, m.frei.luft ? 0 : Math.min(l, 2), dt); } else p = this.lauf(m, p, up, w, dt);
+      if (m.joy && !m.frei) { want = V.sub(eye, p); geste = m.joy > .9 ? 6 : 1; } const tempo = m.lauf.v; want ||= V.len(tempo) > .09 ? tempo : m.f || this.p.cells[m.from].ax; m.pos = p; m.auf = up;
+      if (!m.f) { m.f = V.tangent(want, up); m.dreh = { d: 0 }; } else m.f = SM.drehe(m.dreh ||= { d: 0 }, m.f, want, up, m.frei ? 20 : 11, dt, m.frei ? 16 : 8); if (!isFinite(m.f[0])) m.f = V.tangent(this.p.cells[m.from].ax, up);
+      const hop = m.joy > 0 ? Math.abs(Math.sin((1.6 - m.joy) * 9)) * .2 * smooth(0, .3, m.joy) : 0, g = m.gang, wipp = Math.abs(Math.sin(m.gp * .5)) * .022 * g; p = V.mad(p, up, hop + wipp);
+      const U = V.norm(V.add(V.mad(up, V.cross(up, m.f), Math.sin(m.gp * .5) * .06 * g), V.mul(m.f, .05 * g))); if (m.versteckt) continue;
+      const gr = m === K.folge ? 1 : this.anDerTuer(m, dt), koffer = this.inHand(m, (m.phase === 'hin' && m.job !== m.heim || m.phase === 'reise' || m.phase === 'zurueck') && !m.frei && !m.sitzt ? 'koffer' : null, dt); folk.push({ p, up: U, f: m.f, s: m.s * gr, birth: m.birth, col: m.col, rnd: m.oa, a: this.geste(m, geste, dt) });
+      if (koffer) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s * koffer[1] * gr });
     }
     if (this.kabine?.pose) { const q = this.kabine.pose; dinge.kabine.push({ p: q.p, up: q.up, f: q.f, s: SM.gross(this.kabine) ? 1 : 1.15, col: this.kabine.col }); } for (const k in dinge) R.setInstances(k, dinge[k]);
     R.setInstances('mossling', folk);

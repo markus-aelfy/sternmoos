@@ -99,11 +99,11 @@ Object.assign(SM.Life.prototype, {
     for (let i = gaeste; i < soll; i++) { const heim = Z[i % Z.length], m = this.neu(L[0] ?? 0, heim, this.slot, 'hin'); K.unterwegs.push({ m, welt: this.slot, dort: heim, an: SM.now + 2 + i * 7 }); }
   },
   /** Kommt jemand von einem anderen Mond, gilt nichts mehr, was mit dessen Waben zu tun hatte: Monde sind verschieden groß */
-  fremd(m) { const c = this.c.start; return Object.assign(m, { from: c, to: c, last: c, c: undefined, t: 1, pos: null, f: null, spur: null, weg: null, wartet: null, einstieg: null, schiff: null, frei: null, r: null, haltung: null }); },
+  fremd(m) { const c = this.c.start; return Object.assign(m, { from: c, to: c, last: c, c: undefined, t: 1, pos: null, f: null, spur: null, weg: null, wartet: null, einstieg: null, schiff: null, frei: null, r: null, haltung: null, lauf: null, sanft: null, sitzt: null, zurBank: null, mit: null, wait: 0 }); },
   /** Setzt jemanden an die nächste begehbare Stelle, wenn ihm Haus, Weg oder Hafen abhandenkommt */
   stranden(m) {
     const C = this.c, d = m.pos && V.len(m.pos) < this.p.R + 14 ? V.norm(m.pos) : (this.p.cells[m.c] || this.p.cells[m.from] || this.p.cells[C.start]).dir; let b = -2, best = C.start; for (const o of this.p.cells) if (this.ok(o.id)) { const q = V.dot(o.dir, d) + (this.comp && this.comp[o.id] === this.gebiet ? .05 : 0); if (q > b) { b = q; best = o.id; } }
-    if (m.schiff) m.schiff.who = m.schiff.who.filter(x => x !== m); Object.assign(m, { from: best, to: best, last: best, t: 1, spur: null, weg: null, wartet: null, einstieg: null, schiff: null, wo: 'draussen', r: null, wait: .5 }); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'bummel'); if (m === this.K.folge) { this.raumZu(); if (m.frei) m.frei = null; }
+    if (m.schiff) m.schiff.who = m.schiff.who.filter(x => x !== m); Object.assign(m, { from: best, to: best, last: best, t: 1, spur: null, weg: null, wartet: null, einstieg: null, schiff: null, wo: 'draussen', r: null, wait: .5, sanft: null, sitzt: null, zurBank: null, mit: null }); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'bummel'); if (m === this.K.folge) { this.raumZu(); if (m.frei) m.frei = null; }
   },
   phase(m, p) { m.phase = p; m.tp = 0; m.rest = (SM.PHASEN[p].sek || 0) * (.7 + this.r() * .6); m.weg = null; },
   /** Eine kurze Strecke abseits des Wabennetzes: Haustür, Bahnsteig, Einstieg */
@@ -111,20 +111,23 @@ Object.assign(SM.Life.prototype, {
   gehe(m, dt) {
     m.tp += dt; if (m.rest > 0) m.rest -= dt; if (m.joy > 0) return;
     if (m.spur) { const s = m.spur; s.s += dt * s.v; if (s.s >= s.len[s.len.length - 1]) { m.spur = null; m.pos = s.pts[s.pts.length - 1]; s.dann(); } return; }
-    if (m.wartet) return; if (m.wait > 0) { m.wait -= dt; return; }
+    if (m.wartet) return; if (m.sitzt) { m.ruhe -= dt; if (m.ruhe <= 0) this.aufstehen(m); return; } if (m.wait > 0) { m.wait -= dt; if (m.wait <= 0) m.mit = null; return; }
     m.t += dt * m.v / 1.9 * (this.c.path[m.to] ? 1.35 : 1); if (m.t < 1) return; m.last = m.from; m.from = m.to; m.t = 0; this.weiter(m);
   },
   weiter(m) {
     if (m.phase === 'zurueck' && m.heim === this.slot) this.phase(m, this.r() < .65 ? 'bummel' : 'heim'); if (m.phase === 'bummel' && m.rest <= 0) this.phase(m, 'heim'); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'hin');
     const z = this.ziel(m); if (z) {
-      if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { const i = this.folk.filter(x => x.wartet && x.wartet.c === z.c).length; this.spur(m, [a, z.tor, z.warten[i % z.warten.length]], () => { m.wartet = z; m.platzNr = i; }); } else this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.to = m.from; m.t = 1; return; }
+      if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { const i = this.folk.filter(x => x.wartet && x.wartet.c === z.c).length; this.spur(m, [a, z.tor, z.warten[i % z.warten.length]], () => { m.wartet = z; m.platzNr = i; }); } else { this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.spur.tuer = true; } m.to = m.from; m.t = 1; return; }
       if (!m.weg || m.weg.nach !== z.out) { const w = this.route(m.from, z.out); m.weg = w && { nach: z.out, w }; } const n = m.weg?.w.shift(); if (n !== undefined && this.ok(n) && this.c.canStep(m.from, n)) { m.to = n; return; } m.weg = null; if (m.rest <= 0) { delete m.orte[this.slot + 'job']; delete m.orte[this.slot + 'heim']; m.rest = 6; }
     }
+    if (m.pos && (this.begegnung(m) || this.hinsetzen(m))) { m.t = 1; m.to = m.from; return; }
     const D = this.c.dist, o = this.p.cells[m.from].nb.filter(q => this.ok(q) && D[q] <= 3 && this.c.canStep(m.from, q)); if (!o.length) { m.t = 1; m.to = m.from; m.wait = 2; return; }
     const w = o.map(q => (this.c.path[q] ? 5 : 1) * (q === m.last ? .12 : 1) * (D[q] === 1 ? 1.6 : 1)); let k = this.r() * w.reduce((a, b) => a + b), i = 0; while (i < o.length - 1 && (k -= w[i]) > 0) i++; m.to = o[i]; if (this.r() < .3) m.wait = 1 + this.r() * 4;
   },
-  hinein(m, c) { Object.assign(m, { wo: 'drin', c, spur: null, r: null, joy: 0 }); if (!m.frei) this.phase(m, c === m.orte[this.slot + 'heim'] && m.phase !== 'hin' ? 'abend' : 'arbeit'); if (m === this.K.folge) this.raumAuf(c, this.artVon(m)); },
-  heraus(m) { const t = this.tuer(m.c); if (!t) { this.stranden(m); return; } const p = this.tuerPunkt(t); Object.assign(m, { wo: 'draussen', from: t.out, to: t.out, last: t.out, t: 1, wait: 0, r: null, frei: null, pos: p, f: null, birth: -99 }); if (m === this.K.folge) this.raumZu(); this.spur(m, [p, this.punkt(m, t.out)], () => { }); },
+  /** Größe an Haustür und Fähre: Wer hineingeht, verschwindet nicht schlagartig */
+  anDerTuer(m, dt) { const s = m.spur, zu = s && (s.tuer || m.einstieg) ? smooth(0, .16, s.len[s.len.length - 1] - s.s) : 1; if (m.tuerS !== undefined && m.tuerS < 1 && !(s && s.s < 0)) m.tuerS = Math.min(1, m.tuerS + dt * 2.6); return Math.max(.01, smooth(0, 1, m.tuerS ?? 1) * zu); },
+  hinein(m, c) { Object.assign(m, { wo: 'drin', c, spur: null, r: null, joy: 0, lauf: null, sanft: null, haltung: null, mit: null }); if (!m.frei) this.phase(m, c === m.orte[this.slot + 'heim'] && m.phase !== 'hin' ? 'abend' : 'arbeit'); if (m === this.K.folge) this.raumAuf(c, this.artVon(m)); },
+  heraus(m) { const t = this.tuer(m.c); if (!t) { this.stranden(m); return; } const p = this.tuerPunkt(t); Object.assign(m, { wo: 'draussen', from: t.out, to: t.out, last: t.out, t: 1, wait: 0, r: null, frei: null, pos: p, f: null, lauf: null, sanft: null, tuerS: 0, birth: -99 }); if (m === this.K.folge) this.raumZu(); this.spur(m, [p, this.punkt(m, t.out)], () => { }); },
   /** Wohnung oder Arbeitsraum? */
   artVon(m) { return m.phase === 'arbeit' && m.c !== m.orte[this.slot + 'heim'] ? SM.beruf(this.c, m.c).id : this.c.kindAt(m.c, this.c.base(m.c)) === HAUS && m.phase !== 'arbeit' ? 'wohnung' : SM.beruf(this.c, m.c).id; },
   drinnen(m, dt) { m.tp += dt; if (m === this.K.folge && this.raum) { this.zimmer(m, dt); return; } m.rest -= dt; if (m.rest > 0) return; this.feierabend(m); },
@@ -153,23 +156,31 @@ Object.assign(SM.Life.prototype, {
     const zx = r.innen === 1 ? 0 : p.x, zz = r.innen === 1 ? 0 : p.z, dx = zx - r.x, dz = zz - r.z, l = Math.hypot(dx, dz), s = dt * .42; if (r.innen !== 1 && l < s + .004) { r.x = p.x; r.z = p.z; r.innen = 0; r.geht = false; this.dreh(r, p.f, 1); return true; }
     r.x += dx / l * s; r.z += dz / l * s; r.geht = true; this.dreh(r, [dx / l, dz / l], dt * 9); return false;
   },
-  dreh(r, f, k) { k = Math.min(1, k); let x = r.f[0] + (f[0] - r.f[0]) * k, z = r.f[1] + (f[1] - r.f[1]) * k; const l = Math.hypot(x, z); if (l < .05) { x = -f[1]; z = f[0]; } r.f = [x / (l < .05 ? 1 : l), z / (l < .05 ? 1 : l)]; },
+  dreh(r, f) { r.fz = f; },
   /** Haltung im Zimmer: Ort, Achsen und was jemand in der Hand hat */
   haltung(m, r, time) {
     const Q = this.raum, p = r.tu ? r.p : null, F = Q.v(r.f), Y = Q.Y, S = V.cross(Y, F); let y = p?.y ?? Q.boden ?? .06, up = Y, f = F, pos = Q.w(r.x, y, r.z), ding = null, dp = null;
     if (r.hoch > 0) pos = V.mad(pos, Y, r.hoch);
     if (p?.pose === 'liegen' && (m.phase === 'schlaf' || r.liegt)) { up = V.mul(F, -1); f = Y; pos = V.mad(pos, Y, .05 + Math.sin(time * 1.6) * .004); }
     else if (p?.pose === 'liegen') pos = V.mad(pos, Y, .02 + Math.abs(Math.sin(time * 2)) * .01);
-    else if (r.geht) { pos = V.mad(pos, Y, Math.abs(Math.sin(time * 7)) * .02); up = V.norm(V.mad(Y, S, Math.sin(time * 7) * .08)); }
+    else if (r.geht) { const g = m.gang || 0; pos = V.mad(pos, Y, Math.abs(Math.sin((m.gp || 0) * .5)) * .012 * g); up = V.norm(V.mad(Y, S, Math.sin((m.gp || 0) * .5) * .05 * g)); }
     else if (p?.pose === 'arbeiten') { up = V.norm(V.mad(Y, F, .06 + Math.sin(time * 5) * .07)); pos = V.mad(pos, Y, Math.abs(Math.sin(time * 2.5)) * .008); } else { const n = Math.sin(time * 1.4 + m.id) * .025; up = V.norm(V.mad(Y, S, n)); }
-    if (p?.ding && r.tu) { const zyk = Math.sin(time * (p.pose === 'arbeiten' ? 5 : .9)), heb = p.ding === 'becher' || p.ding === 'brot' ? smooth(.2, .9, zyk) * .06 : p.pose === 'arbeiten' ? zyk * .035 : 0; ding = p.ding; dp = V.add(V.mad(pos, up, (.12 + heb) * m.s), V.add(V.mul(F, .125 * m.s), V.mul(S, -.05 * m.s))); }
+    { const d = p?.ding && r.tu ? p.ding : null, pose = p?.pose, zyk = Math.sin(time * (pose === 'arbeiten' ? 5 : .9)), heb = d === 'becher' || d === 'brot' ? smooth(.2, .9, zyk) * .06 : d && pose === 'arbeiten' ? zyk * .035 : 0; ding = d; dp = [(.12 + heb) * m.s, .125 * m.s, -.05 * m.s]; }
     return { p: pos, up, f: V.tangent(f, up), ding, dp, F, S };
+  },
+
+  /** Führt die Haltung weich nach: aufstehen, hinsetzen, hinlegen und umdrehen statt umspringen */
+  sanft(m, z, r) {
+    const Q = this.raum, dt = this.dt, wer = this.slot + '/' + Q.c; let o = m.sanft; if (!o || o.wer !== wer || r.neuDa) { o = m.sanft = { wer, p: { p: [...z.p], v: [0, 0, 0] }, up: { p: [...z.up], v: [0, 0, 0] }, F: z.F, f: z.f, d: 0 }; r.neuDa = false; if (r.fz) { r.f = r.fz; o.F = Q.v(r.f); o.f = Math.abs(V.dot(z.f, Q.Y)) > .5 ? z.f : o.F; } }
+    else if (dt > 0) { SM.feder(o.p, z.p, r.hoch > 0 ? 40 : m.frei && !r.tu ? 22 : 11, dt); SM.feder(o.up, z.up, 10, dt); const soll = r.fz ? Q.v(r.fz) : z.F; o.F = r.fz ? SM.drehe(o, o.F, soll, Q.Y, 10, dt, 7) : z.F; if (r.fz) r.f = [V.dot(o.F, Q.X), V.dot(o.F, Q.Z)]; }
+    const v = o.p.v, h = V.dot(v, Q.Y); this.schritt(m, r.geht || m.frei ? Math.sqrt(Math.max(0, V.dot(v, v) - h * h)) : 0, dt); const up = V.norm(o.up.p), S = V.cross(Q.Y, o.F); let f = Math.abs(V.dot(z.f, Q.Y)) > .5 || Math.abs(V.dot(up, Q.Y)) < .92 ? V.mad(V.mul(o.F, V.dot(up, Q.Y)), Q.Y, -V.dot(up, o.F)) : o.F; f = V.tangent(f, up);
+    const [a, b, c] = z.dp; return { ...z, p: [...o.p.p], up, f, F: o.F, S, dp: V.add(V.mad(o.p.p, up, a), V.add(V.mul(o.F, b), V.mul(S, c))) };
   },
 
   /* ================= Fähren =================
      s.t: unter 0 unterwegs, 0 bis 8 Anflug, 8 bis 17 am Boden, danach Abflug. Wer beobachtet wird, fliegt den ganzen Weg: hinaus bis SM.FLUG.raus, herein ab SM.FLUG.rein. */
   schiffPose(s, time) {
-    const { h } = s, an = s.t < 8.01, x = s.t < 0 ? 1 - s.t * .3 : s.t < 8 ? (1 - s.t / 8) ** 2.4 : s.t < 17 ? 0 : s.t < 24 ? ((s.t - 17) / 7) ** 2.4 : 1 + (s.t - 24) * .34, hov = x > 0 && x < .02 ? Math.sin(time * 3) * .02 : 0, p = V.add(V.mad(h.mitte, h.up, x * 15 + hov), V.mul(h.bug, x * x * 34 * (an ? -1 : 1)));
+    const { h } = s, an = s.t < 8.01, x = s.t < 0 ? 1 - s.t * .3 : s.t < 8 ? (1 - s.t / 8) ** 2.4 : s.t < 17 ? 0 : s.t < 24 ? ((s.t - 17) / 7) ** 2.4 : 1 + (s.t - 24) * .34, setz = s.t >= 8 && s.t < 10 ? -.022 * Math.exp(-(s.t - 8) * 3.2) * Math.sin((s.t - 8) * 13) : 0, hov = Math.sin(time * 3) * .02 * smooth(0, .003, x) * smooth(.03, .012, x) + setz, p = V.add(V.mad(h.mitte, h.up, x * 15 + hov), V.mul(h.bug, x * x * 34 * (an ? -1 : 1)));
     /* Begleitete Reise: beim Start legt sich die Fähre in die Kurve, damit der Mond ins Seitenfenster rückt; im Anflug zeigt die Nase aufs Ziel */
     const reise = s.fern || s.begleitet, ziel = reise && an ? 1 - smooth(1.5, 7.2, s.t) : 0, roll = reise && !an ? (s === this.kabine ? .85 * smooth(17.6, 21, s.t) : .6 * smooth(20.5, 24, s.t)) * smooth(28.5, 24.5, s.t) : 0;
     const tilt = x > 0 ? mix(Math.min(.5, x * 2, .22 / x), Math.min(.85, .44 / x), ziel) : 0, f = V.norm(V.mad(h.bug, h.up, an ? -tilt : tilt)), wank = Math.sin(time * .7 + h.c) * .03 * Math.min(1, x * 4), S = V.cross(h.up, h.bug), lot = V.tangent(h.up, f), up = V.rot(V.tangent(V.mad(h.up, S, wank), f), f, -roll); return { p, f, up, lot, x };
@@ -191,7 +202,7 @@ Object.assign(SM.Life.prototype, {
   },
   einsteigen(m, s) { const h = s.h, nah = V.mad(h.mitte, V.tangent(V.sub(m.pos, h.mitte), h.up), .36); m.einstieg = s; m.wartet = null; this.spur(m, [m.pos, nah, V.mad(h.mitte, h.up, .05)], () => { m.einstieg = null; m.wo = 'schiff'; m.schiff = s; m.platzNr = s.who.length; s.who.push(m); }, .7); },
   aussteigen(s) {
-    const h = s.h; s.who.forEach((m, i) => { Object.assign(m, { wo: 'draussen', schiff: null, from: h.out, to: h.out, last: h.out, t: 1, wait: 0, wartet: null, weg: null, birth: -99, pos: h.mitte, f: null }); if (m.phase === 'reise') this.phase(m, m.heim === this.slot ? 'bummel' : 'hin'); if (m.phase === 'hin' && m.job !== this.slot && m.heim !== this.slot) m.job = this.slot; this.spur(m, [V.mad(h.mitte, V.tangent(V.sub(h.tor, h.mitte), h.up), .1), h.tor, this.punkt(m, h.out)], () => { }, .55 - i * .05); m.spur.s = -i * .45; }); s.who = [];
+    const h = s.h; s.who.forEach((m, i) => { Object.assign(m, { wo: 'draussen', schiff: null, from: h.out, to: h.out, last: h.out, t: 1, wait: 0, wartet: null, weg: null, birth: -99, pos: h.mitte, f: null, lauf: null, tuerS: 0 }); if (m.phase === 'reise') this.phase(m, m.heim === this.slot ? 'bummel' : 'hin'); if (m.phase === 'hin' && m.job !== this.slot && m.heim !== this.slot) m.job = this.slot; this.spur(m, [V.mad(h.mitte, V.tangent(V.sub(h.tor, h.mitte), h.up), .1), h.tor, this.punkt(m, h.out)], () => { }, .55 - i * .05); m.spur.s = -i * .45; }); s.who = [];
   },
   /** Das Schiff hat den Mond verlassen. Folgt die Kamera jemandem, geht es auf dem Zielmond weiter, sonst kommt die Fähre später wieder. */
   abgeflogen(s, folgt) {
@@ -212,7 +223,7 @@ Object.assign(SM.Life.prototype, {
   /** Alle, die im offenen Zimmer sind */
   imRaum(m, folk, by, time) {
     const Q = this.raum; if (!Q || Q.c !== m.c) return; let r = m.r; if (m !== this.K.folge) { const P = Q.plaetze, da = this.K.folge?.r?.p, i = P.findIndex((p, k) => p !== da && (k + m.id) % 2 === 0 && !this.folk.some(x => x !== m && x.c === m.c && x.wo === 'drin' && x.r?.p === p)); r = m.r ||= { fest: true }; if (!r.p || r.p === da) { const p = P[Math.max(0, i)]; m.r = r = { fest: true, p, tu: true, x: p.x, z: p.z, f: p.f }; } } if (!r) return;
-    const q = this.haltung(m, r, time); m.pos = q.p; m.f = q.f; m.auf = q.up; m.geht = !!r.geht; m.haltung = q; if (!m.versteckt) folk.push({ p: q.p, up: q.up, f: q.f, s: m.s, birth: -99, col: m.col }); if (q.ding) by[q.ding].push({ p: q.dp, up: m.versteckt ? Q.Y : q.up, f: q.F, s: m.s });
+    const q = this.sanft(m, this.haltung(m, r, time), r); m.pos = q.p; m.f = q.f; m.auf = q.up; m.haltung = q; const pose = r.tu && r.p ? r.p.pose : '', nr = m.gang > .3 || !r.tu ? 0 : pose === 'liegen' ? (m.phase === 'schlaf' || r.liegt ? 4 : 6) : pose === 'sitzen' ? 3 : pose === 'arbeiten' ? 5 : r.p.ding ? 2 : 0, hand = this.inHand(m, q.ding, this.dt); if (!m.versteckt) folk.push({ p: q.p, up: q.up, f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, nr, this.dt) }); if (hand && by[hand[0]]) by[hand[0]].push({ p: q.dp, up: m.versteckt ? Q.Y : q.up, f: q.F, s: m.s * hand[1] });
   },
 
   /* ================= Zeit und Worte ================= */
@@ -225,7 +236,7 @@ Object.assign(SM.Life.prototype, {
     if (m.wo === 'schiff') return m.schiff.t < 8 ? `im Anflug auf ${K.name(this.slot)}` : m.schiff.t < 17 ? 'sitzt in der Fähre und wartet auf den Start' : `fliegt nach ${nach()}`;
     if (m.wartet) return `wartet auf die Fähre nach ${nach()}`; if (m.einstieg) return `steigt in die Fähre nach ${nach()}`;
     if (m.wo === 'drin') { const r = m.r; if (this.raum && r?.tu && r.p) return r.p.id === 'bett' ? (m.phase === 'schlaf' || r.liegt ? 'schläft' : 'streckt sich') : r.p.text; if (this.raum && r && m === K.folge) return m.phase === 'arbeit' ? 'geht ans nächste Werk' : 'tapst durchs Zimmer'; return { schlaf: 'schläft', morgen: 'frühstückt zu Hause', abend: 'macht es sich zu Hause gemütlich', arbeit: `arbeitet: ${SM.beruf(this.c, m.c).ort}` }[m.phase] || 'ist drinnen'; }
-    if (m.phase === 'hin') return m.job === this.slot ? `geht zur Arbeit` : `geht zum Raumhafen, zur Arbeit auf ${K.name(m.job)}`; if (m.phase === 'reise') return 'geht zum Raumhafen'; if (m.phase === 'bummel') return 'geht spazieren'; if (m.heim !== this.slot) return `geht zum Raumhafen, nach Hause auf ${K.name(m.heim)}`; return 'geht nach Hause';
+    if (m.phase === 'hin') return m.job === this.slot ? `geht zur Arbeit` : `geht zum Raumhafen, zur Arbeit auf ${K.name(m.job)}`; if (m.phase === 'reise') return 'geht zum Raumhafen'; if (m.phase === 'bummel') return m.sitzt ? 'sitzt auf einer Bank' : m.mit ? `plaudert mit ${m.mit.name}` : 'geht spazieren'; if (m.heim !== this.slot) return `geht zum Raumhafen, nach Hause auf ${K.name(m.heim)}`; return 'geht nach Hause';
   },
 });
 
