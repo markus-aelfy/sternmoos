@@ -306,7 +306,7 @@
   setTool('build'); setColor(2); applySound(); $('#count').textContent = G.found.size || ''; addEventListener('hashchange', () => { const c = SM.Colony.decode(location.hash.slice(1)); if (c) load(c, 'gast'); });
 
   /* ---------- Bildschleife ---------- */
-  let lastT = performance.now(), slow = 0, nF = 0; G.step = (dt) => update(dt);
+  const takt = G.takt = new SM.Takt(R); let lastT = performance.now(); G.step = (dt) => update(dt);
   function update(dt) { catchUp();
     SM.now += dt; if (fahrt) fahrt.t += dt; if (!G.folge && begleitung.blende > 0) { begleitung.blende = Math.max(0, begleitung.blende - Math.min(dt, .05) * 1.3); $('#schnitt').style.opacity = smooth(0, 1, begleitung.blende).toFixed(3); } const C = G.colony, d = R.cellData; if (!G.settled) { let mv = 0; const k = 1 - Math.exp(-dt * 1.7); for (let c = 0; c < C.p.N; c++) { const i = c * 4; for (const [j, t, q] of [[0, C.life[c], k], [1, C.warm[c], k * 2], [2, soil(C, c), Math.min(1, k * 6)], [3, C.pond(c), Math.min(1, k * 9)]]) { const e = t - d[i + j]; d[i + j] += e * Math.min(1, q); mv = Math.max(mv, Math.abs(e)); } } R.uploadCells(); if (mv < .002) G.settled = true; }
     for (const o of R.cellMesh) if (o && o.anim) { const t = SM.now - o.anim.t; if (t > 1.2) { o.anim = null; o.pop = [0, 0]; } else if (t >= 0) o.pop = o.anim.k === 1 ? [o.anim.l, -Math.exp(-7.500 * t) * Math.cos(15 * t)] : [0, o.anim.k * Math.exp(-6 * t) * Math.sin(20 * t)]; }
@@ -326,8 +326,8 @@
     const k = clampTo(.45 + innerWidth / innerHeight * .45, .6, 1), q = SM.now < weichBis && koerper ? 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))) : 1; koerper = G.sky.bodies.map((d, i) => { const z = V.rot(d, G.sky.ax, G.drift); return q < 1 ? V.norm(V.lerp(koerper[i], z, q)) : z; }); return koerper.flatMap((d, i) => [...d, SM.BODIES[i].r * k]);
   }
   function frame(t, once) {
-    if (!once) requestAnimationFrame(frame); const raw = (t - lastT) / 1000, dt = clamp(raw, 0, .05); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; R.render({ ...view, sun, star, bodies: himmel(dt), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); R.ghost.count = g;
-    if (!once) { if (raw < .2) { slow = mix(slow, raw, .04); if (++nF > 100 && slow > .026 && R.scale > .5) { R.scale -= .14; nF = 0; slow = .016; } } }
+    if (!once) { requestAnimationFrame(frame); if (takt.aussetzen()) return; } const dt = once ? clamp((t - lastT) / 1000, 0, .05) : takt.schritt(t); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; R.render({ ...view, sun, star, bodies: himmel(dt), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); R.ghost.count = g;
+    if (!once) takt.nachfuehren(view.eye);
   }
   G.frame = () => frame(performance.now(), true); G.load = load; G.apply = commit; requestAnimationFrame(frame);
 })();
