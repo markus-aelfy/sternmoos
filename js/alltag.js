@@ -220,7 +220,7 @@ Object.assign(SM.Life.prototype, {
 
   /** Wer hier zuletzt zurückblieb oder inzwischen angekommen sein müsste */
   beginne() {
-    for (const m of this.folk) if (m.wo === 'schiff' || m.wartet || m.einstieg) { m.schiff = null; m.einstieg = null; this.stranden(m); }
+    for (const m of this.folk) if (m.wo === 'schiff' || m.wartet || m.einstieg || m.spur) { /* angefangene Wege gehören noch zum alten Stand dieses Mondes */ m.schiff = null; m.einstieg = null; this.stranden(m); }
     for (const u of this.K.unterwegs) if (u.dort === this.slot) { u.weg = true; const m = this.fremd(u.m); this.folk.push(m); m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; this.stranden(m); const t = this.platz(m, m.heim === this.slot ? 'heim' : 'job'); if (t) { this.hinein(m, t.c); m.rest *= Math.random(); } } this.K.unterwegs = this.K.unterwegs.filter(u => !u.weg);
   },
   /** Mitreisende sitzen nur dann sichtbar in der Kabine, wenn die Kamera drin ist */
