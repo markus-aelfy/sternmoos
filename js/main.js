@@ -92,7 +92,7 @@
     view = { span: Math.log(fit / 12.5), eye0, eye, focus: fc, dist, proj, vp, ivp: M4.inv(vp), up: V.norm(V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), fov: FOV, near: .5, far: 260 }; ueberblenden();
   }
   /** Kamerafahrt zwischen zwei Ansichten: im Bogen über den Mond statt mit einem Schnitt. Die Zielansicht darf sich dabei weiterbewegen. */
-  let fahrt = null; G.fahrt = (d = 1.6) => { if (!view) return; const { eye, focus, up, fov, dist, near, far, ao } = view; fahrt = { eye, focus, up, fov, dist, near, far, ao, t: 0, d }; };
+  let fahrt = null; G.fahrt = (d = 1.6) => { if (!view) return; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { begleitung.blende = 1; return; } /* wer wenig Bewegung mag, bekommt eine Blende */ const { eye, focus, up, fov, dist, near, far, ao } = view; fahrt = { eye, focus, up, fov, dist, near, far, ao, t: 0, d }; };
   function ueberblenden() {
     if (!fahrt) return; const a = fahrt, b = view, u = a.t / a.d, x = u * u * u * (u * (u * 6 - 15) + 10); if (u >= 1) { fahrt = null; return; }
     const weg = V.dist(a.eye, b.eye), kugel = (p, q, hub) => { const l = V.len(p), m = V.len(q), d = V.norm(V.lerp(V.mul(p, 1 / l), V.mul(q, 1 / m), x)), nah = smooth(2, 5, weg); return V.lerp(V.lerp(p, q, x), V.mul(d, mix(l, m, x) + hub * Math.sin(Math.PI * x) ** 2), nah); };
