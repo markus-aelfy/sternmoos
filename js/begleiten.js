@@ -32,7 +32,7 @@ SM.Begleitung = class {
     if (ort === 'schiff') { /* im Flug führt die Bahn selbst: Drehung und Abstand laufen aus */ const q = Math.exp(-dt * 1.5), um = Math.round(this.yaw / TAU) * TAU; k.p = null; this.yaw = um + (this.yaw - um) * q; this.pitch *= q; this.weit += (k.weit - this.weit) * (1 - q); return; } const innen = ort === 'drin', B = innen ? INNEN : ort === 'hafen' ? AMTOR : ort === 'ruhe' ? RUHIG : AUSSEN;
     if (ort === 'offen') { k.eng = this.engst < .55 ? (k.eng || 0) + dt : 0; if (k.eng > 1.2) k.rest = Math.min(k.rest, 0); }
     if ((k.rest -= dt) <= 0) {
-      let nr = 0; const u = V.norm(m.pos), a = V.mad(m.pos, u, .28 * m.s), v = this.v; for (let i = 0; i < 12; i++) { nr = Math.floor(Math.random() * B.length); if (nr === k.nr) continue; if (ort !== 'offen') break; const [y, p, w] = B[nr], f = V.norm(V.rot(v, u, y)), s = V.norm(V.cross(f, u)), r = V.rot(f, s, -.27 + p * .8); if (this.strecke(a, V.mad(a, r, -w)) > .92) break; nr = 0; }
+      let nr = 0; const u = V.norm(m.pos), a = V.mad(m.pos, u, .28 * m.s), v = this.v; for (let i = 0; i < 12; i++) { nr = Math.floor(Math.random() * B.length); if (nr === k.nr) continue; if (ort !== 'offen') break; const [y, p, w] = B[nr], f = V.norm(V.rot(v, u, y)), s = V.norm(V.cross(f, u)), r = V.rot(f, s, -.27 + p * .8); const b = V.mad(a, r, -w), vor = m.lauf ? V.mul(m.lauf.v, 3) : [0, 0, 0]; if (this.strecke(a, b) > .92 && this.buckel(a, b) < .5 && (i > 7 || this.strecke(V.add(a, vor), V.add(b, vor)) > .8)) break; nr = 0; }
       k.nr = nr; k.eng = 0; k.rest = 8 + Math.random() * 6; const z = B[nr], um = Math.PI * 2; k.ziel = [z[0] + Math.round((k.p.p[0] - z[0]) / um) * um, z[1], z[2]]; k.zug = (Math.random() < .5 ? -1 : 1) * .022;
     }
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) { /* stehende Einstellungen mit Blende statt Gleiten */ if (k.p.p[0] !== k.ziel[0] || k.p.p[1] !== k.ziel[1]) { k.p.p = [...k.ziel]; this.blende = 1; this.zug = null; } } else { k.ziel[0] += k.zug * dt; SM.feder(k.p, k.ziel, 1.05, dt); } [this.yaw, this.pitch, this.weit] = k.p.p;
@@ -113,10 +113,12 @@ SM.Begleitung = class {
     for (let i = 1; i <= n; i++) {
       const p = V.lerp(a, b, i / n), r = V.len(p), d = V.norm(p), c = P.nearest(d), top = C.topOf(c), l = Math.floor((r - P.R) / SM.H);
       if (!terminal && (this.L.ships.some(s => s.t > 7 && s.t < 18 && V.dist(a, s.h.mitte) > .62 && V.dist(p, V.mad(s.h.mitte, s.h.up, .3)) < .62) || this.L.ports.some(h => h.gross && V.dist(p, V.mad(h.tor, h.up, .62)) < .36))) { gut = Math.max(.3, (i - 1) / n); break; }
-      if (C.kindAt(c, C.base(c)) === HAFEN) continue; if (C.get(c, l) || (top >= 0 && l === top + 1 && C.kindAt(c, top) !== MARKT)) { gut = Math.max(.12, (i - 2.2) / n); break; }
+      if (C.kindAt(c, C.base(c)) === HAFEN) continue; if (C.get(c, l) || this.roehre(c, l, p) || (top >= 0 && l === top + 1 && C.kindAt(c, top) !== MARKT)) { gut = Math.max(.12, (i - 2.2) / n); break; }
     }
     return gut;
   }
+  /** Steckt der Punkt in einer Röhrenbrücke zwischen zwei Häusern? */
+  roehre(c, l, p) { const C = this.L.c, k = C.bridge(c, l); if (k < 0) return false; const o = C.p.cells[c], e = q => V.add(o.corners[q], o.corners[(q + 1) % 6]), X = V.tangent(V.sub(e(k), e(k + 3)), o.dir), q = V.sub(p, V.mul(o.dir, C.p.levelR(l) + .5)), n = V.mad(q, X, -V.dot(q, X)); return V.len(n) < .4; }
   frei(a, b, terminal) {
     const voll = V.dist(a, b), gut = this.engst = this.strecke(a, b, terminal);
     /* Der Kameraarm zieht zügig ein und fährt gemächlich wieder aus */

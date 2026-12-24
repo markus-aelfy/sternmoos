@@ -52,7 +52,7 @@ Object.assign(SM.Life.prototype, {
     const w = [], a = []; for (const o of cells) { const k = C.kindAt(o.id, o.alt); if (k < 0 || k === HAFEN || C.way(o.id)) continue; if (k === HAUS && !C.doors(o.id).length) continue; const t = this.tuer(o.id); if (!t) continue; wert[comp[t.out]] = (wert[comp[t.out]] || 0) + 1; if (k === HAUS) w.push(t); a.push(t); }
     let g = 0; for (let i = 0; i < n; i++) if ((wert[i] || 0) > (wert[g] || 0)) g = i; const da = t => comp[t.out] === g; this.gebiet = g; this.wohn = w.filter(da); this.arbeit = a.filter(da);
     this.ports = SM.haefen(C).map(c => { const t = this.tuer(c); return t && da(t) ? this.hafenAt(t) : null; }).filter(Boolean);
-    const alt = this.ships || []; this.ships = this.ports.map((h, i) => { const s = alt.find(x => x.h?.c === h.c); if (s) { s.h = h; return s; } return { h, t: -2 - i * 5 - this.r() * 3, who: [], col: SM.PALETTE[(h.c * 5 + 1) % 8].roof }; });
+    const alt = this.ships || []; for (const h of this.ports) h.hebe = this.flugHoehe(h); this.ships = this.ports.map((h, i) => { const s = alt.find(x => x.h?.c === h.c); if (s) { s.h = h; return s; } return { h, t: -2 - i * 5 - this.r() * 3, who: [], col: SM.PALETTE[(h.c * 5 + 1) % 8].roof }; });
     for (const s of alt) if (s.who?.length && !this.ships.includes(s)) for (const m of s.who) { const ziel = this.ships[0]; if (ziel) { if (ziel.t < 0 || ziel.t > 17) { ziel.t = 0; } this.setzen(m, ziel); m.schiff = ziel; } else this.stranden(m); }
     for (const m of this.folk) { m.weg = null; if (m.wartet) { const h = this.ports.find(x => x.c === m.wartet.c); if (h) m.wartet = h; else { m.wartet = null; this.stranden(m); } }
       /* Auch wer gerade erst auf dem Weg dorthin ist, merkt, wenn Haus, Hafen oder Fähre verschwinden oder er selbst zugebaut wird */
@@ -197,8 +197,16 @@ Object.assign(SM.Life.prototype, {
 
   /* ================= Fähren =================
      s.t: unter 0 unterwegs, 0 bis 8 Anflug, 8 bis 17 am Boden, danach Abflug. Wer beobachtet wird, fliegt den ganzen Weg: hinaus bis SM.FLUG.raus, herein ab SM.FLUG.rein. */
+  /** Wie viel höher Anflug und Abflug verlaufen müssen, damit die Fähre über alle Dächer kommt */
+  flugHoehe(h) {
+    const C = this.c, P = this.p, S = V.cross(h.up, h.bug); return [-1, 1].map(dir => {
+      let hebe = 0; for (let x = .05; x < .5; x += .02) { const m = V.add(V.mad(h.mitte, h.up, x * 15), V.mul(h.bug, x * x * 34 * dir)), g = smooth(0, .13, x); if (V.len(m) > P.R + C.L * SM.H + 2.5) break;
+        for (const [a, b] of [[0, 0], [.8, 0], [-.8, 0], [0, .55], [0, -.55]]) { const q = V.mad(V.mad(m, h.bug, a), S, b), c = P.nearest(V.norm(q)), top = C.topOf(c); if (c === h.c || top < 0 || C.kindAt(c, top) === HAFEN) continue; hebe = Math.max(hebe, (P.levelR(top + 1) + 1.3 - V.len(q)) / g); } }
+      return Math.min(hebe, 7);
+    });
+  },
   schiffPose(s, time) {
-    const { h } = s, an = s.t < 8.01, x = s.t < 0 ? 1 - s.t * .3 : s.t < 8 ? (1 - s.t / 8) ** 2.4 : s.t < 17 ? 0 : s.t < 24 ? ((s.t - 17) / 7) ** 2.4 : 1 + (s.t - 24) * .34, setz = s.t >= 8 && s.t < 10 ? -.022 * Math.exp(-(s.t - 8) * 3.2) * Math.sin((s.t - 8) * 13) : 0, hov = Math.sin(time * 3) * .02 * smooth(0, .003, x) * smooth(.03, .012, x) + setz, p = V.add(V.mad(h.mitte, h.up, x * 15 + hov), V.mul(h.bug, x * x * 34 * (an ? -1 : 1)));
+    const { h } = s, an = s.t < 8.01, x = s.t < 0 ? 1 - s.t * .3 : s.t < 8 ? (1 - s.t / 8) ** 2.4 : s.t < 17 ? 0 : s.t < 24 ? ((s.t - 17) / 7) ** 2.4 : 1 + (s.t - 24) * .34, setz = s.t >= 8 && s.t < 10 ? -.022 * Math.exp(-(s.t - 8) * 3.2) * Math.sin((s.t - 8) * 13) : 0, hov = Math.sin(time * 3) * .02 * smooth(0, .003, x) * smooth(.03, .012, x) + setz, hebe = (s.hebe || h.hebe)[an ? 0 : 1] * smooth(0, .13, x) * smooth(1.1, .5, x), p = V.add(V.mad(h.mitte, h.up, x * 15 + hov + hebe), V.mul(h.bug, x * x * 34 * (an ? -1 : 1)));
     /* Begleitete Reise: beim Start legt sich die Fähre in die Kurve, damit der Mond ins Seitenfenster rückt; im Anflug zeigt die Nase aufs Ziel */
     const reise = s.fern || s.begleitet, ziel = reise && an ? 1 - smooth(1.5, 7.2, s.t) : 0, roll = reise && !an ? (s === this.kabine ? .85 * smooth(17.6, 21, s.t) : .6 * smooth(20.5, 24, s.t)) * smooth(28.5, 24.5, s.t) : 0;
     const tilt = x > 0 ? mix(Math.min(.5, x * 2, .22 / x), Math.min(.85, .44 / x), ziel) : 0, f = V.norm(V.mad(h.bug, h.up, an ? -tilt : tilt)), wank = Math.sin(time * .7 + h.c) * .03 * Math.min(1, x * 4), S = V.cross(h.up, h.bug), lot = V.tangent(h.up, f), up = V.rot(V.tangent(V.mad(h.up, S, wank), f), f, -roll); return { p, f, up, lot, x };
@@ -215,7 +223,7 @@ Object.assign(SM.Life.prototype, {
       if (s.t > 9.6 && s.t < 15.8) for (const m of warten) if (s.who.length + this.folk.filter(x => x.einstieg === s).length < SM.SITZE.length) this.einsteigen(m, s); if (s.t > 16 && s.t < 17 && steigt) s.t = 16;
       if (vor < 17 && s.t >= 17 && this.beiAbflug) this.beiAbflug(s, folgt);
       const ende = folgt ? SM.FLUG.raus : 24; if (s.t > ende) { this.abgeflogen(s, folgt); if (this.tot) return; continue; } if (s.t < 0 && !s.fern) continue;
-      s.begleitet = folgt; const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
+      s.begleitet = folgt; if (!s.hebe || s.hebeH !== s.h.c || s.t < -12) { s.hebe = [...s.h.hebe]; s.hebeH = s.h.c; } else for (const i of [0, 1]) s.hebe[i] += clamp(s.h.hebe[i] - s.hebe[i], -dt, dt); /* ein Neubau verschiebt die Bahn sanft */ const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
       if (s === this.kabine) continue; an[gross(s) ? 'faehre' : 'ship'].push({ p: q.p, up: q.up, f: q.f, s: (gross(s) ? 1 : 1.15) * s.zeig, col: s.col });
     }
     for (const k in an) this.R.setInstances(k, an[k]); SM.raumleben.schiffe(this, time);
