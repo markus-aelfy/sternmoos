@@ -104,7 +104,7 @@ class Mesh {
     this.vert(A, x, col, m); this.vert(B, y, cb, m); this.vert(C, z, cc, m); this.vert(A, x, col, m); this.vert(C, z, cc, m); this.vert(B, y, cb, m);
   }
   /** Laub, Wolle, Schnee: verschmolzene Kugeln [x, y, z, r, helligkeit]. Oben heller als unten, die Normalen folgen teils der ganzen Form, und was in einer anderen Kugel steckt, entfällt. */
-  krone(kugeln, col, { sy = .86, seg = 12, rings = 7, rund = .3, tief = .74, boden = -9, mat = 0 } = {}) {
+  krone(kugeln, col, { sy = .86, seg = 12, rings = 7, rund = .3, tief = .74, boden = -9, mat = 0, laub = 0 } = {}) {
     const M = kugeln.reduce((a, b) => V.mad(a, b, b[3]), [0, 0, 0]).map(x => x / kugeln.reduce((a, b) => a + b[3], 0)), gross = Math.max(...kugeln.map(b => b[3]));
     kugeln.forEach((b, bi) => {
       const f = Math.sqrt(b[3] / gross), n = Math.max(7, Math.round(seg * f)), k = Math.max(4, Math.round(rings * f)), P = [];
@@ -115,6 +115,12 @@ class Mesh {
       }
       const zeig = (A, B, C) => { if (!(A.innen && B.innen && C.innen)) this.triC(A.p, B.p, C.p, A.N, B.N, C.N, A.c, B.c, C.c, mat); };
       for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) { const g = (u, v) => P[u * n + (v + n) % n], s = i % 2; if (i < k - 1) zeig(g(i, j), g(i + 1, j + s), g(i + 1, j + s - 1)); if (i) zeig(g(i, j), g(i, j + 1), g(i + 1, j + s)); }
+      // Blättchen, die aus dem Laub schauen
+      for (let i = 0, z = Math.round(laub * f * f); i < z; i++) {
+        const h = .96 - 1.7 * (i + .5) / z, a = i * 2.39996 + bi * 1.7, w = Math.sqrt(1 - h * h), d = [w * Math.cos(a), h, w * Math.sin(a)], o = (t, u = 0, T) => { const p = [b[0] + d[0] * b[3] * t, b[1] + d[1] * b[3] * t * sy, b[2] + d[2] * b[3] * t]; return T ? V.mad(p, T, u) : p; }, m0 = o(1.02); if (m0[1] < boden + .02 || kugeln.some((q, i) => i !== bi && Math.hypot(m0[0] - q[0], (m0[1] - q[1]) / sy, m0[2] - q[2]) < q[3] * 1.05)) continue;
+        const g = .16 * Math.sqrt(b[3] * gross) + .01, Q = V.tangent([Math.sin(a * 3) * .7, -.75, Math.cos(a * 5) * .7], d), T = V.cross(Q, d), fu = V.mad(m0, d, -g * .12), mi = V.mad(V.mad(m0, d, g * .08), Q, g * .45), sp = V.mad(V.mad(m0, d, g * .12), Q, g), l = V.mad(V.mad(mi, T, g * .33), d, -g * .06), r = V.mad(V.mad(mi, T, -g * .33), d, -g * .06), c = tone(col, (b[4] || 1) * mix(tief, 1.06, smooth(-1, .9, h)) * 1.05), ti = tone(c, .9), n1 = V.norm(V.lerp(d, T, .25)), n2 = V.norm(V.lerp(d, T, -.25));
+        this.blatt(fu, l, sp, d, n1, d, ti, mat, c, tone(c, 1.06)); this.blatt(fu, sp, r, d, d, n2, ti, mat, tone(c, 1.06), c);
+      }
     });
     return this;
   }
@@ -211,38 +217,40 @@ SM.props = {
   leuchtkelch(m) { // öffnet sich nachts und glimmt
     stiele(m, [[.06, 0, .15], [-.035, .055, .19], [-.02, -.06, .125]], () => { tint(m, () => blueten(m, 5, .006, .042, .014, 0, .034, C.white, MAT.GLOW)); m.ball([0, .02, 0], .011, C.cream, MAT.GLOW, { seg: 6, rings: 3 }); }, hex('#3d7f86'));
   },
-  tree(m) { // Wolkenbaum
-    m.lathe([[.12, -.06], [.078, .015], [.054, .1], [.043, .4], [.032, .62]], 9, C.bark); m.sway = 90;
-    m.rod([0, .34, 0], [.17, .56, .05], .025, .016, C.bark, 0, 7, false);
-    tint(m, () => m.krone([[0, .82, 0, .3, .9], [.21, .66, .06, .19, .98], [-.19, .68, .1, .2, 1.03], [.03, .66, -.2, .18, .9], [.06, 1.04, .03, .19, 1], [-.02, .7, .2, .15, .95]], C.white, { seg: 16, rings: 9 }));
+  tree(m, nah) { // Wolkenbaum
+    m.lathe(weich([[.12, -.06], [.078, .015], [.054, .1], [.043, .4], [.032, .62]], nah ? 2 : 1), nah ? 14 : 9, C.bark); m.sway = 90;
+    m.schlauch([[0, .34, 0], [.06, .42, .02], [.13, .49, .04], [.17, .58, .05]], [.026, .023, .019, .016], C.bark, 0, nah ? 9 : 5);
+    tint(m, () => m.krone([[0, .82, 0, .3, .9], [.21, .66, .06, .19, .98], [-.19, .68, .1, .2, 1.03], [.03, .66, -.2, .18, .9], [.06, 1.04, .03, .19, 1], [-.02, .7, .2, .15, .95]], C.white, nah ? { seg: 24, rings: 14, laub: 64, tief: .6 } : { seg: 16, rings: 9, tief: .6 }));
     m.sway = 0;
   },
-  pine(m) { // Etagenbaum: jede Etage ist ein Rock mit welligem Saum
-    m.lathe([[.1, -.05], [.06, .03], [.045, .12], [.035, .4]], 8, C.bark); m.sway = 60; const n = 14;
-    tint(m, () => { [[.31, .26], [.25, .5], [.18, .73], [.1, .94]].forEach(([r, y], e) => {
-      const Z = [[0, .3, 1.08], [.42, .21, 1], [.86, .085, .96], [1, .02, .92], [.72, -.015, .62], [.12, .05, .5]], P = (i, j) => { const [q, h, hell] = Z[i], a = TAU * (j + e * .5) / n, w = i > 1 && i < 5 ? (j % 2 ? .05 : -.045) : 0, k = r * (q + w * (i === 2 ? .5 : 1)); return { p: [Math.cos(a) * k, y + h * (.75 + r * .8) - (i === 3 ? w * .28 : 0), Math.sin(a) * k], n: V.norm(i < 4 ? [Math.cos(a) * (q ? .75 : 0), .62, Math.sin(a) * (q ? .75 : 0)] : [Math.cos(a) * .3, -1, Math.sin(a) * .3]), c: tone(C.white, hell * (.84 + e * .06)) }; };
-      for (let i = 0; i < 5; i++) for (let j = 0; j < n; j++) { const A = P(i, j), B = P(i, j + 1), D = P(i + 1, j + 1), E = P(i + 1, j); m.triC(A.p, B.p, D.p, A.n, B.n, D.n, A.c, B.c, D.c); m.triC(A.p, D.p, E.p, A.n, D.n, E.n, A.c, D.c, E.c); }
+  pine(m, nah) { // Etagenbaum: jede Etage ist ein Rock aus Ästen, die Spitzen hängen und tragen Nadelbüschel
+    m.lathe(weich([[.1, -.05], [.06, .03], [.045, .12], [.035, .4]], nah ? 2 : 1), nah ? 14 : 8, C.bark); m.sway = 60;
+    tint(m, () => { [[.31, .26, 9], [.25, .5, 8], [.18, .73, 7], [.1, .94, 6]].forEach(([r, y, z], e) => {
+      const n = z * (nah ? 6 : 4), ver = e * .37, ho = .3 * (.75 + r * .8), Z = nah ? [[0, 1, .8], [.25, .82, .72], [.52, .53, .8], [.78, .26, .95], [.95, .085, 1.1], [1, .01, 1.17], [.9, -.02, .8], [.03, .34, .42]] : [[0, 1, .8], [.62, .4, .84], [1, .01, 1.17], [.9, -.015, .72], [.03, .34, .42]], u = Z.length - 2;
+      const ort = (i, a) => { const [q, h] = Z[i], w = 2 * Math.abs(Math.cos(a * z / 2)) - 1.27, k = r * q * (1 + .1 * w * q * q + .02 * Math.sin(a * 2 + e * 2)); return [Math.cos(a) * k, y + ho * h - .055 * r * w * (q > .3 ? q * q : 0) * 2, Math.sin(a) * k]; }, dreh = p => [p[0] * Math.cos(ver) - p[2] * Math.sin(ver), p[1], p[0] * Math.sin(ver) + p[2] * Math.cos(ver)];
+      const K = Z.map((q, i) => Array.from({ length: n }, (_, j) => { const a = TAU * j / n, w = 2 * Math.abs(Math.cos(a * z / 2)) - 1.27, auss = [Math.cos(a), 0, Math.sin(a)]; let N = [0, 1, 0]; if (i >= u) N = V.norm([auss[0] * .35, -1, auss[2] * .35]); else if (i) { N = V.norm(V.cross(V.sub(ort(i, a + .03), ort(i, a - .03)), V.sub(ort(Math.min(u - 1, i + 1), a), ort(i - 1, a)))); if (V.dot(N, [auss[0], .8, auss[2]]) < 0) N = V.mul(N, -1); N = V.norm(V.lerp(N, V.norm([auss[0] * .75, .62, auss[2] * .75]), .35)); } return { p: dreh(ort(i, a)), n: dreh(N), c: tone(C.white, q[2] * (.86 + e * .045) * (1 + .09 * w * q[0])) }; }));
+      for (let i = 0; i <= u; i++) for (let j = 0; j < n; j++) { const A = K[i][j], B = K[i][(j + 1) % n], D = K[i + 1][(j + 1) % n], E = K[i + 1][j]; if (i) m.triC(A.p, B.p, D.p, A.n, B.n, D.n, A.c, B.c, D.c); m.triC(A.p, D.p, E.p, A.n, D.n, E.n, A.c, D.c, E.c); }
+      const bueschel = (i, a, g, hell) => { const p = dreh(ort(i, a)), d = dreh([Math.cos(a), 0, Math.sin(a)]), s = [-d[2], 0, d[0]]; for (const u of [-.75, 0, .75]) { const f = V.norm([d[0] + s[0] * u, -.42 + Math.abs(u) * .2, d[2] + s[2] * u]), t = V.norm(V.cross([0, 1, 0], f)), c = tone(C.white, hell * (.86 + e * .045)), N = V.norm([d[0] * .5, .85, d[2] * .5]), w = V.mad(p, d, -g * .3); m.blatt(V.mad(w, t, g * .2), V.mad(w, f, g * (u ? 1.15 : 1.4)), V.mad(w, t, -g * .2), N, N, N, tone(c, .84), 0, c, tone(c, .84)); } };
+      if (nah) for (let j = 0; j < z; j++) { const a = TAU * j / z; bueschel(5, a, .022 + r * .07, 1.2); bueschel(3, a + Math.PI / z, .026 + r * .075, 1.02); }
     }); });
     m.sway = 0;
   },
-  shroom(m) { // Leuchtpilz
+  shroom(m, nah) { // Leuchtpilz
     [[0, 0, .5, .23], [.2, .1, .28, .13], [-.13, .17, .2, .1]].forEach(([x, z, h, r], i) => {
-      m.sway = 0; m.push([x, 0, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); const n = i ? 12 : 18;
-      m.lathe([[r * .42, -.14], [r * .25, h * .12], [r * .2, h * .5], [r * .24, h]], i ? 8 : 10, C.cream); if (!i) m.lathe([[r * .22, h * .7], [r * .42, h * .66], [r * .22, h * .74]], 10, tone(C.cream, .94)); m.sway = 40;
-      tint(m, () => { m.lathe([[r * .2, h - .01], [r * .92, h - .03]], n, tone(C.white, .7), MAT.GLOW); m.lathe([[r * .92, h - .03], [r, h - .008], [r, h + .02], [r * .84, h + r * .4], [r * .45, h + r * .63], [0, h + r * .7]], n, C.white, MAT.GLOW); });
-      for (let k = 0; k < 6; k++) { const a = k * 2.5, q = k % 2 ? .78 : .45, y = q > .6 ? .46 : .62; m.push([Math.cos(a) * r * q, h + r * y, Math.sin(a) * r * q], ...(() => { const Y = V.norm([Math.cos(a) * q, .8, Math.sin(a) * q]), X = V.tangent([1, .1, .2], Y); return [X, Y, V.cross(X, Y)]; })()).ball([0, -.012, 0], r * (.1 + (k % 3) * .025), C.cream, MAT.GLOW, { seg: 7, rings: 2, from: 0, sy: .6 }).pop(); }
+      m.sway = 0; m.push([x, 0, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); const n = nah ? i ? 18 : 28 : i ? 12 : 20, g = nah ? 2 : 1;
+      m.lathe(weich([[r * .42, -.14], [r * .25, h * .12], [r * .2, h * .5], [r * .24, h]], g), nah ? i ? 12 : 16 : i ? 8 : 10, C.cream); if (!i) m.lathe([[r * .22, h * .7], [r * .42, h * .66], [r * .22, h * .74]], nah ? 18 : 10, tone(C.cream, .94)); m.sway = 40;
+      tint(m, () => { m.lathe([[r * .2, h - .01], [r * .92, h - .03]], n, tone(C.white, .7), MAT.GLOW); m.lathe(weich([[r * .92, h - .03], [r, h - .008], [r, h + .02], [r * .84, h + r * .4], [r * .45, h + r * .63], [0, h + r * .7]], g), n, C.white, MAT.GLOW); });
+      for (let k = 0; k < 6; k++) { const a = k * 2.5, q = k % 2 ? .78 : .45, y = q > .6 ? .46 : .62; m.push([Math.cos(a) * r * q, h + r * y, Math.sin(a) * r * q], ...(() => { const Y = V.norm([Math.cos(a) * q, .8, Math.sin(a) * q]), X = V.tangent([1, .1, .2], Y); return [X, Y, V.cross(X, Y)]; })()).ball([0, -.012, 0], r * (.1 + (k % 3) * .025), C.cream, MAT.GLOW, { seg: nah ? 10 : 7, rings: nah ? 3 : 2, from: 0, sy: .6 }).pop(); }
       m.pop();
     }); m.sway = 0;
   },
-  bush(m) { tint(m, () => m.krone([[0, .07, 0, .14, .94], [.12, .05, .04, .1, .9], [-.09, .05, .08, .09, 1], [-.05, .05, -.09, .085, .9]], C.white, { seg: 14, rings: 7, sy: .95, tief: .66, boden: -.04 })); },
-  rock(m) { // Findling: geschliffene Flächen, zur Hälfte weich
+  bush(m, nah) { tint(m, () => m.krone([[0, .07, 0, .14, .94], [.12, .05, .04, .1, .9], [-.09, .05, .08, .09, 1], [-.05, .05, -.09, .085, .9]], C.white, { ...(nah ? { seg: 24, rings: 13, laub: 40 } : { seg: 14, rings: 7 }), sy: .95, tief: .56, boden: -.04 })); },
+  rock(m, nah) { // Findling: rund geschliffen, mit flachen Stellen und Dellen
     tint(m, () => { for (let k = 0; k < 3; k++) {
-      const n = k ? 6 : 8, o = [[0, 0, 0], [.2, -.02, .08], [-.12, -.02, .17]][k], r = [.2, .11, .08][k], T = k ? [-.9, .15, .8, 1.571] : [-.9, 0, .55, 1.05, 1.571], e = T.length - 1;
-      const pt = (i, j) => { const a = TAU * ((i % n) + (j % 2) * .5) / n, t = T[j], q = r * (j === e ? 1 : .88 + hash(i % n, j, k) * .2); return [o[0] + Math.cos(a) * Math.cos(t) * q * 1.15, o[1] + Math.sin(t) * q * .85, o[2] + Math.sin(a) * Math.cos(t) * q]; };
-      for (let j = 0; j < e; j++) for (let i = 0; i < n; i++) {
-        const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
-        for (const [p, q, s] of j % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) { let g = V.norm(V.cross(V.sub(q, p), V.sub(s, p))); if (V.dot(g, V.sub(p, o)) < 0) g = V.mul(g, -1); const w = x => V.norm(V.lerp(g, V.norm(V.sub(x, o)), .6)), f = x => tone(C.white, mix(.78, 1.05, smooth(-.3, .9, w(x)[1]))); m.triC(p, q, s, w(p), w(q), w(s), f(p), f(q), f(s)); }
-      }
+      const n = (nah ? [22, 15, 13] : [13, 9, 8])[k], e = (nah ? [11, 7, 6] : [6, 4, 4])[k], o = [[0, 0, 0], [.2, -.02, .08], [-.12, -.02, .17]][k], r = [.2, .11, .08][k], F = Array.from({ length: 7 }, (_, i) => { const a = i * 2.4 + k * 1.3, h = -.1 + (i * .37 + k * .2) % .95; return [V.norm([Math.cos(a), h, Math.sin(a)]), .8 + hash(i, k, 5) * .14]; });
+      const ort = (a, t) => { const d = [Math.cos(a) * Math.cos(t), Math.sin(t), Math.sin(a) * Math.cos(t)]; let q = 1.02 + .03 * Math.sin(a * 2 + k) * Math.cos(t); for (const [f, w] of F) { const c = V.dot(d, f); if (c > .2) { const x = w / c, u = clamp(.5 + (x - q) / .1); q = x * (1 - u) + q * u - .05 * u * (1 - u); } } q *= r; return [o[0] + d[0] * q * 1.15, o[1] + d[1] * q * .85, o[2] + d[2] * q]; };
+      const K = Array.from({ length: e + 1 }, (_, j) => Array.from({ length: n }, (_, i) => { const t = mix(-.7, 1.5707, j / e), a = TAU * (i + (j % 2) * .5) / n, p = ort(a, t), h = .06, s = V.norm(V.sub(p, o)); let N = j === e ? [0, 1, 0] : V.norm(V.cross(V.sub(ort(a, Math.min(1.57, t + h)), ort(a, t - h)), V.sub(ort(a + h, t), ort(a - h, t)))); if (V.dot(N, s) < 0) N = V.mul(N, -1); return { p, n: N, c: tone(C.white, mix(.66, 1.07, smooth(-.4, .9, N[1])) * mix(.86, 1, smooth(-.05, .08, p[1]))) }; }));
+      for (let j = 0; j < e; j++) for (let i = 0; i < n; i++) { const g = (u, v) => K[u][(v + n) % n], s = j % 2, D = (A, B, E) => m.triC(A.p, B.p, E.p, A.n, B.n, E.n, A.c, B.c, E.c); if (j < e - 1) D(g(j, i), g(j + 1, i + s), g(j + 1, i + s - 1)); D(g(j, i), g(j, i + 1), g(j + 1, i + s)); }
     } });
   },
   crystal(m) {
@@ -260,7 +268,7 @@ SM.props = {
   slab(m) { tint(m, () => { const n = 9, P = (i, k, y) => { const a = TAU * i / n, r = (.14 + hash(i % n, 9) * .028) * k; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, u = [0, 1, 0]; for (let i = 0; i < n; i++) { const a = TAU * (i + .5) / n, s = [Math.cos(a), 0, Math.sin(a)], k = V.norm([s[0], 1, s[2]]); m.quad(P(i, 1, -.08), P(i + 1, 1, -.08), P(i + 1, 1, .014), P(i, 1, .014), s, tone(C.white, .74)); m.quad(P(i, 1, .014), P(i + 1, 1, .014), P(i + 1, .89, .028), P(i, .89, .028), k, tone(C.white, 1.05)); m.tri(P(i, .89, .028), P(i + 1, .89, .028), [0, .03, 0], u, u, u, C.white); } }); },
   veg(m) {
     m.box([0, .05, 0], [.5, .12, .32], C.plank); m.box([0, .1, 0], [.44, .05, .26], C.soil);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = -.16 + i * .107, z = -.065 + j * .13; m.ball([x, .15, z], .043, [C.green, C.red, C.gold, C.green2][(i + j * 2) % 4], 0, { seg: 6, rings: 4 }); m.sway = 40; m.rod([x, .17, z], [x + .02, .235, z], .016, .002, C.green, 0, 4, false); m.sway = 0; }
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = -.16 + i * .107, z = -.065 + j * .13; m.ball([x, .15, z], .043, [C.green, C.red, C.gold, C.green2][(i + j * 2) % 4], 0, { seg: 9, rings: 5 }); m.sway = 40; m.rod([x, .17, z], [x + .02, .235, z], .016, .002, C.green, 0, 6, false); m.sway = 0; }
   },
   laundry(m) { // auch Raumanzüge müssen trocknen
     for (const x of [-.36, .36]) m.rod([x, -.03, 0], [x, .56, 0], .018, .014, C.bark, 0, 6);
@@ -286,15 +294,15 @@ SM.props = {
     m.rod([0, .77, 0], [0, 1.02, 0], .01, .008, C.steel2); m.ball([0, 1.04, 0], .03, C.red, MAT.BLINK); m.pop();
   },
   boat(m) {
-    m.push([0, .03, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]); m.lathe([[.1, -.06], [.2, -.02], [.24, .08], [.215, .085], [.18, .02], [0, .01]], 14, C.red, 0, { sz: 1.55 });
-    m.lathe([[.245, .07], [.25, .1], [.21, .1]], 14, C.cream, 0, { sz: 1.55 }); m.box([0, .06, .06], [.36, .02, .08], C.plank); m.rod([0, .02, -.26], [0, .34, -.26], .01, .01, C.bark); m.ball([0, .36, -.26], .035, C.warm, MAT.LAMP); m.pop();
+    m.push([0, .03, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]); m.lathe([[0, -.065], [.1, -.06], [.17, -.04], [.215, .005], [.24, .08], [.215, .085], [.18, .02], [0, .01]], 24, C.red, 0, { sz: 1.55 });
+    m.lathe([[.243, .068], [.256, .08], [.254, .1], [.235, .11], [.21, .1], [.207, .08]], 24, C.cream, 0, { sz: 1.55 }); m.box([0, .06, .06], [.36, .02, .08], C.plank); m.rod([0, .02, -.26], [0, .34, -.26], .01, .01, C.bark); m.ball([0, .36, -.26], .035, C.warm, MAT.LAMP); m.pop();
   },
   lily(m) { m.lathe([[.13, .012], [.12, .022], [0, .015]], 9, C.green, 0, { a0: .35, a1: TAU - .1 }); tint(m, () => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6; m.rod([0, .02, 0], [Math.cos(a) * .055, .08, Math.sin(a) * .055], .02, .002, C.white, 0, 5); } }); m.ball([0, .045, 0], .018, C.gold); },
   reed(m) {
     for (let i = 0; i < 5; i++) { const a = i * 2.4, r = .03 + i * .017, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .28 + hash(i, 1) * .18; m.sway = 0; m.rod([x, -.25, z], [x, 0, z], .009, .009, C.green2, 0, 5, false); m.sway = 80; m.rod([x, 0, z], [x * 1.4, h, z * 1.4], .009, .005, C.green2, 0, 5, false); m.push([x * 1.4, h - .025, z * 1.4], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[0, 0], [.016, .008], [.018, .045], [.015, .085], [.004, .095], [0, .125]], 7, hex('#8a5a48')).pop(); }
     for (let i = 0; i < 6; i++) { const a = i * 1.9 + 1, d = [Math.cos(a), 0, Math.sin(a)], s = [-d[2] * .011, 0, d[0] * .011], n = V.norm([d[0] * .5, 1, d[2] * .5]), b = V.mul(d, .05), k = [d[0] * .1, .2 + (i % 3) * .05, d[2] * .1], e = [d[0] * .19, .27 + (i % 3) * .07, d[2] * .19]; m.sway = 0; const A = [b[0] + s[0], -.2, b[2] + s[2]], B = [b[0] - s[0], -.2, b[2] - s[2]]; m.sway = 50; m.blatt(A, V.add(k, s), V.sub(k, s), n, n, n, tone(C.green2, .8)); m.blatt(A, V.sub(k, s), B, n, n, n, tone(C.green2, .8)); m.blatt(V.add(k, s), e, V.sub(k, s), n, n, n, C.green); } m.sway = 0;
   },
-  flag(m) { m.rod([0, -.05, 0], [0, .7, 0], .014, .01, C.steel, 0, 6); m.sway = 110; tint(m, () => { const n = [0, 0, 1], a = [0, .69, 0], b = [0, .46, 0], c = [.3, .575, 0]; m.tri(a, b, c, n, n, n, C.white); m.tri(a, b, c, V.mul(n, -1), V.mul(n, -1), V.mul(n, -1), C.white); }); m.sway = 0; m.ball([0, .71, 0], .022, C.gold, MAT.METAL); },
+  flag(m) { m.rod([0, -.05, 0], [0, .7, 0], .014, .01, C.steel, 0, 6); m.sway = 110; tint(m, () => { const Q = [0, .3, .62, .88, 1].map((t, i, L) => { const h = i === 4 ? .02 : .115 * (1 - t * .8), z = Math.sin(t * 5) * .022, n = V.norm([-Math.cos(t * 5) * .36, 0, 1]); return [[t * .3, .575 + h, z], [t * .3, .575 - h, z], n]; }); for (let i = 0; i < 4; i++) for (const s of [1, -1]) { const [a, b, n] = Q[i], [d, c, k] = Q[i + 1], N = V.mul(n, s), K = V.mul(k, s); m.triC(a, b, c, N, N, K, C.white, C.white, C.white); m.triC(a, c, d, N, K, K, C.white, C.white, C.white); } }); m.sway = 0; m.ball([0, .71, 0], .022, C.gold, MAT.METAL); },
   jetty(m) { // Stegstück, wenn ein Pfad über einen See führt
     for (let i = 0; i < 6; i++) m.box([0, .15, -.42 + i * .17], [.6, .045, .145], tone(C.plank, .92 + (i % 3) * .06)); for (const x of [-.27, .27]) { m.box([x, .11, 0], [.05, .05, 1.0], C.bark); for (const z of [-.34, .34]) m.rod([x, -.5, z], [x, .3, z], .03, .028, C.bark, 0, 7); }
   },
@@ -371,8 +379,8 @@ SM.props = {
     for (const s of [-1, 1]) { m.box([s * .33, .3, -.06], [.24, .035, .22], C.red); m.rod([s * .47, .3, -.23], [s * .47, .3, .13], .065, .05, C.cream, 0, 10); m.ball([s * .47, .3, -.24], .05, C.cyan, MAT.LAMP); m.rod([s * .16, .2, .1], [s * .21, .02, .12], .018, .018, C.dark); m.ball([s * .21, .02, .12], .04, C.dark, 0, { sy: .5 }); }
     m.rod([0, .2, -.2], [0, .02, -.22], .018, .018, C.dark); m.ball([0, .02, -.22], .04, C.dark, 0, { sy: .5 }); m.box([0, .55, -.28], [.035, .2, .16], C.red); m.ball([0, .3, -.42], .085, C.cyan, MAT.LAMP);
   },
-  cloud(m) { [[0, 0, 0, .5], [.5, -.06, .06, .36], [-.48, -.08, 0, .34], [.2, .16, -.2, .32], [-.2, .1, .22, .33], [.85, -.13, 0, .2], [-.8, -.14, .05, .2]].forEach(b => m.ball(b.slice(0, 3), b[3], C.white, 0, { seg: 12, rings: 7, sy: .72 })); },
-  puff(m) { m.ball([0, 0, 0], .1, C.white, MAT.PUFF, { seg: 8, rings: 5 }); },
+  cloud(m) { [[0, 0, 0, .5], [.5, -.06, .06, .36], [-.48, -.08, 0, .34], [.2, .16, -.2, .32], [-.2, .1, .22, .33], [.85, -.13, 0, .2], [-.8, -.14, .05, .2]].forEach(b => m.ball(b.slice(0, 3), b[3], C.white, 0, { seg: 15, rings: 8, sy: .72 })); },
+  puff(m) { m.ball([0, 0, 0], .1, C.white, MAT.PUFF, { seg: 20, rings: 12 }); },
   spark(m) { // Sternchen mit sechs Zacken
     const A = [[0, .055, 0], [0, -.055, 0], [.036, 0, 0], [-.036, 0, 0], [0, 0, .036], [0, 0, -.036]], k = .0095;
     tint(m, () => { for (const a of A) { const d = a.findIndex(x => x), u = [0, 0, 0], v = [0, 0, 0]; u[(d + 1) % 3] = k; v[(d + 2) % 3] = k; const R = [V.add(u, v), V.sub(v, u), V.mul(V.add(u, v), -1), V.sub(u, v)]; for (let i = 0; i < 4; i++) { const p = R[i], q = R[(i + 1) % 4], n = V.norm(V.add(V.add(p, q), V.mul(a, .2))); m.tri(a, p, q, n, n, n, C.white, MAT.LAMP); } } });
@@ -447,4 +455,6 @@ SM.props.aster = m => {
   tint(m, () => { for (const t of T) if (!gr(t)) male(t, q => tone(C.white, q.h)); }); for (const t of T) if (gr(t)) male(t, q => tone(moos, .85 + q.d[1] * .25));
   for (const [x, z, h, a] of [[.13, .05, .12, .3], [.16, .0, .08, .7], [.1, .0, .07, -.1]]) m.push([x, .1, z], [Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]).lathe([[.018, 0], [.022, h * .6], [0, h]], 5, hex('#a9e6f0'), MAT.GLOW, { flat: true }).pop();
 };
+/** Feine Fassungen für Bäume und Steine dicht vor der Kamera; SM.props liefert die sparsame für die Übersicht */
+SM.NAH = Object.fromEntries(['tree', 'pine', 'bush', 'shroom', 'rock'].map(n => [n, m => SM.props[n](m, true)]));
 SM.PROP_NAMES = Object.keys(SM.props);
