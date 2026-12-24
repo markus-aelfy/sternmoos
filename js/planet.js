@@ -119,30 +119,32 @@ SM.makePlanet = function (themeId, seed) {
   { const at = []; for (let i = 0; i <= M; i++) { at[i] = []; for (let j = 0; j <= M - i; j++) { at[i][j] = loc.length; loc.push([(M - i - j) / M, i / M, j / M]); } }
     for (let i = 0; i < M; i++) for (let j = 0; j < M - i; j++) { pat.push(at[i][j], at[i + 1][j], at[i][j + 1]); if (j < M - i - 1) pat.push(at[i + 1][j], at[i + 1][j + 1], at[i][j + 1]); } }
   let net = null;
-  const weave = () => {
+  /* Beide als Generator: der Reiseflug rechnet sie in Häppchen, damit kein Bild hängt */
+  const weave = function* () {
     const ref = new Int32Array(nT * per), D = [], own = [], weld = new Map(), flip = new Uint8Array(nT);
-    tris.forEach((t, ti) => {
+    for (let ti = 0; ti < nT; ti++) { const t = tris[ti]; if (ti % 24 === 23) yield;
       const [A, B, C] = t.map(i => dirs[i]); flip[ti] = V.dot(V.cross(V.sub(B, A), V.sub(C, A)), A) < 0 ? 1 : 0;
       loc.forEach((w, v) => { const d = V.norm([0, 1, 2].map(k => A[k] * w[0] + B[k] * w[1] + C[k] * w[2])), key = Math.round(d[0] * 20000) * 1.6e9 + Math.round(d[1] * 20000) * 40009 + Math.round(d[2] * 20000); let k = weld.get(key); if (k === undefined) { weld.set(key, k = D.length); D.push(d); own.push([t, w]); } ref[ti * per + v] = k; });
-    });
+    }
     const n = D.length, mk = () => ({ h: new Float32Array(n), T: new Float32Array(n), N: new Float32Array(n * 3), data: new Float32Array(nT * per * 12) }), idx = new Uint32Array(nT * pat.length);
     for (let ti = 0; ti < nT; ti++) for (let i = 0; i < pat.length; i += 3) for (let k = 0; k < 3; k++) idx[ti * pat.length + i + k] = ti * per + pat[i + (flip[ti] && k ? 3 - k : k)];
-    net = { ref, D, own, gh: Float32Array.from(D, groundH), n, idx, ground: mk(), water: mk(), stamp: new Int32Array(n), gen: 0 };
+    const gh = new Float32Array(n); for (let k = 0; k < n; k++) { gh[k] = groundH(D[k]); if (k % 400 === 399) yield; }
+    net = { ref, D, own, gh, n, idx, ground: mk(), water: mk(), stamp: new Int32Array(n), gen: 0 };
   };
-  const shape = list => {
+  const shape = function* (list) {
     const { ref, D, own, gh, idx, stamp } = net, gen = ++net.gen, near = new Set(list), G = net.ground, W = net.water;
     for (const ti of list) for (const c of tris[ti]) for (const q of byV[c]) near.add(q);
-    for (const ti of list) for (let v = 0; v < per; v++) { const k = ref[ti * per + v]; if (stamp[k] === gen) continue; stamp[k] = gen; const [t, w] = own[k], q = probe(t, w, D[k], gh[k]); G.h[k] = R + q.ground; G.T[k] = q.T; W.h[k] = R + q.water; W.T[k] = q.Tw; for (const S of [G, W]) S.N[k * 3] = S.N[k * 3 + 1] = S.N[k * 3 + 2] = 0; }
+    let z = 0; for (const ti of list) { if (++z % 32 === 0) yield; for (let v = 0; v < per; v++) { const k = ref[ti * per + v]; if (stamp[k] === gen) continue; stamp[k] = gen; const [t, w] = own[k], q = probe(t, w, D[k], gh[k]); G.h[k] = R + q.ground; G.T[k] = q.T; W.h[k] = R + q.water; W.T[k] = q.Tw; for (const S of [G, W]) S.N[k * 3] = S.N[k * 3 + 1] = S.N[k * 3 + 2] = 0; } }
     for (const S of [G, W]) {
-      for (const ti of near) for (let i = ti * pat.length, e = i + pat.length; i < e; i += 3) {
+      for (const ti of near) { if (++z % 128 === 0) yield; for (let i = ti * pat.length, e = i + pat.length; i < e; i += 3) {
         const a = ref[idx[i]], b = ref[idx[i + 1]], c = ref[idx[i + 2]]; if (stamp[a] !== gen && stamp[b] !== gen && stamp[c] !== gen) continue;
-        const A = D[a], B = D[b], C = D[c], ha = S.h[a], hb = S.h[b], hc = S.h[c], ux = B[0] * hb - A[0] * ha, uy = B[1] * hb - A[1] * ha, uz = B[2] * hb - A[2] * ha, vx = C[0] * hc - A[0] * ha, vy = C[1] * hc - A[1] * ha, vz = C[2] * hc - A[2] * ha, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-        for (const k of [a, b, c]) if (stamp[k] === gen) { S.N[k * 3] += x; S.N[k * 3 + 1] += y; S.N[k * 3 + 2] += z; }
-      }
-      for (const ti of list) for (let v = 0; v < per; v++) { // die Länge der Normalen trägt die Höhe der Geländestufe
+        const A = D[a], B = D[b], C = D[c], ha = S.h[a], hb = S.h[b], hc = S.h[c], ux = B[0] * hb - A[0] * ha, uy = B[1] * hb - A[1] * ha, uz = B[2] * hb - A[2] * ha, vx = C[0] * hc - A[0] * ha, vy = C[1] * hc - A[1] * ha, vz = C[2] * hc - A[2] * ha, x = uy * vz - uz * vy, y = uz * vx - ux * vz, zz = ux * vy - uy * vx;
+        for (const k of [a, b, c]) if (stamp[k] === gen) { S.N[k * 3] += x; S.N[k * 3 + 1] += y; S.N[k * 3 + 2] += zz; }
+      } }
+      for (const ti of list) { if (++z % 64 === 0) yield; for (let v = 0; v < per; v++) { // die Länge der Normalen trägt die Höhe der Geländestufe
         const k = ref[ti * per + v], o = (ti * per + v) * 12, d = D[k], h = S.h[k], q = (1 + S.T[k]) / (Math.hypot(S.N[k * 3], S.N[k * 3 + 1], S.N[k * 3 + 2]) || 1), X = S.data, t = tris[ti], w = loc[v];
         X[o] = d[0] * h; X[o + 1] = d[1] * h; X[o + 2] = d[2] * h; X[o + 3] = S.N[k * 3] * q; X[o + 4] = S.N[k * 3 + 1] * q; X[o + 5] = S.N[k * 3 + 2] * q; X[o + 6] = t[0]; X[o + 7] = t[1]; X[o + 8] = t[2]; X[o + 9] = w[0]; X[o + 10] = w[1]; X[o + 11] = w[2];
-      }
+      } }
     }
   };
   const wetIdx = () => { const L = pat.length, o = []; tris.forEach((t, ti) => { if (t.some(c => cells[c].pond)) o.push(ti); }); const x = new Uint32Array(o.length * L); o.forEach((ti, i) => x.set(net.idx.subarray(ti * L, ti * L + L), i * L)); return x; };
@@ -151,9 +153,11 @@ SM.makePlanet = function (themeId, seed) {
     themeId, theme, seed, n, R, N, cells, groundH, nearest, relevel, probeAt,
     stride: per * 12,
     /** Komplettes Gelände für die Grafikkarte */
-    makeTerrain() { if (!net) weave(); relevel(); shape(tris.map((_, i) => i)); return { ground: net.ground.data, water: net.water.data, idx: net.idx, wet: wetIdx() }; },
+    makeTerrain() { const g = this.terrainTeile(); let q; do q = g.next(); while (!q.done); return q.value; },
+    /** Dasselbe als Generator: next() rechnet jeweils ein kleines Stück, value am Ende ist das Gelände */
+    *terrainTeile() { if (!net) yield* weave(); relevel(); yield* shape(tris.map((_, i) => i)); return { ground: net.ground.data, water: net.water.data, idx: net.idx, wet: wetIdx() }; },
     /** Nach einer Änderung an den Zellen: liefert die betroffenen Dreiecke */
-    reshape(ids) { relevel(); const near = new Set(); for (const c of ids) for (const ti of byV[c]) for (const v of tris[ti]) for (const q of byV[v]) near.add(q); const list = [...near]; shape(list); return { list, ground: net.ground.data, water: net.water.data, wet: wetIdx() }; },
+    reshape(ids) { relevel(); const near = new Set(); for (const c of ids) for (const ti of byV[c]) for (const v of tris[ti]) for (const q of byV[v]) near.add(q); const list = [...near]; for (const _ of shape(list)); return { list, ground: net.ground.data, water: net.water.data, wet: wetIdx() }; },
     levelR: l => R + l * SM.H,
     /** Höhe, auf der man an dieser Stelle steht (nie unter Wasser) */
     height(d, hint) { const q = probeAt(d, hint); return Math.max(q.ground, q.pw > .3 ? q.water : -9); },
