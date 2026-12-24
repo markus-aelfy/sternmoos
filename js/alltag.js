@@ -8,6 +8,8 @@ SM.PHASEN = {
 };
 /** Zeitmarken einer begleiteten Reise */
 SM.FLUG = { raus: 36, rein: -14 };
+/** „im Waschhaus“, „in der Mühle“ */
+SM.imOrt = ort => (/(haus|laden)$/.test(ort) ? 'im ' : 'in der ') + ort;
 /** Große Fähre oder kleiner Hüpfer; ein Schiff behält seine Bauart auch auf dem Zielmond */
 SM.gross = s => s.modell ?? s.h.gross;
 SM.TAG = { morgen: ['bett', 'bad', 'kueche', 'tisch', 'pflanze'], abend: ['kueche', 'tisch', 'lesen', 'fenster'], schlaf: ['bett'] };
@@ -15,7 +17,7 @@ SM.TAG = { morgen: ['bett', 'bad', 'kueche', 'tisch', 'pflanze'], abend: ['kuech
 /** Alle Monde und wer gerade wo ist. Nur der geladene Mond wird wirklich berechnet, der Rest lebt in dieser Buchhaltung weiter. */
 SM.Kosmos = class {
   constructor(store) { this.store = store; this.welten = new Map(); this.leute = new Map(); this.unterwegs = []; this.nr = 0; this.folge = null; }
-  name(slot) { const w = this.welten.get(slot)?.C; return SM.THEMES[w ? w.p.themeId : +slot]?.name || 'Heimat'; }
+  name(slot) { if (!/^\d$/.test(slot)) return 'Gastmond'; /* sonst hießen eigener und besuchter Mond gleich */ const w = this.welten.get(slot)?.C; return SM.THEMES[w ? w.p.themeId : +slot]?.name || 'Heimat'; }
   /** Der Mond an einem Speicherplatz. Wo noch niemand gebaut hat, steht ein Vorposten; gespeichert wird er erst, wenn dort jemand baut. */
   welt(slot) {
     const alt = this.welten.get(slot), s = /^\d$/.test(slot) ? this.store.get('world.' + slot) : null; if (alt && (alt.live || alt.s === s)) return alt.C;
@@ -246,7 +248,7 @@ Object.assign(SM.Life.prototype, {
     const K = this.K, nach = () => K.name(this.zielwelt(m));
     if (m.wo === 'schiff') return m.schiff.t < 8 ? `im Anflug auf ${K.name(this.slot)}` : m.schiff.t < 17 ? 'wartet in der Fähre auf den Start' : `fliegt nach ${nach()}`;
     if (m.wartet) return `wartet auf die Fähre nach ${nach()}`; if (m.einstieg) return `steigt in die Fähre nach ${nach()}`;
-    if (m.wo === 'drin') { const r = m.r; if (this.raum && r?.tu && r.p) return r.p.id === 'bett' ? (m.phase === 'schlaf' || r.liegt ? SM.game.folge?.traum ? 'träumt vom Fliegen' : 'schläft' : 'streckt sich') : r.p.text; if (this.raum && r && m === K.folge) return m.phase === 'arbeit' ? 'geht ans nächste Werk' : 'tapst durchs Zimmer'; return { schlaf: 'schläft', morgen: 'frühstückt zu Hause', abend: 'macht es sich zu Hause gemütlich', arbeit: `arbeitet: ${SM.beruf(this.c, m.c).ort}` }[m.phase] || 'ist drinnen'; }
+    if (m.wo === 'drin') { const r = m.r; if (this.raum && r?.tu && r.p) return r.p.id === 'bett' ? (m.phase === 'schlaf' || r.liegt ? m === K.folge && SM.game.folge?.traum ? 'träumt vom Fliegen' : 'schläft' : 'streckt sich') : r.p.text; if (this.raum && r && m === K.folge) return m.phase === 'arbeit' ? 'sucht sich die nächste Aufgabe' : 'tapst durchs Zimmer'; return { schlaf: 'schläft', morgen: 'frühstückt zu Hause', abend: 'macht es sich zu Hause gemütlich', arbeit: `arbeitet ${SM.imOrt(SM.beruf(this.c, m.c).ort)}` }[m.phase] || 'ist drinnen'; }
     if (m.phase === 'hin') return m.job === this.slot ? `geht zur Arbeit` : `geht zum Raumhafen, zur Arbeit auf ${K.name(m.job)}`; if (m.phase === 'reise') return 'geht zum Raumhafen'; if (m.phase === 'bummel') return m.sitzt ? 'sitzt auf einer Bank' : m.mit ? `plaudert mit ${m.mit.name}` : 'geht spazieren'; if (m.heim !== this.slot) return `geht zum Raumhafen, nach Hause auf ${K.name(m.heim)}`; return 'geht nach Hause';
   },
 });
