@@ -78,24 +78,25 @@ vec3 shade(vec3 alb,vec3 N,vec3 P,float gloss){
 void main(){vec3 p=aP;if(uPop.y!=0.&&aM.y>=uPop.x){float b=uR0+uPop.x-.05,h=dot(p,uDir);vec3 l=p-uDir*h;l*=uPop.y<0.?1.+.45*uPop.y:1.-.45*uPop.y;p=l+uDir*(b+(h-b)*(1.+uPop.y));}
 vD=uDir;vP=p;vN=aN;vC=aC.rgb;vM=aM.x;vTag=aM.w;vTint=vec3(1);vRnd=0.;gl_Position=uVP*vec4(p,1.);}`;
     /* Der Moosling bewegt seine Körperteile selbst (Nummern: TEIL in props.js). iA = [Gangphase, Gang 0..1, Geste, Stärke der Geste 0..1].
-       Gesten: 0 keine, 1 winken, 2 tragen, 3 sitzen, 4 schlafen, 5 arbeiten, 6 jubeln. Phase 0: rechter Fuß vorn aufgesetzt; ein Umlauf ist 4 * SCHRITT weit. */
+       Gesten: 0 keine, 1 winken, 2 tragen, 3 sitzen, 4 schlafen, 5 arbeiten, 6 jubeln, 7 sitzen und etwas halten; +10 = ohne Rucksack.
+       Phase 0: rechter Fuß setzt vorn auf. Gang 1 ist hüpfendes Laufen mit Flugphase, kleinere Werte sind ruhigeres Gehen. Wie weit ein Umlauf reicht, rechnet SM.umlauf in props.js; hin und stand müssen dazu passen. */
     const FIGUR = `layout(location=9) in vec4 iA;
-const float SCHRITT=.06;vec3 kDreh,kOrt;
+vec3 kDreh,kOrt;
 mat2 dr(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 float zuf(float a){return fract(sin(a*12.9898)*43758.547);}
 vec3 leibR(vec3 v){v.zx=dr(kDreh.x)*v.zx;v.yz=dr(kDreh.y)*v.yz;v.xy=dr(kDreh.z)*v.xy;return v;}
 vec3 leib(vec3 p){return leibR(p-vec3(0.,.05,0.))+vec3(0.,.05,0.)+kOrt;}
 void figur(inout vec3 p,inout vec3 n,int T,float w){
-float r=fract(iS.z+iS.x*13.7+dot(iC,vec3(3.1,5.7,7.3))),t=uTime,ph=iA.x,h=clamp(iA.w,0.,1.);int G=int(iA.z+.5);
-float winkt=G==1?h:0.,haelt=G==2?h:0.,sitzt=G==3?h:0.,schlaeft=G==4?h:0.,werkt=G==5?h:0.,jubelt=G==6?h:0.;
-float g=clamp(iA.y,0.,1.)*(1.-sitzt)*(1.-schlaeft),ruh=1.-g,s1=sin(ph),c1=cos(ph),atem=mix(sin(t*1.9+r*6.28),sin(t*1.15+r*6.28)*1.6,schlaeft)*(1.-.7*g),wach=1.-schlaeft;
+float r=fract(iS.z+iS.x*13.7+dot(iC,vec3(3.1,5.7,7.3))),t=uTime,ph=iA.x,h=clamp(iA.w,0.,1.);int G=int(iA.z+.5);float ohne=G>9?1.:0.;G=G%10;
+float winkt=G==1?h:0.,haelt=G==2?h:0.,sitzt=G==3||G==7?h:0.,schlaeft=G==4?h:0.,werkt=G==5?h:0.,jubelt=G==6?h:0.;
+float g=clamp(iA.y,0.,1.)*(1.-sitzt)*(1.-schlaeft),ruh=1.-g,s1=sin(ph),c1=cos(ph),stand=.6-.24*g,hin=.075*g*(2.-g),atem=mix(sin(t*1.9+r*6.28),sin(t*1.15+r*6.28)*1.6,schlaeft)*(1.-.7*g),wach=1.-schlaeft;
 float w5=sin(t*5.),w11=sin(t*11.+r*6.28);
 kDreh=vec3(-.11*c1*g,.07*g+.025*sin(2.*ph+.6)*g+werkt*(.06+.05*w5)-.07*jubelt-.05*sitzt,.075*s1*g+.018*sin(t*.9+r*9.)*ruh*wach+.07*jubelt*w11-.06*winkt);
-kOrt=vec3(-.007*s1*g,g*(-.004-.006*cos(2.*ph))-.036*sitzt,0.);
+kOrt=vec3(-.007*s1*g,g*(g*.016*(1.-cos(2.*ph-6.28318*stand))-.006)-.036*sitzt,0.);
 if(T>=231&&T<=234){ /* Beine: Fuß geht auf dem Boden rückwärts, dann im Bogen nach vorn */
- float s=(T&1)==1?-1.:1.,u=fract(ph/6.28318+(s>0.?.5:0.)),k=max(0.,u*2.-1.),e=k*k*(3.-2.*k);
- float z=u<.5?1.-4.*u:2.*e-1.,ab=u<.5?.6*smoothstep(.34,.5,u)-.38*smoothstep(.11,0.,u):mix(.6,-.38,smoothstep(.1,.95,k));
- vec3 H=leib(vec3(s*.04,.066,0.)),A=vec3(s*.041,.024+g*(.026*sin(3.14159*k)+(ab>0.?.042:-.02)*sin(ab)),g*SCHRITT*z);
+ float s=(T&1)==1?-1.:1.,u=fract(ph/6.28318+(s>0.?.5:0.)),k=max(0.,(u-stand)/(1.-stand)),e=k*k*(3.-2.*k);
+ float z=u<stand?1.-2.*u/stand:2.*e-1.,ab=u<stand?.6*smoothstep(.68*stand,stand,u)-.38*smoothstep(.22*stand,0.,u):mix(.6,-.38,smoothstep(.1,.95,k));
+ vec3 H=leib(vec3(s*.04,.066,0.)),A=vec3(s*.041,.024+g*(.034*sin(3.14159*k)+(ab>0.?.042:-.02)*sin(ab)),hin*z);
  ab=ab*g+.25*schlaeft;A=mix(A,vec3(s*.047,.03+.004*sin(t*2.1+s+r*6.),.074),sitzt);ab=mix(ab,-1.2+.12*sin(t*2.1+s+r*6.),sitzt);
  if(T>=233){p-=vec3(s*.041,.024,0.);p.yz=dr(ab)*p.yz;n.yz=dr(ab)*n.yz;p+=A;}
  else{vec3 d=A-H;float a=-atan(d.z,-d.y);vec3 q=vec3(p.x-s*.04,0.,p.z)*sqrt(clamp(.042/length(d),.55,1.15));q.yz=dr(a)*q.yz;n.yz=dr(a)*n.yz;p=H+d*w+q;}
@@ -103,15 +104,15 @@ if(T>=231&&T<=234){ /* Beine: Fuß geht auf dem Boden rückwärts, dann im Bogen
 if(T==235||T==236){ /* Arme, gespiegelt gerechnet: +x ist außen. a = heben nach vorn, abspreizen, nach innen drehen, Ellbogen */
  float s=T==235?-1.:1.,v=s*c1*g,lang=1.;vec4 a=vec4(.08+.7*v,.34-.06*g+.025*atem,0.,.22+.3*g+.25*max(0.,v)),z=a;
  if(G==1&&s<0.){z=vec4(.12,2.45+.34*sin(t*9.),0.,.1);lang=1.42;}else if(G==2){z=vec4(1.36+.05*atem+.05*g*cos(2.*ph),.06,.42,.16);lang=1.12;}
- else if(G==3)z=vec4(.92,.16,.3,.3);else if(G==4)z=vec4(.2,.17,.1,.1);else if(G==5){z=vec4(1.12-.42*s*w5,.08,.36,.4);lang=1.08;}else if(G==6){z=vec4(.1,2.55+.24*sin(t*11.+r*6.28+s*.5),0.,0.);lang=1.42;}
+ else if(G==3)z=vec4(.92,.16,.3,.3);else if(G==7){z=vec4(1.78+.05*atem,.06,.34,.2);lang=1.22;}else if(G==4)z=vec4(.2,.17,.1,.1);else if(G==5){z=vec4(1.12-.42*s*w5,.08,.36,.4);lang=1.08;}else if(G==6){z=vec4(.1,2.55+.24*sin(t*11.+r*6.28+s*.5),0.,0.);lang=1.42;}
  a=mix(a,z,h);p.x*=s;n.x*=s;p-=vec3(.083,.109,0.);p.y*=mix(1.,lang,h);p.y+=.032;mat2 m=dr(-a.w*w);p.yz=m*p.yz;n.yz=m*n.yz;p.y-=.032;
  m=dr(-a.x);p.yz=m*p.yz;n.yz=m*n.yz;m=dr(a.y);p.xy=m*p.xy;n.xy=m*n.xy;m=dr(-a.z);p.zx=m*p.zx;n.zx=m*n.zx;p+=vec3(.083,.109,0.);p.x*=s;n.x*=s;p=leib(p);n=leibR(n);return;}
-float kopf=T==240?1.:T>240?0.:smoothstep(.118,.165,p.y);
+float kopf=T==240?1.:T==241||T==242?0.:smoothstep(.118,.165,p.y);
 if(T==237||T==238){ /* Augen: blinzeln in unregelmäßigen Abständen, manchmal doppelt */
  float b=t*.36+r*31.,i=floor(b),f=(b-i)/.36,z=.2+2.*zuf(i+r),zu=smoothstep(.1,.02,abs(f-z));if(zuf(i*1.7+r)>.72)zu=max(zu,smoothstep(.1,.02,abs(f-z-.27)));
  float froh=max(jubelt,0.),x=abs(p.x)-.0415;zu=max(zu,max(schlaeft,froh));
- if(T==238){p.z-=.024*zu;p.y=mix(p.y,.197,zu);}else{p.y=.197+(p.y-.197)*mix(1.,.15,zu)+(max(schlaeft,.35*(zu-froh)*wach)-froh)*(22.*x*x-.003);n=normalize(mix(n,vec3(n.x,n.y*2.,n.z),zu));}}
-if(T==239){float o=max(jubelt,.75*winkt);p=mix(vec3(0.,.172,.085),p,o);}
+ if(T==238){float weg=smoothstep(.15,.7,zu);p.z-=.024*weg;p.y=mix(p.y,.197,weg);}else{p.y=.197+(p.y-.197)*mix(1.,.15,zu)+(max(schlaeft,.35*(zu-froh)*wach)-froh)*(22.*x*x-.003);n=normalize(mix(n,vec3(n.x,n.y*2.,n.z),zu));}}
+if(T==239||T==243){float o=max(jubelt,.8*winkt);if(T==243)o=1.-smoothstep(0.,.5,o);p=mix(vec3(0.,.1745,.08),p,o);}
 if(T==240){ /* Blatt federt den Schritten nach */
  p-=vec3(0.,.283,0.);p.y+=abs(p.x-.009)*(.22*g*sin(2.*ph-1.4)+.05*sin(t*1.7+r*5.)+.3*jubelt*w11);
  float a=w*(-.2*g+.2*g*sin(2.*ph-.6-w)+.05*sin(t*1.3+r*6.)-.75*schlaeft),b=w*(.16*g*sin(ph-.9-w)+.06*sin(t*.83+r*11.)+.22*jubelt*sin(t*11.+r*6.28-1.2)+.1*winkt*sin(t*9.-1.));
@@ -119,7 +120,7 @@ if(T==240){ /* Blatt federt den Schritten nach */
 if(T==241){ /* Schalzipfel weht beim Gehen nach hinten */
  vec3 K=vec3(.074,.126,-.056);p-=K;float a=w*(.05+.05*sin(t*1.4+r*8.)+g*(.75+.24*sin(2.*ph-1.-w*2.4))+jubelt*(.3+.3*w11)),b=w*(g*.16*sin(ph-1.2-w*2.)+.04*sin(t*1.1+r*4.));
  p.yz=dr(a)*p.yz;n.yz=dr(a)*n.yz;p.xy=dr(b)*p.xy;n.xy=dr(b)*n.xy;p+=K;}
-if(T==242){float weg=max(schlaeft,sitzt);p=mix(p,vec3(0.,.09,-.06),weg);p.y+=.004*g*sin(2.*ph-1.2);} /* Rucksack wird zum Sitzen und Schlafen abgelegt */
+if(T==242){float weg=max(ohne,max(schlaeft,sitzt));p=mix(p,vec3(0.,.09,-.06),weg);p.y+=.004*g*sin(2.*ph-1.2);} /* Rucksack wird zum Sitzen und Schlafen abgelegt */
 if(T==230)p.xz*=1.+.016*atem*smoothstep(.13,.08,p.y);
 if(kopf>0.){ /* im Stehen schaut er sich um */
  float b=t*.31+r*17.,i=floor(b),f=smoothstep(.0,.16,b-i),um=mix(zuf(i+r*3.),zuf(i+1.+r*3.),f)-.5;

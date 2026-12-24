@@ -136,7 +136,16 @@ for (const [k, v] of Object.entries({ white: '#ffffff', cream: '#f6eedf', bark: 
 const tint = (m, f) => { const t = m.tag; m.tag = 255; f(); m.tag = t; };
 
 /* Körperteile des Mooslings als Nummer in m.sway (über 229, damit nichts mit dem Wiegen im Wind zusammenfällt); FIGUR in renderer.js bewegt sie */
-const TEIL = { RUMPF: 230, BEIN: 231, FUSS: 233, ARM: 235, AUGE: 237, GLANZ: 238, MUND: 239, BLATT: 240, ZIPFEL: 241, RUCKSACK: 242 };
+const TEIL = { RUMPF: 230, BEIN: 231, FUSS: 233, ARM: 235, AUGE: 237, GLANZ: 238, MUND: 239, BLATT: 240, ZIPFEL: 241, RUCKSACK: 242, LAECHELN: 243 };
+
+/** Weite eines ganzen Umlaufs (zwei Schritte) bei diesem Gang, für Größe 1; passend zu FIGUR in renderer.js */
+SM.umlauf = g => 2 * .075 * g * (2 - g) / (.6 - .24 * g);
+/** Gangphase weiterzählen: m.gang folgt weich dem Tempo, m.phaseG läuft mit der Strecke, damit die Füße nicht rutschen */
+SM.laufen = (m, strecke, dt) => {
+  if (!(dt > 0)) return; if (!(strecke < .4)) strecke = 0; // Sprünge zählen nicht als Weg
+  const ziel = strecke > 1e-5 ? clamp(strecke / dt / m.s / 1.1, .22, 1) : 0; m.gang = mix(m.gang || 0, ziel, 1 - Math.exp(-dt * 10)); if (m.gang < .004) m.gang = 0;
+  m.gangphase = ((m.gangphase || 0) + strecke / m.s * TAU / SM.umlauf(Math.max(ziel, m.gang, .22))) % TAU;
+};
 
 SM.props = {
   tuft(m) {
@@ -253,19 +262,25 @@ SM.props = {
     };
 
     teil(TEIL.RUMPF, () => {
-      tint(m, () => m.lathe(prof, 25, C.white));
-      m.push([0, .126, 0], ...AX).torus(.082, .0165, C.red, 0, 25, 5).pop(); // Schal
+      tint(m, () => m.lathe(prof, 24, C.white));
+      m.push([0, .126, 0], ...AX).torus(.082, .0165, C.red, 0, 24, 5).pop(); // Schal
       for (const s of [-1, 1]) haut(s * .068, .1685, .0002, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0175, -.002], [.0165, .0015], [.01, .0034], [0, .004]], 11, hex('#f796ab'), 0, { sz: .68 }).pop());
-      haut(0, .1795, .0002, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).torus(.0125, .0021, C.dark, 0, 8, 4, .3, Math.PI - .3).pop());
-      for (const s of [-1, 1]) haut(s * .012, .1757, .0004, () => m.ball([0, 0, 0], .0023, C.dark, 0, { seg: 5, rings: 2 }));
     });
     for (const s of [-1, 1]) {
       haut(s * .042, .197, -.003, () => {
-        teil(TEIL.AUGE, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0178, 0], [.0163, .0045], [.0112, .0082], [.005, .0101], [0, .0105]], 16, C.dark, MAT.METAL, { sz: 1.32 }).pop());
+        teil(TEIL.AUGE, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0178, 0], [.0163, .0045], [.0112, .0082], [.005, .0101], [0, .0105]], 15, C.dark, MAT.METAL, { sz: 1.32 }).pop());
         teil(TEIL.GLANZ, () => { for (const [x, y, z, r, k, h] of [[-.0052, .0085, .0104, .0056, 11, .74], [.0055, -.0085, .0098, .0028, 7, .62]]) m.push([x, y, z], EX, V.norm([x * .55, y * .35, .009]), [0, -1, 0]).lathe([[r, 0], [0, .0012]], k, tone(C.white, h), MAT.LAMP).pop(); });
       });
     }
-    teil(TEIL.MUND, () => haut(0, .1705, 0, () => { m.ball([0, 0, 0], .0135, hex('#6b2f45'), 0, { seg: 10, rings: 3, sz: .3 }); m.ball([0, -.006, .0022], .0078, hex('#f07f8e'), 0, { seg: 6, rings: 2, sy: .6, sz: .3 }); }));
+    teil(TEIL.LAECHELN, () => {
+      haut(0, .1795, .0002, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).torus(.0125, .0021, C.dark, 0, 9, 4, .3, Math.PI - .3).pop());
+      for (const s of [-1, 1]) haut(s * .012, .1757, .0004, () => m.ball([0, 0, 0], .0023, C.dark, 0, { seg: 5, rings: 2 }));
+    });
+    // Offener Mund: oben gerade, unten rund, mit Zunge
+    teil(TEIL.MUND, () => haut(0, .1755, .0012, () => {
+      const bogen = (r, h, y, z, col, k) => { const p = Array.from({ length: k + 1 }, (_, i) => { const a = Math.PI * i / k; return [Math.cos(a) * r, y - Math.sin(a) * h, z - Math.cos(a) ** 2 * .0006]; }); for (let i = 0; i < k; i++) m.tri([0, y + .0012, z + .001], p[i], p[i + 1], EZ, EZ, EZ, col); };
+      bogen(.0145, .0165, 0, 0, hex('#64283f'), 14); bogen(-.0085, -.0065, -.0155, .0008, hex('#f07f8e'), 8);
+    }));
 
     [-1, 1].forEach((s, li) => {
       teil(TEIL.BEIN + li, () => tint(m, () => m.rod([s * .04, .024, 0], [s * .04, .066, 0], .0195, .024, tone(C.white, .92), 0, 10, false)), (x, y) => (.066 - y) / .042);
@@ -282,7 +297,7 @@ SM.props = {
 
     teil(TEIL.BLATT, () => { // Keimling
       m.rod([0, .28, 0], [.004, .318, -.002], .0065, .0052, C.green2, 0, 6, false); m.rod([.004, .317, -.002], [.009, .347, 0], .0052, .0045, C.green2, 0, 6, false);
-      for (const s of [-1, 1]) m.push([.009, .343, 0], [s * .6, -.8, 0], [s * .8, .6, 0], [0, 0, s * -1]).lathe([[.004, 0], [.017, .017], [.024, .04], [.019, .063], [.008, .081], [0, .088]], 8, s < 0 ? C.green : tone(C.green, 1.1), 0, { sx: .3 }).pop();
+      for (const s of [-1, 1]) m.push([.009, .343, 0], [s * .6, -.8, 0], [s * .8, .6, 0], [0, 0, s * -1]).lathe([[.004, 0], [.015, .013], [.0225, .029], [.0238, .045], [.0195, .062], [.0105, .077], [0, .088]], 8, s < 0 ? C.green : tone(C.green, 1.1), 0, { sx: .3 }).pop();
     }, (x, y) => (y - .28) / .1);
     teil(TEIL.ZIPFEL, () => { // Schalknoten hinten links mit zwei Enden
       const o = V.norm([.8, 0, -.6]), t = [o[2], 0, -o[0]]; m.push([.074, .126, -.056], t, EY, V.cross(t, EY));
