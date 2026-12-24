@@ -10,7 +10,10 @@ SM.Life = class {
     this.sky = Array.from({ length: 9 }, () => { const ax = V.norm([r() - .5, 1.4, r() - .5]); return { ax, d: V.rot(V.tangent([1, r(), r()], ax), ax, r() * TAU), lat: (r() - .5) * 1.3, v: .012 + r() * .014, s: .55 + r() * .6, h: 5.6 + r() * 1.3 }; });
   }
   ok(q) { return this.c.walkable(q) && q !== this.c.start && !this.c.pads.includes(q); }
-  spot(m, q) { return this.p.dirAt(q, m.oa, this.c.path[q] ? .12 : .3); }
+  spot(m, q) {
+    let d = this.p.dirAt(q, m.oa, this.c.path[q] ? .12 : .3); const R = this.p.R; for (const o of this.hindernisse?.get(q) || []) { // nie mitten in Brunnen oder Baum stehen
+      const e = V.norm(o.p), l = V.dist(d, e) * R, soll = o.r + .13; if (l >= soll) continue; const w = V.tangent(l > .02 ? V.sub(d, e) : V.rot(this.p.cells[q].ax, e, m.oa), e); d = V.norm(V.mad(e, w, soll / R)); } return d;
+  }
   /** Standhöhe zwischen zwei Zellen: Wege und Brücken tragen, sonst gilt der Boden */
   foot(d, a, b) { const C = this.c, P = this.p, star = C.path[a] === 4 && C.path[b] === 4; return P.R + (C.pond(a) || C.pond(b) || star ? P.deck(d, a) + (star ? .13 : .03) : P.height(d, a) + (C.path[a] ? .03 : 0)); }
   /** Fahrstrecken, Enten und Wal: wird nach jeder Änderung am Gelände oder Gleis neu bestimmt */
@@ -43,7 +46,7 @@ SM.Life = class {
   burst(p, cols, n = 14, sp = 1.6) { const up = V.norm(p); for (let i = 0; i < n; i++) this.sparks.push({ p: [...p], v: V.add(V.mul(up, sp * (.5 + Math.random())), [(Math.random() - .5) * sp * 1.6, (Math.random() - .5) * sp * 1.6, (Math.random() - .5) * sp * 1.6]), t: 0, d: .5 + Math.random() * .6, col: cols[i % cols.length], s: .6 + Math.random() * 1.3 }); }
   greet(m, R) { m.joy = 1.6; m.wait = Math.max(m.wait, 1.6); this.sparks.push({ heart: true, p: V.mad(m.pos, V.norm(m.pos), .42), v: V.mul(V.norm(m.pos), .45), t: 0, d: 1.7, s: 1.5 }); }
   update(dt, time, eye, R) {
-    const folk = [], K = this.K, dinge = { becher: [], buch: [], brot: [], werkzeug: [], kanne: [], koffer: [], kabine: [] }; this.schiffe(dt, time); if (this.tot) return;
+    const folk = [], K = this.K, dinge = { becher: [], buch: [], brot: [], werkzeug: [], kanne: [], koffer: [], decke: [], kabine: [] }; this.schiffe(dt, time); if (this.tot) return;
     this.dt = dt; for (const m of [...this.folk]) {
       m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; m.lauf = null; this.sitz(m, folk, time); continue; }
       if (m.wo === 'drin') { this.drinnen(m, dt); if (m.wo === 'drin') { this.imRaum(m, folk, dinge, time); continue; } }
@@ -59,10 +62,10 @@ SM.Life = class {
       if (m.frei) { const alt = m.lauf?.p || p, v = dt > 0 ? V.mul(V.sub(p, alt), 1 / dt) : [0, 0, 0], l = V.len(v); m.lauf = { p: [...p], v: l > 4 ? [0, 0, 0] : v }; this.schritt(m, m.frei.luft ? 0 : Math.min(l, 2), dt); } else p = this.lauf(m, p, up, w, dt);
       if (m.joy && !m.frei) { want = V.sub(eye, p); geste = m.joy > .9 ? 6 : 1; } const tempo = m.lauf.v; want ||= V.len(tempo) > .09 ? tempo : m.f || this.p.cells[m.from].ax; m.pos = p; m.auf = up;
       if (!m.f) { m.f = V.tangent(want, up); m.dreh = { d: 0 }; } else m.f = SM.drehe(m.dreh ||= { d: 0 }, m.f, want, up, m.frei ? 20 : 11, dt, m.frei ? 16 : 8); if (!isFinite(m.f[0])) m.f = V.tangent(this.p.cells[m.from].ax, up);
-      const hop = m.joy > 0 ? Math.abs(Math.sin((1.6 - m.joy) * 9)) * .2 * smooth(0, .3, m.joy) : 0, g = m.gang, wipp = Math.abs(Math.sin(m.gp * .5)) * .022 * g; p = V.mad(p, up, hop + wipp);
-      const U = V.norm(V.add(V.mad(up, V.cross(up, m.f), Math.sin(m.gp * .5) * .06 * g), V.mul(m.f, .05 * g))); if (m.versteckt) continue;
+      const hop = m.joy > 0 ? Math.abs(Math.sin((1.6 - m.joy) * 9)) * .2 * smooth(0, .3, m.joy) : 0; p = V.mad(p, up, hop);
+      const U = up; if (m.versteckt) continue;
       const gr = m === K.folge ? 1 : this.anDerTuer(m, dt), koffer = this.inHand(m, (m.phase === 'hin' && m.job !== m.heim || m.phase === 'reise' || m.phase === 'zurueck') && !m.frei && !m.sitzt ? 'koffer' : null, dt); folk.push({ p, up: U, f: m.f, s: m.s * gr, birth: m.birth, col: m.col, rnd: m.oa, a: this.geste(m, geste, dt) });
-      if (koffer) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s * koffer[1] * gr });
+      this.laute(m, dt); if (koffer) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s * koffer[1] * gr });
     }
     if (this.kabine?.pose) { const q = this.kabine.pose; dinge.kabine.push({ p: q.p, up: q.up, f: q.f, s: SM.gross(this.kabine) ? 1 : 1.15, col: this.kabine.col }); } for (const k in dinge) R.setInstances(k, dinge[k]);
     R.setInstances('mossling', folk);
@@ -71,8 +74,8 @@ SM.Life = class {
     R.setInstances('aster', this.belt.map(b => { const a = b.a + time * b.v, p = V.add(V.add(V.mul(bx, Math.cos(a) * b.d), V.mul(by, Math.sin(a) * b.d)), V.mul(ax, b.h)); const u = V.rot(b.up, ax, time * .2 * b.v * 40); return { p, up: u, f: V.tangent([.3, .5, .8], u), s: b.s * smooth(9, 17, V.dist(p, eye)), col }; }));
     const n = Math.floor(smooth(.16, .6, this.air || 0) * 9.99);
     R.setInstances('cloud', this.sky.slice(0, n).map(q => { const d = V.norm(V.mad(V.rot(q.d, q.ax, time * q.v), q.ax, q.lat)), p = V.mul(d, this.p.R + q.h); return { p, up: d, f: V.tangent(V.cross(q.ax, d), d), s: q.s * smooth(5, 13, V.dist(p, eye)) }; }));
-    this.sparks = this.sparks.filter(s => (s.t += dt) < s.d); const sp = [], he = [];
-    for (const s of this.sparks) { s.p = V.mad(s.p, s.v, dt); const up = V.norm(s.p); if (!s.heart) s.v = V.mad(V.mul(s.v, 1 - dt * 1.5), up, -dt * 2.2); const f = s.heart ? V.tangent(V.sub(eye, s.p), up) : V.tangent([Math.sin(s.t * 9), 1, Math.cos(s.t * 9)], up); (s.heart ? he : sp).push({ p: s.p, up, f, s: s.s * Math.sin(Math.min(1, s.t / s.d) * Math.PI) ** .6, col: s.col }); }
-    R.setInstances('spark', sp); R.setInstances('heart', he);
+    this.sparks = this.sparks.filter(s => (s.t += dt) < s.d); const sp = [], he = [], zei = { zzz: [], note: [], blase: [] };
+    for (const s of this.sparks) { if (s.art) { const u = s.t / s.d, up = V.norm(s.p), f = V.tangent(V.sub(eye, s.p), up), X = V.cross(up, f); s.p = V.mad(s.p, s.v, dt); zei[s.art].push({ p: V.mad(s.p, X, Math.sin(s.t * 1.7 + s.w) * .035), up: V.norm(V.mad(up, X, Math.sin(s.t * 1.3 + s.w) * .18)), f, s: s.s * smooth(0, .18, u) * smooth(1, .7, u), col: s.col }); continue; } s.p = V.mad(s.p, s.v, dt); const up = V.norm(s.p); if (!s.heart) s.v = V.mad(V.mul(s.v, 1 - dt * 1.5), up, -dt * 2.2); const f = s.heart ? V.tangent(V.sub(eye, s.p), up) : V.tangent([Math.sin(s.t * 9), 1, Math.cos(s.t * 9)], up); (s.heart ? he : sp).push({ p: s.p, up, f, s: s.s * Math.sin(Math.min(1, s.t / s.d) * Math.PI) ** .6, col: s.col }); }
+    for (const k in zei) R.setInstances(k, zei[k]); R.setInstances('spark', sp); R.setInstances('heart', he);
   }
 };
