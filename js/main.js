@@ -292,17 +292,17 @@
   };
   document.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => actions[b.dataset.act](); });
   document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x')?.addEventListener('click', () => d.close()); d.addEventListener('click', e => { if (e.target === d && d.id !== 'fail') d.close(); }); });
-  const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const t = G.colony.p.themeId; K.vergiss(String(t)); load(new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000))), String(t)); cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
+  const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const slot = G.slot; K.vergiss(slot); load(fresh(G.colony.p.themeId), slot); /* derselbe Platz: auf einem Gastmond bleibt der eigene Mond heil */ cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
   const fresh = t => new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000)));
   function travel(i) { if (String(i) === G.slot) return; /* erst abdunkeln, dann laden: so sieht niemand den Aufbau */ $('#schnitt').style.opacity = 1; begleitung.blende = 1.25; requestAnimationFrame(() => requestAnimationFrame(() => reise(i))); }
-  function reise(i) { const s = store.get('world.' + i), C = s ? K.welt(String(i)) : null; if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(s && C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
+  function reise(i) { const s = store.get('world.' + i), w = K.welten.get(String(i))?.C, C = s ? K.welt(String(i)) : w && w.count && !w.vorposten ? w : null; /* ohne Speicher zählt, was noch im Kopf ist */ if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
 
   /* ---------- Start ---------- */
   const shared = location.hash.length > 8 && SM.Colony.decode(location.hash.slice(1)), last = store.get('last'), saved = last && store.get('world.' + last) && SM.Colony.decode(store.get('world.' + last)), own = saved && saved.count > 0;
   let begin; const showcase = () => { const c = new SM.Colony(SM.makePlanet(0, 42)); c.grow(7); SM.setzeHafen(c); return c; };
   if (shared) { load(shared, 'gast'); $('#go').textContent = 'Diesen Mond besuchen'; } else if (own) { load(saved, last); $('#go').textContent = 'Weiterbauen'; } else load(showcase(), '0');
   if (shared || own) $('#demo').hidden = true;
-  begin = keep => { audio.start(); if (!keep) load(new SM.Colony(SM.makePlanet(0, 42)), '0'); G.playing = true; dawn(); document.body.classList.remove('intro'); cam.zoomT = keep ? .5 : .36; discover(); if (!shared) save(); hints(); canvas.focus(); };
+  begin = keep => { audio.start(); if (!keep) { K.vergiss('0'); /* die Bewohner der Vorschau bleiben dort */ load(new SM.Colony(SM.makePlanet(0, 42)), '0'); } G.playing = true; dawn(); document.body.classList.remove('intro'); cam.zoomT = keep ? .5 : .36; discover(); if (!shared) save(); hints(); canvas.focus(); };
   $('#go').onclick = () => begin(!!(shared || own)); $('#demo').onclick = () => begin(true);
   device(matchMedia('(pointer:coarse)').matches ? 'touch' : /Mac/.test(navigator.platform) ? 'pad' : 'maus');
   setTool('build'); setColor(2); applySound(); $('#count').textContent = G.found.size || ''; addEventListener('hashchange', () => { const c = SM.Colony.decode(location.hash.slice(1)); if (c) load(c, 'gast'); });
