@@ -211,7 +211,7 @@ Object.assign(SM.Life.prototype, {
   },
   einsteigen(m, s) { const h = s.h, nah = V.mad(h.mitte, V.tangent(V.sub(m.pos, h.mitte), h.up), .36); m.einstieg = s; m.wartet = null; this.spur(m, [m.pos, nah, V.mad(h.mitte, h.up, .05)], () => { m.einstieg = null; m.wo = 'schiff'; m.schiff = s; this.setzen(m, s); }, .7); },
   aussteigen(s) {
-    const h = s.h; s.who.forEach((m, i) => { Object.assign(m, { wo: 'draussen', schiff: null, from: h.out, to: h.out, last: h.out, t: 1, wait: 0, wartet: null, weg: null, birth: -99, pos: h.mitte, f: null, lauf: null, tuerS: 0 }); if (m.phase === 'reise') this.phase(m, m.heim === this.slot ? 'bummel' : 'hin'); if (m.phase === 'hin' && m.job !== this.slot && m.heim !== this.slot) m.job = this.slot; this.spur(m, [V.mad(h.mitte, V.tangent(V.sub(h.tor, h.mitte), h.up), .1), h.tor, this.punkt(m, h.out)], () => { }, .55 - i * .05); m.spur.s = -i * .45; }); s.who = [];
+    const h = s.h; s.who.forEach((m, i) => { Object.assign(m, { wo: 'draussen', schiff: null, from: h.out, to: h.out, last: h.out, t: 1, wait: 0, wartet: null, weg: null, birth: -99, pos: h.mitte, f: null, lauf: null, tuerS: 0 }); if (m.phase === 'reise') this.phase(m, m.heim === this.slot ? 'bummel' : 'hin'); if (m.phase === 'hin' && m.job !== this.slot && m.heim !== this.slot) m.job = this.slot; this.spur(m, [V.mad(h.mitte, V.tangent(V.sub(h.tor, h.mitte), h.up), .1), h.tor, this.punkt(m, h.out)], () => { }, .55 - i * .05); m.spur.s = -i * .45; m.spur.ausstieg = true; }); s.who = [];
   },
   /** Das Schiff hat den Mond verlassen. Folgt die Kamera jemandem, geht es auf dem Zielmond weiter, sonst kommt die Fähre später wieder. */
   abgeflogen(s, folgt) {
