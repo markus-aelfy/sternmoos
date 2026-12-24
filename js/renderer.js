@@ -82,7 +82,7 @@ vec3 shade(vec3 alb,vec3 N,vec3 P,float gloss){
   c+=alb*max(0.,dot(N,Vv))*mix(vec3(.10,.11,.19),vec3(.05),day);
   float fr=rim(dot(N,Vv),4.);c+=fr*(mix(vec3(.05,.07,.16),uAir*.2,day))*(.4+.6*h);
   if(gloss>0.){vec3 H=unit(Vv+uSun,N);c+=gloss*pow(max(0.,dot(N,H)),50.)*d*vec3(2.4,2.2,1.9);c+=gloss*mix(vec3(.05,.06,.14),vec3(.35,.42,.55),day)*pow(max(0.,reflect(-Vv,N).y*.0+dot(reflect(-Vv,N),up)),3.)*.6;}
-  if(uLamp.w>0.){vec3 q=uLamp.xyz-P;float l2=dot(q,q);c+=alb*vec3(1.5,.98,.58)*uLamp.w*(.3+.7*max(0.,dot(N,q)/sqrt(l2+1e-5)))/(1.+l2*5.);}
+  if(uLamp.w>0.){vec3 q=uLamp.xyz-P;float l2=dot(q,q);c*=mix(vec3(1.),mix(vec3(.19,.25,.52),vec3(1.),smoothstep(.04,.29,uLamp.w)),smoothstep(1.3,.8,l2));c+=alb*vec3(1.5,.98,.58)*uLamp.w*(.3+.7*max(0.,dot(N,q)/sqrt(l2+1e-5)))/(1.+l2*5.);}
   /* Dunst über dem Boden: Fernes wird beim Laufen auf dem Mond weicher */
   if(uDunst>0.){float l=length(uEye-P);c=mix(c,mix(vec3(.05,.07,.17),uAir*.85+vec3(.04,.05,.10),day),uDunst*(1.-exp(-max(0.,l-3.)*.05))*exp(-max(0.,length(P)-uR-1.)*.22));}
   return c;}
@@ -170,7 +170,7 @@ if(M==2){vec3 H=unit(Vv+uSun,N);float sp=pow(max(0.,dot(N,H)),90.)*day*2.5;float
 if(M==9){float pu=.5+.5*sin(uTime*4.);o=vec4(enc(lin(vC)*(.9+.5*fr)+.25),uAlpha*(.7+.3*pu));return;}
 if(M==1){float lit=step(.17,fract(vTag/255.*7.31));vec3 glass=mix(vec3(.05,.08,.18),vec3(.16,.30,.46),day)+vec3(.5,.6,.7)*day*smoothstep(.3,.75,dot(reflect(-Vv,N),up))*.7;
  vec3 warm=mix(vec3(1.,.46,.13),vec3(1.,.62,.27),fract(vTag/255.*3.7))*(1.7+.12*sin(uTime*.7+vTag));c=mix(glass,warm,lit*(night*.95+.09));}
-else if(M==3)c=lin(vC)*mix(1.25,3.1,night);
+else if(M==3){c=lin(vC)*mix(1.25,3.1,night);if(uLamp.w>0.){vec3 q=uLamp.xyz-vP;c*=mix(1.,mix(.16,1.,smoothstep(.04,.29,uLamp.w)),smoothstep(1.3,.8,dot(q,q)));}}
 else if(M==5)c=lin(vC)*(.35+3.6*pow(.5+.5*sin(uTime*2.6+vTag*.05),9.));
 else if(M==8)c=mix(vec3(.2,.23,.42),vec3(1.25,1.2,1.2),day);
 else{float k=1.;if(M==7){float hh=(length(vP)-uR)*8.5;float e=fract(hh);k=1.-.15*smoothstep(.16,.0,e)-.05*step(.5,fract(hh*.5));}
