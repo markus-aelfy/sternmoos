@@ -151,7 +151,7 @@ Object.assign(SM.Colony.prototype, {
   /** Treppe zwischen zwei Geländestufen: gleich hohe Stufen aus Stein, so tief wie der Hang flach ist */
   treppe(m, c, P, e, w, col) {
     const N = 48, L = [], o = P.length - 1; for (let i = 0; i <= N; i++) { const t = i / N, u = t * (P.mitte ? 1 : .5), x = (e ? 1 - u : u) * o, k = Math.min(o - 1, x | 0), f = x - k, d = V.norm(V.lerp(P[k].d, P[k + 1].d, f)); L.push({ d, s: V.norm(V.lerp(P[k].s, P[k + 1].s, f)), h: this.p.deck(d, c) }); }
-    const hoch = Math.max(...L.map(q => q.h)), tief = L[N].h, n = Math.max(3, Math.round((hoch - tief) / .11)), h = (hoch - tief) / n; let j = 0, von = 0; for (let i = 0; i <= N && j < n - 1; i++) { if (L[i].h > hoch - h * (j + 1) && i < N) continue; const q = L[von + i >> 1], T = V.dist(this.off(L[von], 0), V.mul(L[i].d, V.len(this.off(L[von], 0)))); if (j) { m.push(...this.frameAt({ ...q, h: hoch - h * j }, .055)).box([0, -.13, 0], [w * 2 + .01, .26, T + .03], tone(col, .93 + (j % 2) * .07), 0, .012).pop(); } von = i; j++; }
+    const hoch = Math.max(...L.map(q => q.h)), tief = L[N].h, n = Math.max(3, Math.round((hoch - tief) / .11)), h = (hoch - tief) / n; let j = 0, von = 0; for (let i = 0; i <= N && j < n - 1; i++) { if (L[i].h > hoch - h * (j + 1) && i < N) continue; const q = L[von + i >> 1], T = V.dist(this.off(L[von], 0), V.mul(L[i].d, V.len(this.off(L[von], 0)))); if (j) { m.push(...this.frameAt({ ...q, h: hoch - h * j }, .055)).box([0, -.13, 0], [w * 2 + (j % 2) * .008, .26, T + .03], tone(col, .93 + (j % 2) * .07), 0, .012).pop(); } von = i; j++; }
   },
   frameAt(q, lift = 0) { const Y = q.d, X = q.s; return [this.off(q, 0, lift), X, Y, V.cross(X, Y)]; },
   buildPath(m, g, c) {
@@ -243,7 +243,7 @@ Object.assign(SM.Colony.prototype, {
   /* ================= Alles, was am Boden wächst oder steht ================= */
   /** Strecken in der Zelle, die frei bleiben: Haustüren nebenan und eigene Wege. [x, y, ab welchem Anteil] vom Mittelpunkt aus */
   laufwege(c) {
-    const o = this.p.cells[c], out = [], R = this.p.R, weg = this.path[c] && this.path[c] !== 5 ? this.links(c) : []; o.nb.forEach((q, k) => { const tuer = this.gf(q) && this.doors(q).some(j => this.p.cells[q].nb[j] === c); if (!tuer && !weg.includes(k)) return; const e = V.mul(this.edgeDir(c, k), R); out.push([V.dot(e, o.ax), V.dot(e, o.ay), tuer && !weg.includes(k) ? .3 : 0]); }); return out;
+    const o = this.p.cells[c], out = [], R = this.p.R, weg = this.path[c] && this.path[c] !== 5 ? this.links(c) : []; o.nb.forEach((q, k) => { const tuer = this.gf(q) && this.doors(q).some(j => this.p.cells[q].nb[j] === c); if (!tuer && !weg.includes(k)) return; const e = V.mul(this.edgeDir(c, k), R); out.push([V.dot(e, o.ax), V.dot(e, o.ay), tuer && !weg.includes(k) ? .3 : 0, tuer]); }); return out;
   },
   decor() {
     const P = this.p, { cells, theme, R } = P, out = [], leaf = theme.leaf.map(hex), rock = hex(theme.rock), cry = hex(theme.crystal), moss = theme.moss.map(hex);
@@ -251,10 +251,10 @@ Object.assign(SM.Colony.prototype, {
     for (const o of cells) {
       const c = o.id, L = this.life[c], h = i => this.rnd(c, i, 101), ft = this.feat[c]; let idx = 0;
       const bahnen = this.gf(c) ? [] : this.laufwege(c), frei = (type, a, r, s) => { // weicht zur Seite aus, bis Haustüren und Wege frei sind; null: hier ist kein Platz
-        const d = BREIT[type]; if (!bahnen.length || d === undefined || r < .02) return [a, r]; const eng = (a, r) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; let e = 9; for (const [u, v, t0] of bahnen) { const l = u * u + v * v, t = Math.min(1, Math.max(t0, (x * u + y * v) / l)); e = Math.min(e, Math.hypot(x - u * t, y - v * t)); } return e - d * s - .125; }; if (eng(a, r) >= 0) return [a, r]; if (type === 'wheat' || type === 'sheaf') return null;
+        const d = BREIT[type]; if (!bahnen.length || d === undefined || r < .02) return [a, r]; const eng = (a, r) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; let e = 9; for (const [u, v, t0] of bahnen) { const l = u * u + v * v, t = Math.min(1, Math.max(t0, (x * u + y * v) / l)); e = Math.min(e, Math.hypot(x - u * t, y - v * t)); } return e - d * s - .165; }; if (eng(a, r) >= 0) return [a, r]; if (type === 'wheat' || type === 'sheaf') return null;
         let best = [a, r], be = -9; for (const q of [r, Math.min(.74, Math.max(.5, r + .2))]) for (const w of [.25, -.25, .5, -.5, .8, -.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3.1]) { const e = eng(a + w, q); if (e >= 0) return [a + w, q]; if (e > be) { be = e; best = [a + w, q]; } } return be < -.03 && !['lantern', 'bench', 'signpost', 'halt'].includes(type) ? null : best; // lieber weglassen als in den Weg stellen
       };
-      const hausnah = (a, r) => o.nb.some((q, k) => { if (!this.gf(q)) return false; const e = V.mul(this.edgeDir(c, k), R), x = V.dot(e, o.ax), y = V.dot(e, o.ay), l = Math.hypot(x, y); return (Math.cos(a) * x + Math.sin(a) * y) * r / l > l - .1; });
+      const hausnah = (a, r) => o.nb.some((q, k) => { if (!this.gf(q)) return false; const e = V.mul(this.edgeDir(c, k), R), x = V.dot(e, o.ax), y = V.dot(e, o.ay), l = Math.hypot(x, y); return (Math.cos(a) * x + Math.sin(a) * y) * r / l > l - .17; });
       const arten = BLUMEN[P.themeId], sorte = Math.floor(hash(c, 301) * arten.length);
       const put = (type, a, r, ang, s, col = C.white, lift = 0) => {
         if ((type === 'wheat' || type === 'sheaf') && hausnah(a, r)) return; if (type === 'flower') type = arten[hash(c, idx, 303) < .72 ? sorte : 0]; const wo = frei(type, a, r, s); if (!wo) return; const alt = a; [a, r] = wo; if (type !== 'slab') ang -= a - alt;
@@ -271,7 +271,7 @@ Object.assign(SM.Colony.prototype, {
       const t = this.path[c];
       if (t) {
         const st = this.wayStyle(c), ks = this.links(c), link = ks.map(k => o.nb[k]), off = o.nb.filter((q, k) => !ks.includes(k) && !this.gf(q)); if (st === 'mauer') { for (let i = 0; i < 3; i++) if (off.length && !o.pond) put(i ? 'tuft' : 'bush', dirTo(off[i % off.length]) + h(i) - .5, .6, i, .8, i ? moss[1] : leaf[0]); continue; }
-        if (st === 'platz') { const all = o.nb.every(q => this.plaza(q) || this.gf(q)), k = h(2); if (all || k < .75) { const art = all && k < .5 ? 'fountain' : ['fountain', 'maypole', 'statue', 'parasol', 'signpost'][Math.floor(k * 6.6) % 5]; let tx = 0, ty = 0; for (const [x, y, t] of bahnen) if (t) { const l = Math.hypot(x, y); tx += x / l; ty += y / l; } onDeck(art, Math.atan2(-ty, -tx), Math.hypot(tx, ty) < .1 ? 0 : art === 'fountain' ? .16 : .3 /* von den Haustüren weg */, h(3) * 6, all ? 1.05 : .95); } for (let i = 0; i < 2; i++) if (off[i]) { onDeck('lantern', dirTo(off[i]), .66, 0, 1); onDeck('bench', dirTo(off[i]) + .5, .6, face(dirTo(off[i]) + .5) + Math.PI, .85); } continue; }
+        if (st === 'platz') { const all = o.nb.every(q => this.plaza(q) || this.gf(q)), k = h(2); if (all || k < .75) { const art = all && k < .5 ? 'fountain' : ['fountain', 'maypole', 'statue', 'parasol', 'signpost'][Math.floor(k * 6.6) % 5]; let tx = 0, ty = 0; for (const [x, y, , tuer] of bahnen) if (tuer) { const l = Math.hypot(x, y); tx += x / l; ty += y / l; } onDeck(art, Math.atan2(-ty, -tx), Math.hypot(tx, ty) < .1 ? 0 : art === 'fountain' ? .16 : .3 /* von den Haustüren weg */, h(3) * 6, all ? 1.05 : .95); } for (let i = 0; i < 2; i++) if (off[i]) { onDeck('lantern', dirTo(off[i]), .66, 0, 1); onDeck('bench', dirTo(off[i]) + .5, .6, face(dirTo(off[i]) + .5) + Math.PI, .85); } continue; }
         if (o.pond) { if (off.length && h(3) < .4) onDeck('lantern', dirTo(off[0]), .3, 0, .8); continue; }
         if (st === 'stein' || st === 'wald') {
           const tint = i => tone(st === 'wald' ? C.plank : C.stone, .88 + h(i) * .24); put('slab', 0, 0, h(1) * 6, 1.25, tint(1)); if (st === 'wald') this.note('waldpfad', c);
