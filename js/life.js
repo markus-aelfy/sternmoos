@@ -46,7 +46,7 @@ SM.Life = class {
   burst(p, cols, n = 14, sp = 1.6) { const up = V.norm(p); for (let i = 0; i < n; i++) this.sparks.push({ p: [...p], v: V.add(V.mul(up, sp * (.5 + Math.random())), [(Math.random() - .5) * sp * 1.6, (Math.random() - .5) * sp * 1.6, (Math.random() - .5) * sp * 1.6]), t: 0, d: .5 + Math.random() * .6, col: cols[i % cols.length], s: .6 + Math.random() * 1.3 }); }
   greet(m, R) { m.joy = 1.6; m.wait = Math.max(m.wait, 1.6); this.sparks.push({ heart: true, p: V.mad(m.pos, V.norm(m.pos), .42), v: V.mul(V.norm(m.pos), .45), t: 0, d: 1.7, s: 1.5 }); }
   update(dt, time, eye, R) {
-    const folk = [], K = this.K, dinge = { becher: [], buch: [], brot: [], werkzeug: [], kanne: [], koffer: [], decke: [], kabine: [] }; this.schiffe(dt, time); if (this.tot) return;
+    const folk = [], K = this.K, dinge = {}; for (const k of SM.DINGE) dinge[k] = []; dinge.kabine = []; this.schiffe(dt, time); if (this.tot) return;
     this.dt = dt; for (const m of [...this.folk]) {
       m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; m.lauf = null; this.sitz(m, folk, time); continue; }
       if (m.wo === 'drin') { this.drinnen(m, dt); if (m.wo === 'drin') { this.imRaum(m, folk, dinge, time); continue; } }
@@ -79,3 +79,5 @@ SM.Life = class {
     for (const k in zei) R.setInstances(k, zei[k]); R.setInstances('spark', sp); R.setInstances('heart', he);
   }
 };
+/** Was ein Moosling in der Hand haben kann; im offenen Zimmer sichtbar */
+SM.DINGE = ['becher', 'buch', 'brot', 'werkzeug', 'kanne', 'koffer', 'decke', 'hammer', 'loeffel', 'pinsel', 'feder', 'schere']; for (const k of SM.DINGE) SM.DRIN.add(k);
