@@ -12,7 +12,8 @@ SM.LOSE = 26; // so viele eigene Netze darf ein Raum haben
   Object.assign(SM.props, {
     ...Object.fromEntries(LOSE.map(k => [k, () => { }])),
     flamme: flamme('#f7b53c'), glutflamme: flamme('#ff7d33'),
-    dampf(m) { m.ball([0, 0, 0], .014, C.white, 0, { seg: 8, rings: 5 }); },
+    /** eine geschwungene Schwade, an beiden Enden spitz */
+    dampf(m) { const p = i => { const u = i / 9; return [Math.sin(u * 5.2) * .0085, u * .06, Math.cos(u * 3.4) * .004]; }, d = i => .0002 + .0048 * Math.sin(i / 9 * Math.PI) ** .7; for (let i = 0; i < 9; i++) m.rod(p(i), p(i + 1), d(i), d(i + 1), C.white, 0, 6); },
     staubkorn(m) { m.ball([0, 0, 0], .0021, hex('#fff1cf'), MAT.GLOW, { seg: 4, rings: 3 }); },
     seifenblase(m) { m.ball([0, 0, 0], .01, hex('#d6eefa'), MAT.METAL, { seg: 9, rings: 6 }); m.ball([-.0045, .0052, .0062], .0022, C.white, MAT.GLOW, { seg: 5, rings: 3 }); },
     /** eine Einheit lang, zeigt nach y */
@@ -45,7 +46,7 @@ SM.LOSE = 26; // so viele eigene Netze darf ein Raum haben
     feuer(e, t, dt, k, an, by) { const s = e.g * e.s * (1 + .13 * Math.sin(t * 6.1 + k * 2.1) + .08 * Math.sin(t * 9.7 + k)), a = .13 * Math.sin(t * 2.6 + k * 1.7), b = .07 * Math.sin(t * 3.4 + k); by[e.gelb ? 'flamme' : 'glutflamme'].push({ p: e.p, up: V.norm(V.add(V.mad(e.Y, e.X, a), V.mul(e.Z, b))), f: e.Z, s }); },
     dampf(e, t, dt, k, an, by) {
       const g = e.nur ? weich(e.o ||= {}, an ? 1 : 0, 3, dt) : 1; if (g < .02) return;
-      for (let i = 0; i < 9; i++) { const u = bruch(t * .17 + i / 9 + k * .37), h = u * .1 * e.g; by.dampf.push({ p: punkt(e, Math.sin(u * 6 - t * .7 + k) * .013 * e.g * u, h, Math.cos(u * 4 - t * .5 + k) * .008 * e.g * u), up: e.Y, f: e.Z, s: e.s * e.g * g * puls(u) ** .8 * (.24 + u * .5) }); }
+      for (let i = 0; i < 3; i++) { const u = bruch(t * .19 + i / 3 + k * .37), a = i * 2.1 + k + t * .55, b = i * 2.4; by.dampf.push({ p: punkt(e, Math.cos(b) * .009 * e.g, (u * .05 - .004) * e.g, Math.sin(b) * .009 * e.g), up: e.Y, f: V.rot(e.Z, e.Y, a), s: e.s * e.g * g * puls(u) ** .7 }); }
     },
     uhr(e, t, dt, k, an, by, h) { for (const [a, l, z] of [[h / 12, .42, 0], [h, .66, .0016]]) { const w = a * TAU; by.zeiger.push({ p: punkt(e, 0, 0, z), up: V.add(V.mul(e.X, Math.sin(w)), V.mul(e.Y, Math.cos(w))), f: e.Z, s: e.r * l * e.s }); } },
     pendel(e, t) { return um(e, 2, Math.sin(t * Math.PI) * .17); },
