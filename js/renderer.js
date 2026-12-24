@@ -15,7 +15,7 @@ SM.Renderer = class {
     if (!gl) throw new Error('WebGL2');
     /* Verliert die Grafikkarte den Faden, lädt das Spiel sich neu; der Mond ist gespeichert */
     canvas.addEventListener('webglcontextlost', e => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
-    this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = this.platz = 1; this.prog = {}; this.cellMesh = []; this.inst = {}; this.fbo = null;
+    this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = this.platz = 1; this.prog = {}; this.cellMesh = []; this.muell = []; this.vor = null; this.inst = {}; this.fbo = null;
     this.empty = gl.createVertexArray();
     this.buildPrograms(); this.buildProps(); this.buildStars(); this.buildNoise();
     const S = this.shadowSize = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -205,7 +205,7 @@ float fall=smoothstep(.015,.2,1.-dot(unit(vN,up),up));up=normalize(mix(up,unit(v
 float cr=abs(vn(vP*2.2)-.5)*2.;vec3 ice=mix(vec3(.62,.78,.90),vec3(.86,.94,.98),vn(vP*5.));ice*=1.-.28*smoothstep(.07,.0,cr);
 vec3 wa=lin(uWater)*mix(.55,1.05,smoothstep(.95,.5,vL.w));vec3 c=shade(mix(ice,wa,th),N,vP,mix(.35,1.1,th));
 float sh=smoothstep(.72,.56,vL.w+sin(uTime*1.1+vP.x*4.+vP.y*3.)*.025);c+=th*sh*mix(vec3(.05,.07,.12),vec3(.35),day)*smoothstep(.34,.50,mix(.45,vn(vP*7.+uTime*.2),fein(fw,7.)));
-float fr=rim(dot(N,Vv),3.);c+=fr*mix(vec3(.05,.07,.18),uAir*.4,day);{float f=fein(fw,16.)*th*day;if(f>0.)c+=f*pow(vn(vP*16.+uTime*.6),14.)*3.;}c+=vec3(1.,.5,.2)*vL.y*(1.-day)*.3*th;if(fall*th>0.){float st=vn(vP*vec3(9.)+normalize(vP)*uTime*4.5)*.6+vn(vP*17.+normalize(vP)*uTime*7.)*.4;c=mix(c,mix(vec3(.16,.2,.34),vec3(1.05,1.12,1.18),day)*(.55+.6*st),fall*th*smoothstep(.25,.6,st+.12));}o=vec4(enc(c),1.);}`);
+float fr=rim(dot(N,Vv),3.);c+=fr*mix(vec3(.05,.07,.18),uAir*.4,day);{float f=fein(fw,16.)*th*day;if(f>0.)c+=f*pow(vn(vP*16.+uTime*.6),14.)*(.7+7.*pow(max(0.,dot(reflect(-Vv,up),uSun)),5.));}c+=vec3(1.,.5,.2)*vL.y*(1.-day)*.3*th;if(fall*th>0.){float st=vn(vP*vec3(9.)+normalize(vP)*uTime*4.5)*.6+vn(vP*17.+normalize(vP)*uTime*7.)*.4;c=mix(c,mix(vec3(.16,.2,.34),vec3(1.05,1.12,1.18),day)*(.55+.6*st),fall*th*smoothstep(.25,.6,st+.12));}o=vec4(enc(c),1.);}`);
 
     const FULL = `out vec2 uv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);uv=p*.5+.5;gl_Position=vec4(p,1.,1.);}`;
     this.program('nebula', FULL, `in vec2 uv;out vec4 o;uniform vec3 uF,uS,uT,uA,uB,uC;uniform float uSeed;
@@ -267,15 +267,21 @@ vec3 c=mix(vec3(.10,.08,.24),vec3(.20,.13,.38),.5+.5*sin(a*12.566+uTime*.12));c=
 for(int i=0;i<3;i++){float I=float(i),n=70.+60.*I,s=floor(a*n),f=abs(fract(a*n)-.5)*2.,h=hw(s+I*131.),z=fract(g*.42-uW.w*uTime*(.10+.07*h)+h*7.3);
 c+=mix(vec3(.75,.85,1.),mix(vec3(1.,.78,.86),vec3(.72,1.,.92),hw(s+7.)),.6)*step(.62,hw(s*1.7+I))*smoothstep(0.,.3,z)*smoothstep(.95,.35,z)*smoothstep(.75,.0,f)*smoothstep(.05,.6,r)*.3;}
 return c;}
+float tiefe(vec2 u){float d=texture(uD,min(u,uM)).r;return d>.99999?9e3:uZ.y/(d*2.-1.+uZ.x);}
+/* An Umrissen über die Nachbarn mitteln: Die Farbe ist dort kantengeglättet, die Verdeckung muss es auch sein, sonst krabbeln die Kanten */
+float schatten(float z){float a=verdeckt(z);vec2 e=1./vec2(textureSize(uD,0));vec4 n=vec4(tiefe(uv+vec2(e.x,0.)),tiefe(uv-vec2(e.x,0.)),tiefe(uv+vec2(0.,e.y)),tiefe(uv-vec2(0.,e.y)));vec4 k=abs(n-z);
+if(max(max(k.x,k.y),max(k.z,k.w))>z*.02)a=(a*2.+verdeckt(n.x)+verdeckt(n.y)+verdeckt(n.z)+verdeckt(n.w))/6.;return a;}
 vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y/(dz*2.-1.+uZ.x);vec3 c=dec(texture(uT,min(uv,uM)).rgb);float a=verdeckt(z);c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
+void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rgb);float a=schatten(z);c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
   }
 
   /* ---------- Netze ---------- */
   objLayout() { const gl = this.gl; for (const [i, n, t, nm, o] of [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [2, 4, gl.UNSIGNED_BYTE, true, 16], [3, 4, gl.UNSIGNED_BYTE, false, 20]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, nm, 24, o); } }
   dynamicMesh() { const gl = this.gl, o = { vao: gl.createVertexArray(), buf: gl.createBuffer(), count: 0 }; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); this.objLayout(); gl.bindVertexArray(null); return o; }
   upload(o, mesh) { const gl = this.gl, k = mesh.pack(); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); gl.bufferData(gl.ARRAY_BUFFER, k.buf, gl.STATIC_DRAW); o.count = k.count; }
-  setCell(c, b) { const o = this.cellMesh[c] || (this.cellMesh[c] = { solid: this.dynamicMesh(), glass: this.dynamicMesh(), pop: [0, 0] }); if (o.solid.count || b.solid.v.length) this.upload(o.solid, b.solid); if (o.glass.count || b.glass.v.length) this.upload(o.glass, b.glass); this.huelle(o, b); this.fern.alter = 1e9; }
+  setCell(c, b) { const o = this.cellMesh[c] || (this.cellMesh[c] = this.neueZelle()); this.fuelleZelle(o, b); this.fern.alter = 1e9; }
+  neueZelle() { return { solid: { count: 0 }, glass: { count: 0 }, pop: [0, 0], x: 0, y: 0, z: 0, r: 0 }; }
+  fuelleZelle(o, b) { for (const k of ['solid', 'glass']) if (o[k].count || b[k].v.length) { if (!o[k].vao) o[k] = this.dynamicMesh(); this.upload(o[k], b[k]); } this.huelle(o, b); }
   /** Kugel um alles, was auf der Zelle steht: für den Ausschluss von Unsichtbarem */
   huelle(o, b) {
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
@@ -317,16 +323,34 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
     const gl = this.gl; this.planet = p; const t = p.theme; this.col = { dust: t.dust.flatMap(hex), moss: t.moss.flatMap(hex), water: hex(t.water), air: hex(t.air), neb: t.neb.map(hex) }; this.hoehen(); this.fern.alter = 1e9;
     { const g = [['#d9a3a0', '#f2d6b8', '#e8d2c4'], ['#5f9ea8', '#bfe3d4', '#d8e6e0'], ['#e8a56a', '#f7ddae', '#f0d9bd'], ['#7a62c9', '#e39ac8', '#d6c3f0']][p.themeId].map(hex), A = SM.BODIES.map(b => b.col.map(hex)); A[0] = [g[0], g[1]];
       this.sky = { c1: A.flatMap(q => q[0]), c2: A.flatMap(q => q[1]), art: SM.BODIES.map(b => b.kind), ring: g[2], nah: new Float32Array(9) }; }
-    const T = p.vorab || p.makeTerrain(); p.vorab = null; this.stride = p.stride;
-    for (const k of ['ground', 'water']) {
-      const old = this[k]; if (old) { gl.deleteVertexArray(old.vao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
-      const idx = k === 'ground' ? T.idx : T.wet, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
-      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, T[k], gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.DYNAMIC_DRAW);
-      for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 48, i * 12); } gl.bindVertexArray(null); this[k] = { vao, count: idx.length, bufs: [vb, ib] };
-    }
-    for (const o of this.cellMesh) if (o) for (const q of [o.solid, o.glass]) { gl.deleteVertexArray(q.vao); gl.deleteBuffer(q.buf); } this.cellMesh = [];
-    if (this.cellTex) gl.deleteTexture(this.cellTex); this.cellData = new Float32Array(p.N * 4); this.cellTex = this.tex(p.N, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, this.cellData); this.bakeSky(p.seed);
+    /* Was vorbereiten() schon angelegt hat, wird nur noch eingehängt */
+    const vor = this.vor?.p === p && this.vor.water ? this.vor : null; if (vor) this.vor = null; else this.verwerfen();
+    const T = vor ? null : p.vorab || p.makeTerrain(); p.vorab = null; this.stride = p.stride;
+    this.wegwerfen(this); this.ground = vor ? vor.ground : this.gelaende(T, 'ground'); this.water = vor ? vor.water : this.gelaende(T, 'water'); this.cellMesh = vor ? vor.cellMesh : [];
+    if (this.cellTex) gl.deleteTexture(this.cellTex); this.cellData = new Float32Array(p.N * 4); this.cellTex = this.tex(p.N, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, this.cellData); this.bakeSky(p.seed, vor?.himmel === 6);
   }
+  gelaende(T, k) {
+    const gl = this.gl, idx = k === 'ground' ? T.idx : T.wet, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, T[k], gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 48, i * 12); } gl.bindVertexArray(null); return { vao, count: idx.length, bufs: [vb, ib] };
+  }
+  /* ---------- Nächster Mond, Stück für Stück während des Flugs ---------- */
+  /** Beginnt die Vorbereitung von p; eine angefangene für einen anderen Mond wird freigegeben. */
+  vorbereiten(p) { if (this.vor?.p !== p) { this.verwerfen(); this.vor = { p, ground: null, water: null, cellMesh: [] }; } }
+  /** Lädt Boden oder Wasser aus p.vorab hoch, ein Netz je Aufruf; true, wenn beides liegt */
+  vorGelaende() { const o = this.vor, T = o.p.vorab; if (!o.ground) o.ground = this.gelaende(T, 'ground'); else if (!o.water) o.water = this.gelaende(T, 'water'); return !!o.water; }
+  vorCell(c, netz) { this.fuelleZelle(this.vor.cellMesh[c] = this.neueZelle(), netz); }
+  /** Malt eine Seite des nächsten Himmels in den gerade ungenutzten Würfel; true, wenn alle sechs fertig sind */
+  vorHimmel() {
+    const o = this.vor, N = this.nebel, t = o.p.theme; if (o.himmel === 6) return true; if (N.seite < 6 || N.mix > 0) return false; N.alt ||= this.neuerNebel(); o.himmel ??= 0;
+    this.nebelSeite(N.alt, o.himmel++, t.neb.map(hex), (o.p.seed % 97) * .37); return o.himmel === 6;
+  }
+  hatZelle(c) { return !!this.cellMesh[c]; }
+  /** Abgebrochene Vorbereitung: alles wieder freigeben */
+  verwerfen() { if (this.vor) { this.wegwerfen(this.vor); this.vor = null; } }
+  /** Gibt Gelände und Zellen von o frei, verteilt über die nächsten Bilder */
+  wegwerfen(o) { for (const k of ['ground', 'water']) if (o[k]) { this.muell.push([o[k].vao, ...o[k].bufs]); o[k] = null; } for (const z of o.cellMesh) if (z) for (const q of [z.solid, z.glass]) if (q.vao) this.muell.push([q.vao, q.buf]); o.cellMesh = []; }
+  aufraeumen(n = 12) { const gl = this.gl; while (n-- > 0 && this.muell.length) { const [v, ...b] = this.muell.pop(); gl.deleteVertexArray(v); for (const x of b) gl.deleteBuffer(x); } }
   hoehen() { this.huegel = this.planet.cells.some(o => o.alt); }
   /** Hügel oder Wasser haben sich geändert: nur diese Dreiecke neu hochladen */
   updateTerrain(ids) {
@@ -336,16 +360,16 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
   }
   uploadCells() { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.cellTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.planet.N, 1, gl.RGBA, gl.FLOAT, this.cellData); }
   /** Der Nebel eines neuen Mondes entsteht Seite für Seite im Hintergrund und blendet dann über; nur der allererste sofort */
-  bakeSky(seed) {
-    const gl = this.gl, S = 1024, neu = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGB10_A2, S, S); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, gl.LINEAR); return t; };
-    const N = this.nebel ||= { neu: neu(), alt: null, fb: gl.createFramebuffer(), S, seite: 6, mix: 0 }, erst = N.seite === 6 && !N.da;
-    if (!erst && N.seite === 6) [N.neu, N.alt] = [N.alt || neu(), N.neu]; N.da = true; N.seite = 0; N.seed = (seed % 97) * .37; N.farben = this.col.neb; N.mix = erst ? 0 : 1; if (erst) while (N.seite < 6) this.nebelSeite();
+  bakeSky(seed, fertig) {
+    const N = this.nebel ||= { neu: this.neuerNebel(), alt: null, fb: this.gl.createFramebuffer(), seite: 6, mix: 0 }, erst = N.seite === 6 && !N.da;
+    if (!erst && N.seite === 6) [N.neu, N.alt] = [N.alt || this.neuerNebel(), N.neu]; if (fertig) { N.mix = 1; N.ab = null; return; } N.da = true; N.seite = 0; N.seed = (seed % 97) * .37; N.farben = this.col.neb; N.mix = erst ? 0 : 1; if (erst) while (N.seite < 6) this.nebelSeite(N.neu, N.seite++, N.farben, N.seed);
   }
-  nebelSeite() {
-    const gl = this.gl, N = this.nebel, u = this.use('nebula'), [f, s, t] = [[[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-1, 0, 0], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, -1, 0]], [[0, 0, -1], [-1, 0, 0], [0, -1, 0]]][N.seite];
-    gl.bindVertexArray(this.empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, N.fb); gl.viewport(0, 0, N.S, N.S);
-    gl.uniform3fv(u.uA, N.farben[0]); gl.uniform3fv(u.uB, N.farben[1]); gl.uniform3fv(u.uC, N.farben[2]); gl.uniform1f(u.uSeed, N.seed);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + N.seite++, N.neu, 0); gl.uniform3fv(u.uF, f); gl.uniform3fv(u.uS, s); gl.uniform3fv(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  neuerNebel() { const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGB10_A2, 1024, 1024); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, gl.LINEAR); return t; }
+  nebelSeite(ziel, seite, farben, seed) {
+    const gl = this.gl, N = this.nebel, u = this.use('nebula'), [f, s, t] = [[[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-1, 0, 0], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, -1, 0]], [[0, 0, -1], [-1, 0, 0], [0, -1, 0]]][seite];
+    gl.bindVertexArray(this.empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, N.fb); gl.viewport(0, 0, 1024, 1024);
+    gl.uniform3fv(u.uA, farben[0]); gl.uniform3fv(u.uB, farben[1]); gl.uniform3fv(u.uC, farben[2]); gl.uniform1f(u.uSeed, seed);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + seite, ziel, 0); gl.uniform3fv(u.uF, f); gl.uniform3fv(u.uS, s); gl.uniform3fv(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   resize() {
@@ -435,7 +459,7 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
 
   render(s) {
     const gl = this.gl, P = this.planet, N = this.nebel; this.resize(); this.ladeInstanzen(); const F = this.fbo;
-    if (N.seite < 6) { this.nebelSeite(); N.ab = s.time; } else if (N.mix > 0) N.mix = 1 - smooth(0, 1.6, s.time - N.ab);
+    this.aufraeumen(); if (N.seite < 6) { this.nebelSeite(N.neu, N.seite++, N.farben, N.seed); N.ab = null; } else if (N.mix > 0) N.mix = 1 - smooth(0, 1.6, s.time - (N.ab ??= s.time));
     s.dunst = s.lamp ? 0 : .5 * (1 - smooth(P.R + 3, P.R + 8, V.len(s.eye))); this.schatten(s); this.sichtbar(s); let u;
     /* Hauptbild */
     gl.bindFramebuffer(gl.FRAMEBUFFER, F.ms); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

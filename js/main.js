@@ -13,21 +13,23 @@
   /* ---------- Welt laden und verändern ---------- */
   /* Während des Flugs entsteht der Zielmond in kleinen Happen, damit der Wechsel nicht ruckelt */
   let vorrat = null; function voraus(ms) {
-    const m = K.folge, s = m?.schiff; if (!s || m.wo !== 'schiff' || s.fern || s.t < 10) return; const slot = G.life.zielwelt(m), C = K.welt(slot); if (!C || C === G.colony) return; if (vorrat?.C !== C) { vorrat = { C, netze: [], stufe: 0 }; return; } if (vorrat.stufe < 2) { vorrat.stufe++ ? C.p.vorab = C.p.makeTerrain() : C.changed(); return; }
-    const t = performance.now(); while (vorrat.netze.length < C.p.N && performance.now() - t < ms) vorrat.netze.push(C.buildCell(vorrat.netze.length));
+    const m = K.folge, s = m?.schiff; if (!s || m.wo !== 'schiff' || s.fern || s.t < 10) return; const slot = G.life.zielwelt(m), C = K.welt(slot); if (!C || C === G.colony) return; if (vorrat?.C !== C) { vorrat = { C, zelle: 0, stufe: 0 }; R.vorbereiten(C.p); return; } if (vorrat.stufe < 2) { if (!vorrat.stufe) { C.changed(); vorrat.stufe = 1; return; }
+      if (C.p.terrainTeile) { /* Netz in Häppchen weben, wenn der Mond das kann */ const g = vorrat.web ||= C.p.terrainTeile(), t = performance.now(); let q; do q = g.next(); while (!q.done && performance.now() - t < ms); if (!q.done) return; C.p.vorab = q.value; } else C.p.vorab = C.p.makeTerrain(); vorrat.stufe = 2; return; }
+    /* jedes Stück geht gleich auf die Grafikkarte; load() hängt am Ende nur noch um */
+    if (vorrat.stufe === 2) { if (R.vorGelaende()) vorrat.stufe = 3; return; } const t = performance.now(); while (vorrat.zelle < C.p.N && performance.now() - t < ms) { R.vorCell(vorrat.zelle, C.buildCell(vorrat.zelle)); vorrat.zelle++; } if (vorrat.zelle < C.p.N) return; if (vorrat.stufe === 3) { if (R.vorHimmel()) vorrat.stufe = 4; } else vorrat.bewuchs ||= C.decor();
   }
   function load(colony, slot) {
     if (G.folge && !K.springt) G.folge.stop(true); if (G.life) G.life.tot = true; if (G.life?.raum) G.life.raumZu(); K.betritt(slot, colony); G.colony = colony; G.slot = slot; G.undo = []; G.redo = []; G.births.clear(); R.setPlanet(colony.p); G.life = new SM.Life(colony, slot, K, R); R.ghost.count = 0; hover = null;
-    late.clear(); colony.changed(); { const v = vorrat?.C === colony ? vorrat.netze : []; vorrat = null; for (let c = 0; c < colony.p.N; c++) R.setCell(c, v[c] || colony.buildCell(c)); } G.life.survey();
+    late.clear(); colony.changed(); const bewuchs = vorrat?.C === colony ? vorrat.bewuchs : null; vorrat = null; for (let c = 0; c < colony.p.N; c++) if (!R.hatZelle(c)) R.setCell(c, colony.buildCell(c)); G.life.survey();
     colony.p.cells.forEach((_, c) => { R.cellData.set([colony.life[c], colony.warm[c], soil(colony, c), colony.p.cells[c].pond], c * 4); }); G.settled = false;
-    audio.stimmung(colony.p.themeId); environment(false); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); }; G.life.beiWal = () => entdeckt('sternenwal');
+    audio.stimmung(colony.p.themeId); environment(false, bewuchs); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); }; G.life.beiWal = () => entdeckt('sternenwal');
     window.onresize?.(); dawn();
   }
   /** Wie stark der Boden festgetreten oder umgegraben ist */
   const soil = (C, c) => C.feat[c] === 3 && !C.pond(c) ? 1 : [0, 1, .8, .7, 0, 0][C.path[c]];
-  function environment(animate) {
+  function environment(animate, bewuchs) {
     const C = G.colony, by = {}; for (const n of SM.PROP_NAMES) if (!SM.MOVING.includes(n)) by[n] = [];
-    const seen = new Set(); for (const d of C.decor()) { if (!G.births.has(d.key)) G.births.set(d.key, animate ? SM.now + .1 + Math.random() * .9 : -99); d.birth = G.births.get(d.key); d.rnd ??= hash(d.cell, d.key.length, 6); seen.add(d.key); by[d.type].push(d); }
+    const seen = new Set(); for (const d of bewuchs || C.decor()) { if (!G.births.has(d.key)) G.births.set(d.key, animate ? SM.now + .1 + Math.random() * .9 : -99); d.birth = G.births.get(d.key); d.rnd ??= hash(d.cell, d.key.length, 6); seen.add(d.key); by[d.type].push(d); }
     for (const k of G.births.keys()) if (!seen.has(k)) G.births.delete(k);
     for (const n in by) R.setInstances(n, by[n]); G.life.baenke = by.bench || []; G.life.merkeHindernisse(by); G.life.herde(by.sheep || []);
     let sum = 0; const ff = []; C.p.cells.forEach((o, c) => { sum += C.life[c]; if (C.life[c] > .5 && !C.gf(c)) for (let i = 0; i < 2; i++) ff.push(...C.p.at(c, hash(c, i) * TAU, .5, .15), .95, 1, .45, 1, 5, hash(c, i, 3), 1); }); R.setFireflies(ff); G.life.air = sum / C.p.N; G.settled = false;
