@@ -119,6 +119,8 @@ Object.assign(SM.Life.prototype, {
   },
   weiter(m) {
     if (m.phase === 'zurueck' && m.heim === this.slot) this.phase(m, this.r() < .65 ? 'bummel' : 'heim'); if (m.phase === 'bummel' && m.rest <= 0) this.phase(m, 'heim'); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'hin');
+    /* Ohne Hafen gibt es heute einen freien Tag; wer hier nur zu Gast ist, geht wieder an die Arbeit */
+    if (!this.ports.length && m.phase !== 'bummel' && this.zielwelt(m) !== this.slot) this.phase(m, m.phase === 'heim' ? 'hin' : 'bummel');
     const z = this.ziel(m); if (z) {
       if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { this.anstellen(m, z, [a, z.tor]); } else { this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.spur.tuer = true; m.spur.haus = z.c; } m.to = m.from; m.t = 1; return; }
       if (!m.weg || m.weg.nach !== z.out) { const w = this.route(m.from, z.out); m.weg = w && { nach: z.out, w }; } const n = m.weg?.w.shift(); if (n !== undefined && this.ok(n) && this.c.canStep(m.from, n)) { m.to = n; return; } m.weg = null; if (m.rest <= 0) { delete m.orte[this.slot + 'job']; delete m.orte[this.slot + 'heim']; m.rest = 6; }
