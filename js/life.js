@@ -11,8 +11,11 @@ SM.Life = class {
   }
   ok(q) { return this.c.walkable(q) && q !== this.c.start && !this.c.pads.includes(q); }
   spot(m, q) {
+    /* Gilt bis zur nächsten Änderung am Mond; gefragt wird mehrmals je Bild und Figur */
+    const N = this.nahbei, M = m.spots; if (N && M?.N === N) { const alt = M.q.indexOf(q); if (alt >= 0) return M.d[alt]; }
     let d = this.p.dirAt(q, m.oa, this.c.path[q] ? .12 : .3); const R = this.p.R; for (const o of this.hindernisse?.get(q) || []) { // nie mitten in Brunnen oder Baum stehen
-      const e = V.norm(o.p), l = V.dist(d, e) * R, soll = o.r + .13; if (l >= soll) continue; const w = V.tangent(l > .02 ? V.sub(d, e) : V.rot(this.p.cells[q].ax, e, m.oa), e); d = V.norm(V.mad(e, w, soll / R)); } return d;
+      const e = V.norm(o.p), l = V.dist(d, e) * R, soll = o.r + .13; if (l >= soll) continue; const w = V.tangent(l > .02 ? V.sub(d, e) : V.rot(this.p.cells[q].ax, e, m.oa), e); d = V.norm(V.mad(e, w, soll / R)); }
+    if (N) { const S = M?.N === N ? M : m.spots = { N, q: [-1, -1], d: [null, null], i: 0 }; S.q[S.i] = q; S.d[S.i] = d; S.i ^= 1; } return d;
   }
   /** Standhöhe zwischen zwei Zellen: Wege und Brücken tragen, sonst gilt der Boden */
   foot(d, a, b) { const C = this.c, P = this.p, star = C.path[a] === 4 && C.path[b] === 4; return P.R + (C.pond(a) || C.pond(b) || star ? P.deck(d, a) + (star ? .13 : .03) : P.height(d, a) + (C.path[a] ? .03 : 0)); }
@@ -71,7 +74,14 @@ SM.Life = class {
     R.setInstances('mossling', folk); this.kleinleben?.(dt, time, eye);
     this.machines(dt, time, R);
     const ax = V.norm([.22, 1, -.14]), bx = V.tangent([1, 0, 0], ax), by = V.cross(ax, bx), col = hex(this.p.theme.rock);
-    R.setInstances('aster', this.belt.map(b => { const a = b.a + time * b.v, p = V.add(V.add(V.mul(bx, Math.cos(a) * b.d), V.mul(by, Math.sin(a) * b.d)), V.mul(ax, b.h)); const u = V.rot(b.up, ax, time * .2 * b.v * 40); return { p, up: u, f: V.tangent([.3, .5, .8], u), s: b.s * smooth(9, 17, V.dist(p, eye)), col }; }));
+    /* 90 Brocken in jedem Bild: gerechnet wird in festen Feldern, ohne neue Listen */
+    const [ex, ey, ez] = eye, [nx, ny, nz] = ax; for (const b of this.belt) {
+      const o = b.reihe ||= { p: [0, 0, 0], up: [0, 0, 0], f: [0, 0, 0], s: 0, col }, a = b.a + time * b.v, x = Math.cos(a) * b.d, y = Math.sin(a) * b.d, w = time * 8 * b.v, cw = Math.cos(w), sw = Math.sin(w), [ux, uy, uz] = b.up, k = (nx * ux + ny * uy + nz * uz) * (1 - cw), p = o.p, u = o.up, f = o.f;
+      for (let i = 0; i < 3; i++) p[i] = bx[i] * x + by[i] * y + ax[i] * b.h;
+      u[0] = ux * cw + (ny * uz - nz * uy) * sw + nx * k; u[1] = uy * cw + (nz * ux - nx * uz) * sw + ny * k; u[2] = uz * cw + (nx * uy - ny * ux) * sw + nz * k;
+      const h = .3 * u[0] + .5 * u[1] + .8 * u[2]; f[0] = .3 - u[0] * h; f[1] = .5 - u[1] * h; f[2] = .8 - u[2] * h; const l = Math.hypot(f[0], f[1], f[2]) || 1; f[0] /= l; f[1] /= l; f[2] /= l;
+      o.s = b.s * smooth(9, 17, Math.hypot(p[0] - ex, p[1] - ey, p[2] - ez));
+    } R.setInstances('aster', this.reihen ||= this.belt.map(b => b.reihe));
     const n = Math.floor(smooth(.16, .6, this.air || 0) * 9.99);
     R.setInstances('cloud', this.sky.slice(0, n).map(q => { const d = V.norm(V.mad(V.rot(q.d, q.ax, time * q.v), q.ax, q.lat)), p = V.mul(d, this.p.R + q.h); return { p, up: d, f: V.tangent(V.cross(q.ax, d), d), s: q.s * smooth(5, 13, V.dist(p, eye)) }; }));
     this.sparks = this.sparks.filter(s => (s.t += dt) < s.d); const sp = [], he = [], zei = { zzz: [], note: [], blase: [] };
