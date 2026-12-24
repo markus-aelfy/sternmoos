@@ -274,6 +274,7 @@ SM.Colony = class {
     else {
       for (let i = 0; i < 6; i++) { const x = -.25 + i * .1, cc = i % 2 ? C.cream : col.roof, n = V.norm([0, .9, .45]), a = [x - .05, .78, .02], b = [x + .05, .78, .02], c = [x + .05, .66, .25], d = [x - .05, .66, .25]; m.quad(a, b, c, d, n, cc); m.quad(a, b, c, d, V.mul(n, -1), tone(cc, .7)); m.quad(d, c, [x + .05, .615, .254], [x - .05, .615, .254], Z, cc); m.quad(d, c, [x + .05, .615, .254], [x - .05, .615, .254], [0, 0, -1], tone(cc, .7)); }
       for (const s of [-1, 1]) m.rod([s * .27, .57, .01], [s * .27, .655, .24], .007, .007, C.dark, 0, 5, false);
+      m.rod([0, .695, .18], [0, .64, .18], .004, .004, C.dark, 0, 4, false); m.ball([0, .602, .18], .031, C.warm, MAT.LAMP, { seg: 10, rings: 6 }); m.push([0, .62, .18], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[.036, 0], [.029, .012], [.008, .022], [0, .024]], 10, C.dark).pop(); // Lämpchen unter der Markise
     }
   }
   /** Bodenhöhe an einer Stelle vor der Wand F, gemessen vom Fuß der Wand */
@@ -465,8 +466,9 @@ SM.Colony = class {
   /* ---------- Verbindungen ---------- */
   buildBridge(m, g, c, l, k) {
     { const n = this.p.cells[c].nb; if (this.kindAt(n[k], l) === BURG && this.kindAt(n[k + 3], l) === BURG) { this.stoneBridge(m, c, l, k); return; } } this.note('bruecke', c); const o = this.p.cells[c], r = this.p.levelR(l), e = q => V.mul(V.norm(V.add(o.corners[q], o.corners[(q + 1) % 6])), r + .43);
-    let A = e(k), B = e(k + 3); const dir = V.norm(V.sub(B, A)); A = V.mad(A, dir, -INSET - .03); B = V.mad(B, dir, INSET + .03);
+    let A = e(k), B = e(k + 3); const dir = V.norm(V.sub(B, A)); const tief = q => INSET + (this.kindAt(o.nb[q], l) === BURG ? .16 : .05); A = V.mad(A, dir, -tief(k)); B = V.mad(B, dir, tief(k + 3)); // Türme sind rund, dort reicht die Röhre weiter hinein
     const n = 8, col = this.pal(o.nb[k], l), P = i => { const t = i / n, p = V.lerp(A, B, t); return V.mul(V.norm(p), r + .43 + Math.sin(t * Math.PI) * .1); };
+    for (const s of [-1, 1]) { const L = Array.from({ length: n + 1 }, (_, i) => { const T = V.norm(V.sub(P(Math.min(n, i + 1)), P(Math.max(0, i - 1)))), U = V.tangent(o.dir, T); return V.add(V.mad(P(i), U, -.044), V.mul(V.cross(U, T), s * .305)); }); m.schlauch(L, L.map(() => .02), tone(col.wall, 1.08), 0, 7); } // runder Rand, auf dem das Glas sitzt
     for (let i = 0; i < n; i++) {
       const a = P(i), b = P(i + 1), len = V.dist(a, b), Z = V.norm(V.sub(b, a)), Y = V.tangent(o.dir, Z), X = V.cross(Y, Z);
       for (const q of [m, g]) q.push(a, X, Z, V.cross(X, Z)); // Röhrenachse = lokales Y
