@@ -68,7 +68,7 @@ Object.assign(SM.Life.prototype, {
   },
   /** Nummer der Arbeitskleidung: nur auf dem Weg zur Arbeit und dort. Bis der Arbeitsplatz feststeht, entscheidet die Nummer der Figur. */
   kleid(m) {
-    if (m.phase !== 'hin' && m.phase !== 'arbeit') return 0; const c = m.orte[m.job + 'job']; if (c !== undefined && this.slot === m.job && this.p.cells[c] && !(SM.now < m.berufT)) { m.beruf = SM.beruf(this.c, c).id; m.berufT = SM.now + 2; }
+    if (m.phase !== 'hin' && m.phase !== 'arbeit') return 0; if (this.slot === m.job && m.orte[m.job + 'job'] === undefined) this.platz(m, 'job'); const c = m.orte[m.job + 'job']; if (c !== undefined && this.slot === m.job && this.p.cells[c] && !(SM.now < m.berufT)) { m.beruf = SM.beruf(this.c, c).id; m.berufT = SM.now + 2; }
     return Math.max(0, SM.KLEIDUNG.findIndex(k => k && k.id === (m.beruf ||= SM.BERUFE[Math.floor(hash(m.id, 711) * SM.BERUFE.length)])));
   },
   /** Wohin schaut er? Gesprächspartner, Nachbarn, wer ihm winkt, sonst mal hierhin, mal dorthin. Liefert [drehen, nicken] relativ zum Körper */
