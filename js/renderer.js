@@ -323,11 +323,6 @@ o=vec4(clamp(1.-s*.225,0.,1.),-p.z,0.,0.);}`);
     this.program('down', TEIL, DEC + `in vec2 uv;uniform sampler2D uT;uniform float uS;uniform vec2 uM;out vec4 o;vec4 tap(vec2 u,float k){vec3 c=texture(uT,min(u,uM)).rgb;if(uS>0.)c=dec(c);c=min(max(c,vec3(0.)),vec3(24.));if(uS>0.)k/=1.+max(c.r,max(c.g,c.b));return vec4(c*k,k);}
 void main(){vec2 e=1./vec2(textureSize(uT,0));vec4 s=tap(uv,4.)+tap(uv+e,1.)+tap(uv-e,1.)+tap(uv+vec2(e.x,-e.y),1.)+tap(uv-vec2(e.x,-e.y),1.);vec3 c=s.rgb/s.a;if(uS>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(uS,uS+1.2,l);}o=vec4(c,1.);}`);
     this.program('up', TEIL, `in vec2 uv;uniform sampler2D uT;uniform vec2 uM;out vec4 o;void main(){vec2 e=1./vec2(textureSize(uT,0));vec3 c=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)c+=texture(uT,min(uv+vec2(x,y)*e,uM)).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.,1.);}`);
-    /* Glättung über die Zeit: Das vorige Bild wird mitbewegt und auf den Farbbereich der Nachbarn begrenzt eingemischt. Dünnes wie Geländer, Schnüre und Halme flimmert so nicht mehr, Bewegtes zieht keine Spur. */
-    this.program('zeit', TEIL, `in vec2 uv;uniform sampler2D uT,uD,uH;uniform vec2 uK,uM,uKa;uniform mat4 uWeg;uniform float uAn;out vec4 o;void main(){ivec2 t=ivec2(gl_FragCoord.xy),m=ivec2(vec2(textureSize(uT,0))*uK-.01);
-vec3 c=texelFetch(uT,t,0).rgb,a=texelFetch(uT,min(t+ivec2(1,0),m),0).rgb,b=texelFetch(uT,max(t-ivec2(1,0),ivec2(0)),0).rgb,e=texelFetch(uT,min(t+ivec2(0,1),m),0).rgb,f=texelFetch(uT,max(t-ivec2(0,1),ivec2(0)),0).rgb,lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f)));
-float d=texelFetch(uD,t,0).r;d=min(d,min(min(texelFetch(uD,min(t+ivec2(1),m),0).r,texelFetch(uD,max(t-ivec2(1),ivec2(0)),0).r),min(texelFetch(uD,clamp(t+ivec2(1,-1),ivec2(0),m),0).r,texelFetch(uD,clamp(t+ivec2(-1,1),ivec2(0),m),0).r)));
-vec4 p=uWeg*vec4(uv/uK*2.-1.,d*2.-1.,1.);vec2 q=p.xy/p.w*.5+.5;float k=p.w>0.&&all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))?uAn:0.;if(k>0.){vec3 h=clamp(texture(uH,q*uKa).rgb,lo,hi);c=mix(c,h,k);}o=vec4(c,1.);}`);
     this.program('final', TEIL, DEC + `in vec2 uv;uniform sampler2D uT,uB,uAO,uD;uniform float uTime,uAsp;uniform vec4 uW;uniform vec2 uZ,uK,uM;uniform float uAoK;out vec4 o;
 /* Verdeckung in voller Auflösung: von den vier Nachbarn zählen nur die in gleicher Tiefe, sonst bekämen Figuren einen dunklen Hof */
 float verdeckt(float z){vec2 S=vec2(textureSize(uAO,0)),g=uv*S-.5,f=fract(g);ivec2 b=ivec2(floor(g)),m=ivec2(S*uK-.01);float s=0.,n=0.,k=1./(z*.03+.004);for(int i=0;i<4;i++){ivec2 e=ivec2(i&1,i>>1);vec2 q=texelFetch(uAO,clamp(b+e,ivec2(0),m),0).rg,h=mix(1.-f,f,vec2(e));float w=(h.x*h.y+.002)*max(1e-4,1.-abs(q.g-z)*k);s+=q.r*w;n+=w;}return mix(1.,s/n,smoothstep(.01,.12,n));}
@@ -376,8 +371,8 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(4 + i); gl.vertexAttribPointer(4 + i, 3, gl.FLOAT, false, 92, i * 12); gl.vertexAttribDivisor(4 + i, 1); }
       for (const i of [9, 10]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 92, 60 + (i - 9) * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); return o;
     };
-    let nr = 0; for (const n of SM.PROP_NAMES) { const o = this.inst[n] = netz(SM.FEIN[n] || SM.props[n]); o.nr = nr++; if (SM.NAH?.[n]) o.nah = netz(SM.NAH[n]); }
-    this.laune = { nebel: 0, polar: 0, sterne: 1, rot: 0, saum: 0 }; this.lat = new Float32Array(20); this.latF = new Float32Array(15); this.nLat = 0; this.naechste = []; this.glut = []; this.glutFeld = new Float32Array(600); this.blass = new Map(); this.wandel = new Map(); this.schein = []; this.fort = new Float32Array(96); this.nFort = 0; this.blassBuf = gl.createBuffer(); this.blassFeld = new Float32Array(230);
+    let nr = 0; for (const n of SM.PROP_NAMES) { const o = this.inst[n] = netz(SM.FEIN[n] || SM.props[n]); o.nr = nr++; o.gesetzt = -9; if (SM.NAH?.[n]) o.nah = netz(SM.NAH[n]); }
+    this.laune = { nebel: 0, polar: 0, sterne: 1, rot: 0, saum: 0 }; this.lat = new Float32Array(20); this.latF = new Float32Array(15); this.nLat = 0; this.naechste = []; this.glut = []; this.glutFeld = new Float32Array(600); this.blass = new Map(); this.wandel = new Map(); this.bildNr = 0; this.schein = []; this.fort = new Float32Array(96); this.nFort = 0; this.blassBuf = gl.createBuffer(); this.blassFeld = new Float32Array(230);
   }
   /** Umriss eines Netzes als aufrechtes Ellipsoid: [Mitte über dem Fuß, halbe Höhe, Halbmesser] */
   mass(v) { let u = 1e9, o = -1e9, r = 0; for (let i = 0; i < v.length; i += 13) { const y = v[i + 1]; if (y < u) u = y; if (y > o) o = y; r = Math.max(r, v[i] ** 2 + v[i + 2] ** 2); } return v.length ? [(u + o) / 2, (o - u) / 2, Math.sqrt(r)] : [0, 0, 0]; }
@@ -386,15 +381,26 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
   teileNah(eye, dt) {
     const Z = 23, fern = this.spar > 1, O = this.nahOrt, d2 = O ? (eye[0] - O[0]) ** 2 + (eye[1] - O[1]) ** 2 + (eye[2] - O[2]) ** 2 : 9, weit = d2 > .06 || this.nahFern !== fern, sprung = d2 > 1 || dt > .3, H = this.wandel; if (weit) { this.nahOrt = [...eye]; this.nahFern = fern; }
     if (sprung) H.clear(); for (const [k, q] of H) if ((q.t += dt * 3) >= 2) H.delete(k);
+    /* Horizont: Was der Mond verdeckt, wird gar nicht erst zur Grafikkarte geschickt. Die Zugabe im Winkel reicht, bis neu ausgewählt wird. */
+    const P = this.sichtOrt, le = V.len(eye), Rm = this.planet.R - .6, aE = Math.acos(Math.min(1, Rm / le)), neuSicht = !P || (eye[0] - P[0]) ** 2 + (eye[1] - P[1]) ** 2 + (eye[2] - P[2]) ** 2 > (.03 * le) ** 2; if (neuSicht) this.sichtOrt = [...eye]; this.bildNr++;
+    const da = (a, k, h) => { const x = a[k], y = a[k + 1], z = a[k + 2], r = Math.sqrt(x * x + y * y + z * z) || 1, w = aE + Math.acos(Math.min(1, Rm / (r + h * a[k + 9]))) + .07; return w > 3.1 || x * eye[0] + y * eye[1] + z * eye[2] > Math.cos(w) * r * le ? 1 : 0; };
+    for (const n of SM.PROP_NAMES) {
+      const o = this.inst[n], h = o.mass[0] + o.mass[1] + .1, neu = o.frisch; if (o.nah) continue;
+      if (neu) { o.frisch = false; const oft = this.bildNr - o.gesetzt < 3; o.gesetzt = this.bildNr; o.alle = null; if (oft && o.n > 3) { /* Bewegtes kommt in jedem Bild neu: an Ort und Stelle aussieben */ const a = o.feld; let m = 0; for (let i = 0; i < o.n; i++) if (da(a, i * Z, h)) { if (m < i) a.copyWithin(m * Z, i * Z, i * Z + Z); m++; } o.n = m; o.neu = m * Z; } continue; }
+      if (!o.alle) { if (o.n < 6 || this.bildNr - o.gesetzt < 20) continue; o.alle = o.feld.slice(0, o.n * Z); o.zahl = o.n; o.sicht = new Uint8Array(o.zahl).fill(1); } else if (!neuSicht) continue;
+      const a = o.alle, W = o.sicht; let anders = false, m = 0; for (let i = 0; i < o.zahl; i++) { const w = da(a, i * Z, h); if (w !== W[i]) { W[i] = w; anders = true; } } if (!anders) continue;
+      for (let i = 0; i < o.zahl; i++) if (W[i]) { for (let j = i * Z, e = j + Z, q = m * Z; j < e;) o.feld[q++] = a[j++]; m++; } o.n = m; o.neu = m * Z;
+    }
     for (const n in SM.NAH) {
-      const o = this.inst[n]; if (!o) continue; let anders = o.frisch; const neu = o.frisch; if (neu) { o.frisch = false; for (const [k, q] of H) if (q.o === o) H.delete(k); const alt = o.alle; o.alle = o.feld; o.zahl = o.n; o.feld = alt && alt.length >= o.alle.length ? alt : new Float32Array(o.alle.length); o.nah.feld = new Float32Array(o.alle.length); o.wahl = new Uint8Array(o.zahl); }
-      const a = o.alle, W = o.wahl, c = o.zahl; if (!c && !neu) continue;
+      const o = this.inst[n]; if (!o) continue; let anders = o.frisch; const neu = o.frisch; if (neu) { o.frisch = false; for (const [k, q] of H) if (q.o === o) H.delete(k); const alt = o.alle; o.alle = o.feld; o.zahl = o.n; o.feld = alt && alt.length >= o.alle.length ? alt : new Float32Array(o.alle.length); o.nah.feld = new Float32Array(o.alle.length); o.wahl = new Uint8Array(o.zahl); o.sicht = new Uint8Array(o.zahl).fill(1); }
+      const a = o.alle, W = o.wahl, S = o.sicht, c = o.zahl, h = o.mass[0] + o.mass[1] + .1; if (!c && !neu) continue;
+      if (neuSicht || neu) for (let i = 0; i < c; i++) { const w = da(a, i * Z, h); if (w !== S[i]) { S[i] = w; anders = true; } }
       if (weit || neu) for (let i = 0, k = 0; i < c; i++, k += Z) {
         const d = (a[k] - eye[0]) ** 2 + (a[k + 1] - eye[1]) ** 2 + (a[k + 2] - eye[2]) ** 2, w = !fern && d < (W[i] ? 34 : 30) ? 1 : 0; if (w === W[i]) continue;
-        if (neu || sprung || H.size > 13) { W[i] = w; anders = true; } else { const s = o.nr * 65536 + i; if (!H.has(s)) H.set(s, { o, i, w, t: 0 }); }
+        if (neu || sprung || !S[i] || H.size > 13) { W[i] = w; anders = true; } else { const s = o.nr * 65536 + i; if (!H.has(s)) H.set(s, { o, i, w, t: 0 }); }
       }
       for (const q of H.values()) if (q.o === o && q.t >= 1 && W[q.i] !== q.w && !q.um) { W[q.i] = q.w; q.um = anders = true; }
-      if (!anders) continue; let f = 0, m = 0; for (let i = 0; i < c; i++) { const s = a.subarray(i * Z, i * Z + Z); if (W[i]) o.nah.feld.set(s, Z * m++); else o.feld.set(s, Z * f++); }
+      if (!anders) continue; let f = 0, m = 0; for (let i = 0; i < c; i++) { if (!S[i]) continue; const s = a.subarray(i * Z, i * Z + Z); if (W[i]) o.nah.feld.set(s, Z * m++); else o.feld.set(s, Z * f++); }
       o.n = f; o.neu = f * Z; o.nah.n = m; o.nah.neu = m * Z;
     }
   }
@@ -438,7 +444,7 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       a[k + 9] = r.s; a[k + 10] = r.birth ?? -99; a[k + 11] = r.rnd ?? 0; a[k + 12] = c[0]; a[k + 13] = c[1]; a[k + 14] = c[2]; if (b) { a[k + 15] = b[0]; a[k + 16] = b[1]; a[k + 17] = b[2]; a[k + 18] = b[3]; } else a[k + 15] = a[k + 16] = a[k + 17] = a[k + 18] = 0;
       if (d) { a[k + 19] = d[0]; a[k + 20] = d[1]; a[k + 21] = d[2]; a[k + 22] = d[3]; } else a[k + 19] = a[k + 20] = a[k + 21] = a[k + 22] = 0;
     }
-    o.n = rows.length; o.neu = n; o.frisch = !!o.nah;
+    o.n = rows.length; o.neu = n; o.frisch = true;
   }
   /** Lädt geänderte Instanzen einmal je Bild hoch, in Puffer mit Reserve: Ständig neu angelegte Puffer bringen manche Grafiktreiber zum Absturz */
   ladeInstanzen(s) {
@@ -518,7 +524,6 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
     const f = this.fbo = { tex: [], fb: [], rb: [] }, cf = this.hdr ? gl.R11F_G11F_B10F : gl.RGBA8, cg = this.hdr ? gl.RGB : gl.RGBA, ct = this.hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE; /* 32 statt 64 Bit je Bildpunkt spart ein Achtel der Bildzeit */
     const target = (W, H, fmt = cf, type = ct, depth = null, form = cg, filter = gl.LINEAR) => { const t = this.tex(W, H, fmt, form, type, filter), b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (depth) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); f.tex.push(depth); } f.tex.push(t); f.fb.push(b); return { t, b, w: W, h: H, depth }; };
     f.main = target(w, h, cf, ct, this.tex(w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST));
-    f.alt = [target(w, h), target(w, h)]; f.nr = 0; f.war = false;
     const ms = gl.createFramebuffer(), n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)); gl.bindFramebuffer(gl.FRAMEBUFFER, ms); for (const [a, fm] of [[gl.COLOR_ATTACHMENT0, cf], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]]) { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, fm, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, a, gl.RENDERBUFFER, r); f.rb.push(r); } f.fb.push(ms); f.ms = ms;
     const W = w / g, H = h / g; if (this.hdr) { f.z = target(W, H, gl.R32F, gl.FLOAT, null, gl.RED, gl.NEAREST); f.ao = target(W, H, gl.RG16F, gl.HALF_FLOAT, null, gl.RG, gl.NEAREST); f.ao2 = target(W, H, gl.RG16F, gl.HALF_FLOAT, null, gl.RG, gl.NEAREST); } f.weiss = this.tex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, new Uint8Array([255, 255, 255, 255])); f.tex.push(f.weiss); f.bloom = []; for (let i = 0, a = w >> 2, b = h >> 2; i < 5; i++, a >>= 1, b >>= 1) f.bloom.push(target(a, b)); /* ab Viertelgröße: der erste Schritt fasst genau 4x4 Punkte */
   }
@@ -529,9 +534,9 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
     const z = { nebel: drin || !m || m.wo === 'schiff' ? 0 : nah * smooth(5.2, 6.4, h) * smooth(9.8, 7.4, h), polar: s.warp?.k > 0 || m?.wo === 'schiff' ? 0 : nah * smooth(0, -.22, hs) * (.75 + .25 * Math.sin(s.time * .06)), sterne: mix(1, 1.25 - .8 * smooth(-.15, .3, hs), nah), rot: nah * .95 + .3, saum: smooth(R + 5, R + 12, le) * .55 };
     for (const k in z) T[k] = q === 1 ? z[k] : T[k] + (z[k] - T[k]) * q; if (T.nebel < .003) T.nebel = 0; if (T.polar < .003) T.polar = 0;
     /* Die vier nächsten Laternen; ihre Kraft läuft bis zum Abstand der fünften aus, darum springt beim Wechsel nichts. Platz fünf gehört dem Triebwerk. */
-    this.nLat = 0; const L = this.lat, F = this.latF, an = drin ? 0 : 1 - smooth(-.06, .3, hs), o = this.inst.lantern, a = o.feld, lat = (p, k, f) => { const i = this.nLat++ * 4; L[i] = p[0]; L[i + 1] = p[1]; L[i + 2] = p[2]; L[i + 3] = k; F.set(f, i / 4 * 3); };
+    this.nLat = 0; const L = this.lat, F = this.latF, an = drin ? 0 : 1 - smooth(-.06, .3, hs), o = this.inst.lantern, a = o.alle || o.feld, lat = (p, k, f) => { const i = this.nLat++ * 4; L[i] = p[0]; L[i + 1] = p[1]; L[i + 2] = p[2]; L[i + 3] = k; F.set(f, i / 4 * 3); };
     if (an > .02 && nah > 0) {
-      const f = V.norm(V.sub(s.focus, s.eye)), c = V.mad(s.eye, f, 1.8), N = this.naechste; N.length = 0; for (let i = 0; i < o.n; i++) { const k = i * 23, d = (a[k] - c[0]) ** 2 + (a[k + 1] - c[1]) ** 2 + (a[k + 2] - c[2]) ** 2; if (d < 64) N.push([d, k]); }
+      const f = V.norm(V.sub(s.focus, s.eye)), c = V.mad(s.eye, f, 1.8), N = this.naechste; N.length = 0; for (let i = 0; i < (o.alle ? o.zahl : o.n); i++) { const k = i * 23, d = (a[k] - c[0]) ** 2 + (a[k + 1] - c[1]) ** 2 + (a[k + 2] - c[2]) ** 2; if (d < 64) N.push([d, k]); }
       N.sort((x, y) => x[0] - y[0]); const weit = N.length > 4 ? Math.sqrt(N[4][0]) : 8; for (let i = 0; i < Math.min(4, N.length); i++) { const [d, k] = N[i], y = .655 * a[k + 9]; lat([a[k] + a[k + 3] * y, a[k + 1] + a[k + 4] * y, a[k + 2] + a[k + 5] * y], an * nah * smooth(weit, weit * .7, Math.sqrt(d)), [2.1, 1.15, .5]); }
     }
     return lat;
@@ -666,14 +671,9 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       this.full('tiefe', F.z, F.main, q => { this.bind(0, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); gl.uniform1i(q.uG, this.grob); });
       this.full('ao', F.ao, F.z, q => { this.bind(0, F.z.t, q.uD); gl.uniform1f(q.uAR, s.ao || .62); gl.uniform2f(q.uPS, s.proj[0] * .5, s.proj[5] * .5); gl.uniform2f(q.uPR, 1 / s.proj[0], 1 / s.proj[5]); }); this.full('blur', F.ao2, F.ao, q => { this.bind(0, F.ao.t, q.uT); gl.uniform1i(q.uSt, 1); }); this.full('blur', F.ao, F.ao2, q => { this.bind(0, F.ao2.t, q.uT); gl.uniform1i(q.uSt, 4); });
     }
-    /* Im Sparmodus ohne; nach einem Kameraschnitt fängt es neu an */
-    let bild = F.main; const M0 = this.vpAlt; if (!this.spar) {
-      const Z = F.alt[F.nr ^= 1], K = this.kAlt ||= [1, 1], an = F.war && M0 && V.dist(this.augeAlt, s.eye) < .8; this.full('zeit', Z, F.main, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.main.depth, q.uD); this.bind(2, F.alt[F.nr ^ 1].t, q.uH); gl.uniform1f(q.uAn, an ? .62 : 0); gl.uniform2f(q.uKa, K[0], K[1]); gl.uniformMatrix4fv(q.uWeg, false, M0 ? M4.mul(M0, s.ivp || M4.inv(s.vp)) : s.vp); });
-      K[0] = this.w / this.W; K[1] = this.h / this.H; F.war = true; bild = Z; (this.vpAlt ||= new Float32Array(16)).set(s.vp); this.augeAlt = s.eye;
-    } else F.war = false;
-    let src = bild; F.bloom.forEach((b, i) => { this.full('down', b, src, q => { this.bind(0, src.t, q.uT); gl.uniform1f(q.uS, i ? 0 : .85); }); src = b; });
+    let src = F.main; F.bloom.forEach((b, i) => { this.full('down', b, src, q => { this.bind(0, src.t, q.uT); gl.uniform1f(q.uS, i ? 0 : .85); }); src = b; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = F.bloom.length - 1; i > 0; i--) this.full('up', F.bloom[i - 1], F.bloom[i], q => this.bind(0, F.bloom[i].t, q.uT)); gl.disable(gl.BLEND);
-    this.full('final', null, F.main, q => { this.bind(0, bild.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, this.hdr ? F.ao.t : F.weiss, q.uAO); gl.uniform1f(q.uAoK, this.hdr ? this.aoK : 0); const W = s.warp; this.bind(3, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); gl.uniform1f(q.uTime, s.time % 1000);
+    this.full('final', null, F.main, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, this.hdr ? F.ao.t : F.weiss, q.uAO); gl.uniform1f(q.uAoK, this.hdr ? this.aoK : 0); const W = s.warp; this.bind(3, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); gl.uniform1f(q.uTime, s.time % 1000);
       if (W && W.k > 0) { const M = s.vp, d = W.d, w = M[3] * d[0] + M[7] * d[1] + M[11] * d[2], z = Math.abs(w) < .02 ? .02 : w; gl.uniform4f(q.uW, .5 + .5 * (M[0] * d[0] + M[4] * d[1] + M[8] * d[2]) / z, .5 + .5 * (M[1] * d[0] + M[5] * d[1] + M[9] * d[2]) / z, W.k, W.ruhig ? 0 : Math.sign(z)); gl.uniform1f(q.uAsp, this.w / this.h); } else gl.uniform4f(q.uW, .5, .5, 0, 0); }); gl.bindVertexArray(null);
   }
 };
