@@ -18,7 +18,7 @@ SM.Renderer = class {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2');
     /* Verliert die Grafikkarte den Faden, lädt das Spiel sich neu; der Mond ist gespeichert. Kommt sie nicht von selbst zurück, nach fünf Sekunden; höchstens dreimal in zwei Minuten, damit keine Endlosschleife entsteht. */
-    const neu = () => { let z = []; try { z = JSON.parse(sessionStorage.getItem('sternmoos-reisen.neustart') || '[]').filter(t => Date.now() - t < 12e4); if (z.length > 2) return; sessionStorage.setItem('sternmoos-reisen.neustart', JSON.stringify([...z, Date.now()])); } catch { } location.reload(); };
+    const neu = () => { let z = []; try { z = JSON.parse(sessionStorage.getItem('sternmoos.neustart') || '[]').filter(t => Date.now() - t < 12e4); if (z.length > 2) return; sessionStorage.setItem('sternmoos.neustart', JSON.stringify([...z, Date.now()])); } catch { } location.reload(); };
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.verloren = true; setTimeout(neu, 5000); }); canvas.addEventListener('webglcontextrestored', neu);
     this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = this.platz = 1; this.spar = 0; this.aoK = 1; this.verloren = false; this.prog = {}; this.cellMesh = []; this.muell = []; this.vor = null; this.inst = {}; this.fbo = null;
     this.empty = gl.createVertexArray();
@@ -698,7 +698,7 @@ SM.Takt = class {
   constructor(R) {
     Object.assign(this, { R, last: 0, rest: 0, p: 1 / 60, probe: [], pause: 40, warten: 6, ruhig: 0, seit: 0, teiler: 1, n: 0, halt: 0, dauer: 0, auge: null, still: 0, lange: 0, schlecht: 0, hoch: false, start: 0, von: 0 });
     /* Beginnt dort, wo dieses Gerät zuletzt gut lief; sehr große Bildschirme fangen etwas tiefer an und steigen, wenn es reicht */
-    let i = 0; try { i = +localStorage.getItem('sternmoos-reisen.takt') || 0; } catch { } const px = innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2, L = SM.LEITER; while (i < 4 && px * L[i][0] ** 2 > 6e6) i++;
+    let i = 0; try { i = +localStorage.getItem('sternmoos.takt') || 0; } catch { } const px = innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2, L = SM.LEITER; while (i < 4 && px * L[i][0] ** 2 > 6e6) i++;
     this.stufe = clamp(i, 0, L.length - 1); [R.scale, R.spar] = L[this.stufe]; if (R.spar) R.aoK = 0;
   }
   get ziel() { return SM.LEITER[this.stufe][0]; }
@@ -733,7 +733,7 @@ SM.Takt = class {
     /* Zurück aus dem Sparmodus erst nach dreifacher Ruhe, denn das sieht man */
     if (this.stufe > 0 && this.ruhig > this.warten * (SM.LEITER[this.stufe - 1][1] < SM.LEITER[this.stufe][1] ? 3 : 1)) { this.ruhig = 0; this.seit = 0; this.hoch = true; this.stelle(this.stufe - 1); }
   }
-  stelle(i) { this.stufe = i; this.pause = 24; this.probe.length = 0; this.R.spar = SM.LEITER[i][1]; try { localStorage.setItem('sternmoos-reisen.takt', Math.max(0, i - 1)); } catch { } }
+  stelle(i) { this.stufe = i; this.pause = 24; this.probe.length = 0; this.R.spar = SM.LEITER[i][1]; try { localStorage.setItem('sternmoos.takt', Math.max(0, i - 1)); } catch { } }
   /** Je Bild: Auflösung gleitet zum Ziel; die Puffer selbst werden nur bei stehender Kamera und lange gleichem Ziel umgestellt */
   nachfuehren(eye) {
     const R = this.R, d = this.ziel - R.scale; if (d) R.scale = Math.abs(d) < .006 ? this.ziel : R.scale + Math.sign(d) * .006;

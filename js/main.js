@@ -2,8 +2,8 @@
 'use strict';
 
 (() => {
-  const $ = s => document.querySelector(s), canvas = $('#view'), /* Eigener Speicherplatz. Siedlungen aus dem Original werden übernommen, dort aber nie verändert. */
-    store = { get(k) { try { return localStorage.getItem('sternmoos-reisen.' + k) ?? localStorage.getItem('sternmoos.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sternmoos-reisen.' + k, v); } catch { } } };
+  const $ = s => document.querySelector(s), canvas = $('#view'), /* Wer schon in der Reisen-Fassung gebaut hat, findet seine Monde auf noch leeren Plätzen wieder. Dort wird nichts verändert. */
+    store = { get(k) { try { return localStorage.getItem('sternmoos.' + k) ?? localStorage.getItem('sternmoos-reisen.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sternmoos.' + k, v); } catch { } } };
   let R; try { R = new SM.Renderer(canvas); } catch (e) { console.error(e); $('#fail').showModal(); return; }
   const audio = new SM.Audio(), now0 = performance.now(); SM.now = 0;
   const G = SM.game = { R, audio, tool: 'build', color: 1, wayT: 1, special: 2, land: 'up', undo: [], redo: [], time: 'auto', sunA: .9, slot: null, colony: null, life: null, births: new Map(), found: new Set((() => { try { return JSON.parse(store.get('found') || '[]'); } catch { return []; } })()), playing: false };

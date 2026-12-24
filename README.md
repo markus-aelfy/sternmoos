@@ -1,8 +1,6 @@
-# Sternmoos Reisen
+# Sternmoos
 
-**[Im Browser spielen](https://markus-aelfy.github.io/sternmoos-reisen/)**
-
-Ein Fork von [Sternmoos](https://github.com/markus-aelfy/sternmoos). Neu sind der Alltag der Mooslinge, Raumhäfen mit Fähren zwischen den Monden und ein Begleitmodus, in dem du jemandem durch den Tag folgst oder ihn selbst steuerst.
+**[Im Browser spielen](https://markus-aelfy.github.io/sternmoos/)**
 
 Ein gemütliches Bauspiel auf einem winzigen Mond. Du baust Häuser, Burgen, Mühlen, Märkte, Gewächshäuser und Rummel, ziehst Wege und formst Hügel, Seen und Flüsse. Der Mond kreist in einem kleinen Sonnensystem mit Stern, Ringplanet und Nachbarwelten.
 
@@ -53,7 +51,7 @@ Bei *Wege* und *Land* malt Ziehen, am Bildrand rollt der Mond dabei mit. Wer auf
 
 Tastatur, alles optional: Pfeiltasten oder `WASD` bewegen, `Umschalt` mit `↑` `↓` neigt, `Q` `E` dreht, `+` `-` zoomt. `B` Haus, `P` Wege, `L` Land, `G` Spezialgebäude, `R` Würfeln, `X` Abriss, `1` bis `8` Haustyp, `Z` `Y` Rückgängig und Wiederholen, `C` Blick-Regler, `0` Blick zurücksetzen, `T` Tageszeit, `F` Foto.
 
-Jeder der vier Monde speichert seine Siedlung im Browser. Siedlungen aus dem Original werden beim ersten Start übernommen, das Original bleibt unverändert. Der Teilen-Knopf packt die ganze Siedlung in einen Link.
+Jeder der vier Monde speichert seine Siedlung im Browser. Siedlungen aus der früheren Reisen-Fassung erscheinen auf Monden, die hier noch leer sind. Der Teilen-Knopf packt die ganze Siedlung in einen Link.
 
 ## Veröffentlichung
 
