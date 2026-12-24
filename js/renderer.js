@@ -267,8 +267,12 @@ vec3 c=mix(vec3(.10,.08,.24),vec3(.20,.13,.38),.5+.5*sin(a*12.566+uTime*.12));c=
 for(int i=0;i<3;i++){float I=float(i),n=70.+60.*I,s=floor(a*n),f=abs(fract(a*n)-.5)*2.,h=hw(s+I*131.),z=fract(g*.42-uW.w*uTime*(.10+.07*h)+h*7.3);
 c+=mix(vec3(.75,.85,1.),mix(vec3(1.,.78,.86),vec3(.72,1.,.92),hw(s+7.)),.6)*step(.62,hw(s*1.7+I))*smoothstep(0.,.3,z)*smoothstep(.95,.35,z)*smoothstep(.75,.0,f)*smoothstep(.05,.6,r)*.3;}
 return c;}
+float tiefe(vec2 u){float d=texture(uD,min(u,uM)).r;return d>.99999?9e3:uZ.y/(d*2.-1.+uZ.x);}
+/* An Umrissen über die Nachbarn mitteln: Die Farbe ist dort kantengeglättet, die Verdeckung muss es auch sein, sonst krabbeln die Kanten */
+float schatten(float z){float a=verdeckt(z);vec2 e=1./vec2(textureSize(uD,0));vec4 n=vec4(tiefe(uv+vec2(e.x,0.)),tiefe(uv-vec2(e.x,0.)),tiefe(uv+vec2(0.,e.y)),tiefe(uv-vec2(0.,e.y)));vec4 k=abs(n-z);
+if(max(max(k.x,k.y),max(k.z,k.w))>z*.02)a=(a*2.+verdeckt(n.x)+verdeckt(n.y)+verdeckt(n.z)+verdeckt(n.w))/6.;return a;}
 vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y/(dz*2.-1.+uZ.x);vec3 c=dec(texture(uT,min(uv,uM)).rgb);float a=verdeckt(z);c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
+void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rgb);float a=schatten(z);c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
   }
 
   /* ---------- Netze ---------- */
