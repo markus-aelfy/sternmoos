@@ -157,7 +157,8 @@ SM.Colony = class {
     const r = this.p.levelR(l), A = this.outline(c, l, ins, r), B = this.outline(c, l, ins, r + SM.H), s = A.segs.find(q => q.edge === k);
     const a = A.pts[s.a], b = A.pts[s.b], o = V.lerp(a, b, .5), t = V.lerp(B.pts[s.a], B.pts[s.b], .5);
     const X = V.norm(V.sub(b, a)), up = V.norm(V.sub(t, o)), Z = V.norm(V.cross(X, up));
-    return { o, X, Y: V.cross(Z, X), Z, W: V.dist(a, b) };
+    const Y = V.cross(Z, X), ecke = (p, q) => { const u = V.sub(p, o), v = V.sub(q, o), A = [V.dot(u, X), V.dot(u, Y), V.dot(u, Z)], B = [V.dot(v, X), V.dot(v, Y), V.dot(v, Z)]; return y => { const t = (y - A[1]) / (B[1] - A[1]); return [A[0] + (B[0] - A[0]) * t, y, A[2] + (B[2] - A[2]) * t]; }; };
+    return { o, X, Y, Z, W: V.dist(a, b), li: ecke(a, B.pts[s.a]), re: ecke(b, B.pts[s.b]) }; // li, re: Wandkante links und rechts auf Höhe y
   }
   note(key, c) { this.found.set(key + ':' + c, key); }
 
@@ -302,16 +303,19 @@ SM.Colony = class {
   }
   hatch(m, trim) { m.frame(circ(.36, 20, 0, .43), circ(.27, 20, 0, .43), 0, .06, trim); m.tag = 3; m.plate(circ(.28, 20, 0, .43), 0, .01, C.warm, MAT.WINDOW); m.tag = 128; }
   balcony(m, col, trim, q) {
-    m.frame(archShape(.4, .68, .1), archShape(.3, .61, .1), 0, .045, trim); this.pane(m, archShape(.31, .61, .1), q);
+    m.frame(archShape(.4, .68, .09), archShape(.3, .605, .112), 0, .045, trim); this.pane(m, archShape(.31, .61, .105), q);
     m.lathe([[0, -.08], [.2, -.05], [.36, .04], [.36, .1], [0, .1]], 14, trim, 0, { a0: 0, a1: Math.PI });
     m.push([0, .3, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]).torus(.335, .016, col.roof, 0, 12, 5, 0, Math.PI).pop();
     for (let i = 0; i <= 6; i++) { const a = Math.PI * i / 6; m.rod([Math.cos(a) * .335, .1, Math.sin(a) * .335], [Math.cos(a) * .335, .3, Math.sin(a) * .335], .01, .01, col.roof, 0, 4, false); }
     m.ball([.22, .17, .14], .07, C.green, 0, { seg: 7, rings: 5 }); m.ball([.2, .235, .16], .03, C.pink, 0, { seg: 5, rings: 3 });
   }
+  /** Wandstück rund um einen Bogen, bündig bis an beide Wandkanten */
+  bogenwand(m, F, A, y1, wall, mat) {
+    const n = [0, 0, 1], top = Math.max(...A.map(p => p[1])); for (let i = 1; i < A.length; i++) { const a = A[i], b = A[(i + 1) % A.length], s = a[0] + b[0] > 0 ? F.re : F.li; m.quad([...a, 0], [...b, 0], s(b[1]), s(a[1]), n, wall, mat); }
+    m.quad(F.li(top), F.re(top), F.re(y1), F.li(y1), n, wall, mat);
+  }
   archWall(m, F, wall, trim, mat = 0) {
-    const A = archShape(.46, .74, -.4), top = SM.H - .1, w = F.W / 2, n = [0, 0, 1];
-    for (let i = 1; i < A.length; i++) { const a = A[i], b = A[(i + 1) % A.length], s = (a[0] + b[0]) > 0 ? w : -w; if (i === A.length - 1 && b === A[0]) { m.quad([...a, 0], [...b, 0], [-w, b[1], 0], [-w, a[1], 0], n, wall, mat); continue; } m.quad([...a, 0], [...b, 0], [s, b[1], 0], [s, a[1], 0], n, wall, mat); }
-    m.quad([-w, .34, 0], [w, .34, 0], [w, top, 0], [-w, top, 0], n, wall, mat); m.frame(archShape(.58, .8, -.4), A, 0, .07, trim); m.ball([0, .46, .07], .05, C.warm, MAT.LAMP);
+    const A = archShape(.46, .74, -.4); this.bogenwand(m, F, A, SM.H - .1, wall, mat); m.frame(archShape(.58, .8, -.4), A, 0, .07, trim); m.ball([0, .46, .07], .05, C.warm, MAT.LAMP);
   }
   tunnel(m, c, k, trim, F) {
     const o = this.p.cells[c], Y = o.dir, L0 = this.p.levelR(o.alt), ctr = V.mul(Y, L0);
@@ -449,7 +453,7 @@ SM.Colony = class {
       let A = e(k), B = e(k + 3); const d = V.norm(V.sub(B, A)); A = V.mad(A, d, -.1); B = V.mad(B, d, .1); const cols = ['#ffd08a', '#ff9d8a', '#9ff0d0', '#a9c8ff', '#ffb0dc'].map(hex);
       const P = t => V.mad(V.lerp(A, B, t), o.dir, -Math.sin(t * Math.PI) * .13);
       for (let i = 0; i < 12; i++) m.rod(P(i / 12), P((i + 1) / 12), .007, .007, C.dark, 0, 4, false);
-      for (let i = 1; i < 9; i++) m.ball(V.mad(P(i / 9), o.dir, -.045), .035, cols[i % 5], MAT.LAMP, { seg: 7, rings: 5 }); return;
+      for (let i = 1; i < 9; i++) m.ball(V.mad(P(i / 9), o.dir, -.045), .035, cols[i % 5], MAT.LAMP, { seg: 11, rings: 7 }); return;
     }
   }
   biodome(m, g, c) {
