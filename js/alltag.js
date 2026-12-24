@@ -60,7 +60,7 @@ Object.assign(SM.Life.prototype, {
     const C = this.c, o = this.p.cells[t.c], gross = !!C.gf(t.c), up = o.dir, Z = V.cross(o.ax, up), q = gross ? C.hafenOrte?.(t.c) : null, r = gross ? this.p.levelR(o.alt) : this.p.levelR(o.alt) + this.p.groundH(up), y = q?.y ?? .1, w = (x, z, h = y) => V.add(V.mul(up, r + h), V.add(V.mul(o.ax, x), V.mul(Z, z)));
     if (gross && q) t = { c: t.c, k: q.tor, out: this.ok(o.nb[q.tor]) ? o.nb[q.tor] : t.out };
     const E = V.tangent(V.sub(C.edgeDir(t.c, o.nb.indexOf(t.out)), up), up), S = V.cross(up, E), F = q ? V.norm(V.add(V.mul(o.ax, q.f[0]), V.mul(Z, q.f[1]))) : S;
-    return { ...t, gross, mitte: w(0, 0), up, bug: F, tor: q ? w(...q.eingang) : V.mad(w(0, 0), E, .84), warten: q ? q.warten.map(p => w(...p)) : [0, 1, 2, 3].map(i => V.add(w(0, 0, .02), V.add(V.mul(E, .9), V.mul(S, (i - 1.5) * .26)))) };
+    return { ...t, tafel: q?.tafel && { p: w(...q.tafel.p, q.tafel.y - (q.y - .1)), X: V.norm(V.sub(V.mul(o.ax, q.tafel.d[1]), V.mul(Z, q.tafel.d[0]))) }, gross, mitte: w(0, 0), up, bug: F, tor: q ? w(...q.eingang) : V.mad(w(0, 0), E, .84), warten: q ? q.warten.map(p => w(...p)) : [0, 1, 2, 3].map(i => V.add(w(0, 0, .02), V.add(V.mul(E, .9), V.mul(S, (i - 1.5) * .26)))) };
   },
   route(a, b) { // Wege sind doppelt so schnell gegangen wie Wiese
     const C = this.c, { cells, N } = this.p, D = new Int32Array(N).fill(1e9), von = new Int32Array(N).fill(-1), B = [[a]]; D[a] = 0;
@@ -200,7 +200,7 @@ Object.assign(SM.Life.prototype, {
       s.begleitet = folgt; const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
       if (s === this.kabine) continue; an[gross(s) ? 'faehre' : 'ship'].push({ p: q.p, up: q.up, f: q.f, s: (gross(s) ? 1 : 1.15) * s.zeig, col: s.col });
     }
-    for (const k in an) this.R.setInstances(k, an[k]);
+    for (const k in an) this.R.setInstances(k, an[k]); SM.raumleben.schiffe(this, time);
   },
   einsteigen(m, s) { const h = s.h, nah = V.mad(h.mitte, V.tangent(V.sub(m.pos, h.mitte), h.up), .36); m.einstieg = s; m.wartet = null; this.spur(m, [m.pos, nah, V.mad(h.mitte, h.up, .05)], () => { m.einstieg = null; m.wo = 'schiff'; m.schiff = s; m.platzNr = s.who.length; s.who.push(m); }, .7); },
   aussteigen(s) {

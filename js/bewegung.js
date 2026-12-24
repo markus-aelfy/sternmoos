@@ -34,7 +34,7 @@ Object.assign(SM.Life.prototype, {
   laute(m, dt) {
     m.laut = (m.laut ?? Math.random() * 2) - dt; if (m.laut > 0) return; const Y = m.auf || V.norm(m.pos), p = m.r?.tu ? m.r.p : null;
     if (m.wo === 'drin' && p?.pose === 'liegen' && m.phase === 'schlaf') { const Q = this.raum; if (!Q) return; m.laut = 1.5 + Math.random() * .5; this.zeichen('zzz', V.mad(m.pos, Y, .2), Q.Y, { h: .12, v: .085, d: 3, s: .75 + Math.random() * .4 }); }
-    else if (m.wo === 'drin' && p && /klavier|geige|trommel|noten|harfe|spieluhr/.test(p.id)) { m.laut = .7 + Math.random() * .7; this.zeichen('note', m.pos, Y, { v: .13, d: 2, col: this.bunt() }); }
+    else if (m.wo === 'drin' && p && /musik|tanzen|stimmen|geige|trommel|noten/.test(p.id)) { m.laut = .7 + Math.random() * .7; this.zeichen('note', m.pos, Y, { v: .13, d: 2, col: this.bunt() }); }
     else if (m.mit && m.wait > .8) { m.laut = 1.2 + Math.random() * .8; if (m.g?.nr === 5) this.zeichen('blase', m.pos, Y, { h: .42, v: .035, d: 1.5, col: this.bunt() }); }
     else m.laut = .6;
   },

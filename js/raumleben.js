@@ -5,7 +5,7 @@
 
 SM.LOSE = 26; // so viele eigene Netze darf ein Raum haben
 (() => {
-  const LOSE = Array.from({ length: SM.LOSE }, (_, i) => 'lose' + i), KLEIN = ['flamme', 'glutflamme', 'dampf', 'flocke', 'seifenblase', 'zeiger', 'fisch', 'tritt', 'hochtritt'], KABINE = ['mobile', 'schneekugel', 'wackelmoos'], HOCH = .085;
+  const LOSE = Array.from({ length: SM.LOSE }, (_, i) => 'lose' + i), KLEIN = ['flamme', 'glutflamme', 'dampf', 'flocke', 'seifenblase', 'zeiger', 'fisch', 'tritt', 'hochtritt'], KABINE = ['mobile', 'pilotkopf', 'wackelmoos', 'flocke'], HOCH = .085;
   const tritt = h => m => { const c = hex('#c99a78'); m.lathe([[.052, 0], [.056, .006], [.05, h - .016], [.058, h - .012], [.061, h - .004], [.056, h], [0, h]], 16, [c, c, tone(c, .9), tone(c, 1.1), tone(c, 1.1), hex('#e3bd95')]); };
   /** eine Farbe je Netz: leuchtende Flächen nehmen keine Farbe von der Instanz an */
   const flamme = c => m => { m.sway = 90; m.lathe([[0, 0], [.1, .025], [.165, .1], [.175, .19], [.135, .3], [.075, .42], [.028, .53], [0, .58]], 10, hex(c), MAT.LAMP); m.sway = 0; };
@@ -20,12 +20,12 @@ SM.LOSE = 26; // so viele eigene Netze darf ein Raum haben
     fisch(m) { tint(m, () => { m.ball([0, 0, 0], .0125, C.white, 0, { seg: 9, rings: 6, sx: 1.6, sz: .6 }); for (const n of [-1, 1]) { m.tri([-.015, 0, 0], [-.032, .012, 0], [-.032, -.012, 0], [0, 0, n], [0, 0, n], [0, 0, n], [.86, .86, .86]); m.tri([.004, .008, 0], [-.009, .0185, 0], [-.011, .007, 0], [0, 0, n], [0, 0, n], [0, 0, n], [.86, .86, .86]); } }); for (const n of [-1, 1]) m.ball([.012, .003, n * .006], .0025, hex('#39375c'), 0, { seg: 5, rings: 3 }); },
     tritt: tritt(.045), hochtritt: tritt(HOCH),
   });
-  const ALLE = [...LOSE, ...KLEIN]; SM.PROP_NAMES.push(...ALLE); SM.MOVING.push(...ALLE); for (const k of ALLE) SM.DRIN.add(k);
+  const ALLE = [...LOSE, ...KLEIN]; SM.PROP_NAMES.push(...ALLE); SM.MOVING.push(...ALLE); for (const k of [...ALLE, ...KABINE]) SM.DRIN.add(k);
 
   /** Wo am Ding die Spitze sitzt und in welche Richtung es im eigenen Rahmen zeigt: [Länge bis zur Spitze, y, z] */
   const SPITZE = { loeffel: [.066, .75, .66], pinsel: [.07, .55, .83], werkzeug: [.045, 1, 0], schere: [.056, .35, .94], feder: [.05, -.78, .62] };
   const bruch = x => x - Math.floor(x), puls = u => Math.sin(u * Math.PI);
-  let raum = null, voll = [], G = [], besetzt = new Set(), werk = new Set();
+  let kabine = false, raum = null, voll = [], G = [], besetzt = new Set(), werk = new Set();
 
   /** Weicher Übergang 0..1, je Teil eine eigene Feder */
   const weich = (e, ziel, w, dt) => { const o = e.g ||= { p: [0], v: [0] }; if (dt > 0) SM.feder(o, [ziel], w, dt); return o.p[0]; };
@@ -79,6 +79,21 @@ SM.LOSE = 26; // so viele eigene Netze darf ein Raum haben
       G.forEach((e, k) => { const f = TUN[e.art]; if (!f) return; const q = f(e, time, dt, k, werk.has(e.st), by, m.h ?? 12, L); if (e.netz && q) L.R.setInstances(e.platz, [{ p: q.p || e.p, up: q.up, f: q.f, s: q.s || e.s }]); });
       for (const p of raum.plaetze) if (p.tritt) { const g = weich(p, besetzt.has(p) ? 1 : 0, 9, dt); if (g > .02) { const F = raum.v(p.f); by[p.tritt === HOCH ? 'hochtritt' : 'tritt'].push({ p: V.mad(raum.w(p.x, raum.boden, p.z), F, .1 * (1 - g)), up: Y, f: F, s: smooth(0, 1, g) }); } }
       for (const k of KLEIN) L.R.setInstances(k, by[k]); besetzt.clear(); werk.clear();
+    },
+
+    /** Einmal je Bild für alle Häfen und die offene Kabine */
+    schiffe(L, time) {
+      /* Lämpchen auf der Anzeigetafel zählen die Zeit bis zur nächsten Fähre herunter; steht sie da, leuchten alle */
+      const an = [], aus = [], N = 8; for (const s of L.ships) { const T = s.h.tafel; if (!T) continue; const warte = s.t < 8 ? 8 - s.t : 0, g = N * (s.t > 17 ? 0 : 1 - clamp(warte / 20)), o = s.zaehler ||= { p: [g], v: [0] }; if (L.dt > 0) SM.feder(o, [g], 3, L.dt); for (let i = 0; i < N; i++) { const p = V.mad(T.p, T.X, (i - (N - 1) / 2) * .036), k = clamp(o.p[0] - i); if (k < .99) aus.push({ p, up: s.h.up, f: T.X, s: 1 }); if (k > .02) an.push({ p, up: s.h.up, f: T.X, s: k * (s.t > 8 && s.t < 17 ? 1 + .1 * Math.sin(time * 3 - i * .8) : 1) }); } }
+      L.R.setInstances('tafellicht', an); L.R.setInstances('tafelaus', aus);
+      const s = L.kabine, q = s?.pose; if (!q) { if (kabine) for (const k of KABINE) L.R.setInstances(k, []); kabine = false; return; } kabine = true;
+      const k = SM.gross(s) ? 1 : 1.15, S = V.cross(q.up, q.f), w = (x, y, z) => V.add(V.mad(q.p, q.up, y * k), V.add(V.mul(S, x * k), V.mul(q.f, z * k))), d = (x, y, z) => V.norm(V.add(V.mul(q.up, y), V.add(V.mul(S, x), V.mul(q.f, z)))), t = time;
+      { const a = .11 * Math.sin(t * 1.7), b = .05 * Math.sin(t * 1.2 + 1), up = d(a, 1, b); L.R.setInstances('mobile', [{ p: w(-.05, .675, .5), up, f: V.tangent(d(Math.sin(t * .5) * .5, 0, 1), up), s: k }]); }
+      { const a = .13 * Math.sin(t * 2.6), up = d(a, 1, .05 * Math.sin(t * 1.9)); L.R.setInstances('wackelmoos', [{ p: w(.135, .262, .55), up, f: V.tangent(q.f, up), s: k }]); }
+      /* Der Pilot schaut abwechselnd nach vorn und zu seinen Gästen */
+      { const u = smooth(-.35, .35, Math.sin(t * .33) + .35 * Math.sin(t * .81)), a = mix(.25, 2.36, u) + .06 * Math.sin(t * .9), up = d(.05 * Math.sin(t * .7), 1, .06 * Math.sin(t * 1.3)); L.R.setInstances('pilotkopf', [{ p: w(-.215, .14 + .1786 + .002 * Math.sin(t * 1.9), .285), up, f: V.tangent(d(Math.sin(a), 0, Math.cos(a)), up), s: k }]); }
+      /* Es schneit in der Schneekugel */
+      L.R.setInstances('flocke', Array.from({ length: 14 }, (_, i) => { const u = bruch(t * .11 + i * .618), y = mix(.055, .016, u), r = .029 * Math.sqrt(Math.max(.1, 1 - ((y - .036) / .029) ** 2)), a = i * 2.4 + t * .35; return { p: w(.03 + Math.cos(a) * r, .262 + y, .555 + Math.sin(a) * r), up: q.up, f: q.f, s: .75 * k * smooth(0, .12, u) * smooth(1, .88, u) }; }));
     },
 
     /** Passt die Haltung q einer Figur ans Möbel an: Ding zum Ziel, Schaukelstuhl. Merkt sich, wo gearbeitet wird */
