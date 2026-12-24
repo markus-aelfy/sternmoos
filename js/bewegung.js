@@ -14,6 +14,8 @@ SM.drehe = (o, f, soll, up, w, dt, max = 9) => {
   const ziel = Math.abs(a) > 2.6 && o.d && Math.sign(o.d) !== Math.sign(a) ? a + Math.sign(o.d) * TAU : a, q = { p: [-ziel], v: [o.d || 0] }; SM.feder(q, [0], w, dt);
   let s = q.p[0] + ziel; const grenze = max * dt; if (Math.abs(s) > grenze) { s = Math.sign(s) * grenze; q.v[0] = Math.sign(s) * max; } o.d = q.v[0]; return V.tangent(V.rot(f, up, s), up);
 };
+/** So dick sind Dinge auf Bodenhöhe, um die Mooslinge herumgehen */
+SM.DICK = { tree: .06, pine: .09, shroom: .1, bush: .15, rock: .2, crystal: .18, lantern: .03, bench: .14, laundry: .16, scope: .1, capsule: .56, parasol: .16, hive: .12, fountain: .46, statue: .2, maypole: .16, signpost: .03, geode: .5, topiary: .1, bigtree: .26, dragon: .4, sheep: .15, scare: .06, stump: .1 };
 /** Strecke in Schrittphase: so passen die Beine zum zurückgelegten Weg */
 SM.SCHRITT = 21;
 
@@ -25,10 +27,20 @@ Object.assign(SM.Life.prototype, {
   },
   /** Schrittphase und Stärke des Gehens aus der Geschwindigkeit */
   schritt(m, tempo, dt) { m.gp = ((m.gp || 0) + tempo * dt * SM.SCHRITT) % (TAU * 8); m.gang = mix(m.gang || 0, smooth(.04, .28, tempo), 1 - Math.exp(-dt * 12)); m.geht = m.gang > .25; },
-  /** Wer sich zu nahe kommt, macht einander Platz */
+  /** Merkt sich je Zelle, worum man herumgehen muss */
+  merkeHindernisse(by) {
+    const H = this.hindernisse = new Map(); for (const t in SM.DICK) for (const d of by[t] || []) { const c = d.cell; if (!H.has(c)) H.set(c, []); H.get(c).push({ p: d.p, r: SM.DICK[t] * (d.s || 1) }); }
+    this.nahbei = new Map();
+  },
+  /** Hindernisse in einer Zelle und ringsum */
+  umher(c) { let L = this.nahbei?.get(c); if (!L) { L = []; for (const q of [c, ...this.p.cells[c].nb]) L.push(...(this.hindernisse?.get(q) || [])); this.nahbei?.set(c, L); } return L; },
+  /** Wer sich zu nahe kommt, macht einander Platz; um Bäume und Laternen geht man herum */
   beiseite(m, p, up) {
-    let x = 0, y = 0, z = 0; for (const n of this.folk) { if (n === m || n.wo !== 'draussen' || !n.lauf || n.wartet || n.sitzt) continue; const q = n.lauf.p, a = p[0] - q[0], b = p[1] - q[1], c = p[2] - q[2], l = Math.hypot(a, b, c); if (l > .3 || l < 1e-4) continue; const k = (1 - l / .3) * .16 / l; x += a * k; y += b * k; z += c * k; }
-    const h = x * up[0] + y * up[1] + z * up[2]; x -= up[0] * h; y -= up[1] * h; z -= up[2] * h; const l = Math.hypot(x, y, z), g = l > .16 ? .16 / l : 1; return [p[0] + x * g, p[1] + y * g, p[2] + z * g];
+    let x = 0, y = 0, z = 0; if (m.from !== m.to) { /* Bogen um Hindernisse: die Seite steht für die ganze Strecke fest, damit niemand hin und her springt */
+      const A = this.spot(m, m.from), B = this.spot(m, m.to), dir = V.tangent(V.sub(B, A), up), S = V.cross(dir, up), da = Math.max(1, V.len(p)); for (const o of this.umher(m.from)) { const q = V.sub(o.p, p), l = V.dot(q, dir), R = o.r + .11, nah = R + .32; if (Math.abs(l) > nah) continue; const quer = V.dot(V.sub(o.p, V.mul(A, da)), S), alt = m.seite?.get(o), b = Math.abs(quer) < .08 && alt ? alt * .001 : quer; if (Math.abs(b) >= R) continue; const s = b >= 0 ? -1 : 1; (m.seite ||= new Map()).set(o, -s); const k = s * (R - Math.abs(b)) * smooth(nah, R * .35, Math.abs(l)); x += S[0] * k; y += S[1] * k; z += S[2] * k; }
+    } else m.seite = null;
+    for (const n of this.folk) { if (n === m || n.wo !== 'draussen' || !n.lauf || n.wartet || n.sitzt) continue; const q = n.lauf.p, a = p[0] - q[0], b = p[1] - q[1], c = p[2] - q[2], l = Math.hypot(a, b, c); if (l > .3 || l < 1e-4) continue; const k = (1 - l / .3) * .16 / l; x += a * k; y += b * k; z += c * k; }
+    const h = x * up[0] + y * up[1] + z * up[2]; x -= up[0] * h; y -= up[1] * h; z -= up[2] * h; const l = Math.hypot(x, y, z), g = l > .55 ? .55 / l : 1; return [p[0] + x * g, p[1] + y * g, p[2] + z * g];
   },
   /** Haltung für das Modell: [Schrittphase, Gehstärke, Geste, Stärke der Geste]. Gesten wechseln nur über die Ruhehaltung. */
   geste(m, nr, dt) {

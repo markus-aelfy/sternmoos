@@ -29,7 +29,7 @@
     const C = G.colony, by = {}; for (const n of SM.PROP_NAMES) if (!SM.MOVING.includes(n)) by[n] = [];
     const seen = new Set(); for (const d of C.decor()) { if (!G.births.has(d.key)) G.births.set(d.key, animate ? SM.now + .1 + Math.random() * .9 : -99); d.birth = G.births.get(d.key); d.rnd ??= hash(d.cell, d.key.length, 6); seen.add(d.key); by[d.type].push(d); }
     for (const k of G.births.keys()) if (!seen.has(k)) G.births.delete(k);
-    for (const n in by) R.setInstances(n, by[n]); G.life.baenke = by.bench || [];
+    for (const n in by) R.setInstances(n, by[n]); G.life.baenke = by.bench || []; G.life.merkeHindernisse(by);
     let sum = 0; const ff = []; C.p.cells.forEach((o, c) => { sum += C.life[c]; if (C.life[c] > .5 && !C.gf(c)) for (let i = 0; i < 2; i++) ff.push(...C.p.at(c, hash(c, i) * TAU, .5, .15), .95, 1, .45, 1, 5, hash(c, i, 3), 1); }); R.setFireflies(ff); G.life.air = sum / C.p.N; G.settled = false;
     if (G.life.air > .25 && G.playing) C.note('wolken', 0);
   }
@@ -83,11 +83,19 @@
   function camera() {
     if (G.blick) { // freie Kamera: { eye, at, up, fov, near, far, ao, lamp, dist }
       const b = G.blick, proj = M4.persp(b.fov || .9, innerWidth / innerHeight, b.near || .02, b.far || 1500), vp = M4.mul(proj, M4.look(b.eye, b.at, b.up));
-      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp, warp: b.warp }; return;
+      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp, warp: b.warp, up: b.up, near: b.near || .02, far: b.far || 1500 }; ueberblenden(); return;
     }
     const P = G.colony.p, asp = innerWidth / innerHeight, z = cam.zoom, s = smooth(.5, 1, z), fit = (P.R + 3.5) / Math.sin(FOV / 2) / Math.min(1, asp * (asp < 1 ? .95 : 1)), dist = 12.5 * Math.pow(fit / 12.5, z), tilt = cam.pitch ??= autoPitch(z), rf = mix(P.R + 1, 0, s) + cam.high;
     const lift = document.body.classList.contains('intro') ? -P.R * .30 : 0, fc = V.mad(V.mul(cam.f, rf), cam.u, lift), back = V.add(V.mul(cam.f, Math.cos(tilt)), V.mul(cam.u, -Math.sin(tilt))), eye0 = V.mad(fc, back, dist), eye = V.mad(eye0, V.norm(eye0), cam.bump), proj = M4.persp(FOV, asp, .5, 260), vm = M4.look(eye, fc, V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), vp = M4.mul(proj, vm);
-    view = { span: Math.log(fit / 12.5), eye0, eye, focus: fc, dist, proj, vp, ivp: M4.inv(vp) };
+    view = { span: Math.log(fit / 12.5), eye0, eye, focus: fc, dist, proj, vp, ivp: M4.inv(vp), up: V.norm(V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), fov: FOV, near: .5, far: 260 }; ueberblenden();
+  }
+  /** Kamerafahrt zwischen zwei Ansichten: im Bogen über den Mond statt mit einem Schnitt. Die Zielansicht darf sich dabei weiterbewegen. */
+  let fahrt = null; G.fahrt = (d = 1.6) => { if (!view) return; const { eye, focus, up, fov, dist, near, far, ao } = view; fahrt = { eye, focus, up, fov, dist, near, far, ao, t: 0, d }; };
+  function ueberblenden() {
+    if (!fahrt) return; const a = fahrt, b = view, u = a.t / a.d, x = u * u * u * (u * (u * 6 - 15) + 10); if (u >= 1) { fahrt = null; return; }
+    const weg = V.dist(a.eye, b.eye), kugel = (p, q, hub) => { const l = V.len(p), m = V.len(q), d = V.norm(V.lerp(V.mul(p, 1 / l), V.mul(q, 1 / m), x)), nah = smooth(2, 5, weg); return V.lerp(V.lerp(p, q, x), V.mul(d, mix(l, m, x) + hub * Math.sin(Math.PI * x) ** 2), nah); };
+    const hub = Math.min(3, weg * .16) * (V.len(a.eye) < G.colony.p.R + 8 && V.len(b.eye) < G.colony.p.R + 8 ? 1 : 0), eye = kugel(a.eye, b.eye, hub), focus = kugel(a.focus, b.focus, 0), up = V.norm(V.lerp(a.up, b.up, x)), fov = mix(a.fov, b.fov, x), near = Math.min(a.near, b.near), far = Math.max(a.far, b.far), proj = M4.persp(fov, innerWidth / innerHeight, near, far), vp = M4.mul(proj, M4.look(eye, focus, up));
+    view = { ...b, eye, eye0: eye, focus, up, fov, near, far, dist: mix(a.dist, b.dist, x), ao: mix(a.ao || .62, b.ao || .62, x), proj, vp, ivp: M4.inv(vp) };
   }
   /** Dreht die Kamera um den Mond. w ist Achse mal Winkel. */
   function rotW(w) { const a = Math.hypot(...w); if (a < 1e-7) return; const x = V.mul(w, 1 / a); cam.f = V.norm(V.rot(cam.f, x, a)); cam.u = V.tangent(V.rot(cam.u, x, a), cam.f); }
@@ -111,7 +119,7 @@
   /** Hält die Kamera aus Boden und Häusern heraus: so weit muss sie an dieser Stelle nach oben. */
   function blocked() { const C = G.colony, r = Math.hypot(...view.eye0), d = V.norm(view.eye0); if (!G.playing || r > C.p.R + SM.LEVELS * SM.H + 4) return 0; let top = 0; for (let c = 0; c < C.p.N; c++) if (V.dot(C.p.cells[c].dir, d) * r > r - .12 * r / C.p.R) { top = Math.max(top, C.base(c) * SM.H + (C.base(c) ? .6 : 0)); for (let l = SM.LEVELS - 1; l >= 0; l--) if (C.get(c, l)) { top = Math.max(top, (l + 1) * SM.H + (l > 1 ? 3 : 1.6)); break; } } return Math.max(0, C.p.R + top + .8 - r); }
   /** Stellt das Sonnensystem so auf, dass Stern und Nachbarplaneten beim ersten Blick über dem Mond stehen. Danach zieht alles langsam weiter. */
-  function dawn() {
+  let weichBis = 0, koerper = null; function dawn() {
     const t = G.playing ? .8 : .5, f = cam.f, u = cam.u, X = V.cross(u, f), F = V.add(V.mul(f, -Math.cos(t)), V.mul(u, Math.sin(t))), U = V.add(V.mul(u, Math.cos(t)), V.mul(f, Math.sin(t))), h = Math.tan(FOV / 2), w = h * Math.min(2, innerWidth / innerHeight), at = (x, y) => V.norm(V.add(F, V.add(V.mul(X, x * w), V.mul(U, y * h))));
     G.sky = { s0: G.playing ? at(-.42, .66) : at(-.78, .5), ax: V.norm(V.add(V.mul(f, .55), V.mul(X, .83))), bodies: SM.BODIES.map((b, i) => b.at ? at(...(G.playing ? b.at : [[.8, .3], [.6, .74], [-.62, -.3]][i])) : V.norm(V.add(V.add(V.mul(X, b.dir[0]), V.mul(u, b.dir[1])), V.mul(f, b.dir[2])))) }; G.sunA = 0; G.drift = 0; sun = light(star = G.sky.s0);
   }
@@ -228,8 +236,8 @@
 
   /* ---------- Bewohner begleiten ---------- */
   const begleitung = G.begleitung = new SM.Begleitung(G, {
-    entdeckt, sag: m => say(m), leute: () => actions.leute(),
-    zurueck(p, v) { cam.f = V.norm(p); cam.u = V.tangent(v, cam.f); cam.zoom = .12; cam.zoomT = .34; cam.pitch = null; cam.bump = 0; halt(); camera(); dawn(); hints(); canvas.focus({ preventScroll: true }); },
+    entdeckt, stern: () => star, sag: m => say(m), leute: () => actions.leute(),
+    zurueck(p, v) { cam.f = V.norm(p); cam.u = V.tangent(v, cam.f); cam.zoom = .12; cam.zoomT = .34; cam.pitch = null; cam.bump = 0; halt(); camera(); dawn(); weichBis = SM.now + 5; hints(); canvas.focus({ preventScroll: true }); },
   });
   function begleite(m) { $('#einladung').hidden = true; look(false); more(false); hover = null; R.ghost.count = 0; halt(); $('#hint').textContent = ''; begleitung.start(m); canvas.focus({ preventScroll: true }); }
   /** Die Fähre springt auf den nächsten Mond: alles Weitere geschieht dort */
@@ -284,7 +292,8 @@
   document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x')?.addEventListener('click', () => d.close()); d.addEventListener('click', e => { if (e.target === d && d.id !== 'fail') d.close(); }); });
   const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const t = G.colony.p.themeId; K.vergiss(String(t)); load(new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000))), String(t)); cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
   const fresh = t => new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000)));
-  function travel(i) { if (String(i) === G.slot) return; const s = store.get('world.' + i), C = s ? K.welt(String(i)) : null; if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(s && C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
+  function travel(i) { if (String(i) === G.slot) return; /* erst abdunkeln, dann laden: so sieht niemand den Aufbau */ $('#schnitt').style.opacity = 1; begleitung.blende = 1.25; requestAnimationFrame(() => requestAnimationFrame(() => reise(i))); }
+  function reise(i) { const s = store.get('world.' + i), C = s ? K.welt(String(i)) : null; if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(s && C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
 
   /* ---------- Start ---------- */
   const shared = location.hash.length > 8 && SM.Colony.decode(location.hash.slice(1)), last = store.get('last'), saved = last && store.get('world.' + last) && SM.Colony.decode(store.get('world.' + last)), own = saved && saved.count > 0;
@@ -299,11 +308,11 @@
   /* ---------- Bildschleife ---------- */
   let lastT = performance.now(), slow = 0, nF = 0; G.step = (dt) => update(dt);
   function update(dt) { catchUp();
-    SM.now += dt; const C = G.colony, d = R.cellData; if (!G.settled) { let mv = 0; const k = 1 - Math.exp(-dt * 1.7); for (let c = 0; c < C.p.N; c++) { const i = c * 4; for (const [j, t, q] of [[0, C.life[c], k], [1, C.warm[c], k * 2], [2, soil(C, c), Math.min(1, k * 6)], [3, C.pond(c), Math.min(1, k * 9)]]) { const e = t - d[i + j]; d[i + j] += e * Math.min(1, q); mv = Math.max(mv, Math.abs(e)); } } R.uploadCells(); if (mv < .002) G.settled = true; }
+    SM.now += dt; if (fahrt) fahrt.t += dt; if (!G.folge && begleitung.blende > 0) { begleitung.blende = Math.max(0, begleitung.blende - Math.min(dt, .05) * 1.3); $('#schnitt').style.opacity = smooth(0, 1, begleitung.blende).toFixed(3); } const C = G.colony, d = R.cellData; if (!G.settled) { let mv = 0; const k = 1 - Math.exp(-dt * 1.7); for (let c = 0; c < C.p.N; c++) { const i = c * 4; for (const [j, t, q] of [[0, C.life[c], k], [1, C.warm[c], k * 2], [2, soil(C, c), Math.min(1, k * 6)], [3, C.pond(c), Math.min(1, k * 9)]]) { const e = t - d[i + j]; d[i + j] += e * Math.min(1, q); mv = Math.max(mv, Math.abs(e)); } } R.uploadCells(); if (mv < .002) G.settled = true; }
     for (const o of R.cellMesh) if (o && o.anim) { const t = SM.now - o.anim.t; if (t > 1.2) { o.anim = null; o.pop = [0, 0]; } else if (t >= 0) o.pop = o.anim.k === 1 ? [o.anim.l, -Math.exp(-7.500 * t) * Math.cos(15 * t)] : [0, o.anim.k * Math.exp(-6 * t) * Math.sin(20 * t)]; }
     cam.zoom += (cam.zoomT - cam.zoom) * (1 - Math.exp(-dt * (gest?.mode === 'pinch' ? 25 : cam.anchor ? 10 : 4))); { const q = 1 - Math.exp(-dt * 8); cam.high += (wantHigh() - cam.high) * q; if (view) cam.bump += (blocked() - cam.bump) * (1 - Math.exp(-dt * 6)); cam.pitch ??= autoPitch(cam.zoom); cam.pitch += (wantPitch() - cam.pitch) * q; if (Math.abs(cam.spin) > .0005) { const a = cam.spin * q; cam.spin -= a; spin(a); mouse.dirty = true; } } if (!G.playing) { cam.zoomT = .86; if (!matchMedia('(prefers-reduced-motion:reduce)').matches) cam.f = V.rot(cam.f, cam.u, dt * .05); } camera(); holdAnchor(); if (gest?.mode !== 'pinch' && Math.abs(cam.zoomT - cam.zoom) < .0005) cam.anchor = null; if (gest?.mode === 'move') { cam.om = V.lerp(cam.om, V.mul(cam.acc, 1 / Math.max(dt, .001)), .4); cam.acc = [0, 0, 0]; } rollWhilePainting(dt);
     if (!ptr.size && !G.folge) { if (Math.hypot(...cam.om) > .002) { rotW(V.mul(cam.om, dt)); cam.om = V.mul(cam.om, Math.exp(-dt * 4.500)); mouse.dirty = true; } const K = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), kx = K('a', 'd') + K('arrowleft', 'arrowright'), ky = K('w', 's') + K('arrowup', 'arrowdown'); const gx = clampTo(kx, -1, 1), gy = mod.shift ? 0 : clampTo(ky, -1, 1), sp = 520 / (Math.hypot(gx, gy) || 1), ease = 1 - Math.exp(-dt * 9); if (kx || ky) cam.anchor = null; if (mod.shift && ky) setPitch((cam.pitchT ?? cam.pitch) + ky * dt * .9); cam.mx += (gx * sp - cam.mx) * ease; cam.my += (gy * sp - cam.my) * ease; if (Math.abs(cam.mx) + Math.abs(cam.my) > 1) { turn(cam.mx * dt, cam.my * dt); mouse.dirty = true; } const s = K('q', 'e'); cam.rv += (s * 1.6 - cam.rv) * ease; if (Math.abs(cam.rv) > .002) { spin(cam.rv * dt); mouse.dirty = true; } const z = K('-', '+'); if (z) cam.zoomT = clamp(cam.zoomT + z * dt * .7); }
-    if (!G.playing) dawn(); G.drift += dt * .0012; if (G.time === 'auto') G.sunA += dt * TAU / 600; if (G.time === 'night') star = V.mul(cam.f, -1); else star = V.rot(G.sky.s0, G.sky.ax, G.sunA); const want = G.time === 'night' ? V.norm(V.add(V.mul(cam.f, -.85), V.add(V.mul(V.cross(cam.u, cam.f), .5), V.mul(cam.u, .35)))) : light(star); sun = V.norm(V.lerp(sun, want, 1 - Math.exp(-dt * 2.500))); if (!isFinite(sun[0])) sun = want; if (G.folge) sun = star = G.folge.licht(dt);
+    if (!G.playing) dawn(); G.drift += dt * .0012; if (G.time === 'auto') G.sunA += dt * TAU / 600; if (G.time === 'night') star = V.mul(cam.f, -1); else { const z = V.rot(G.sky.s0, G.sky.ax, G.sunA); star = SM.now < weichBis && !G.folge ? V.norm(V.lerp(star, z, 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))))) : z; if (!isFinite(star[0])) star = z; } const want = G.time === 'night' ? V.norm(V.add(V.mul(cam.f, -.85), V.add(V.mul(V.cross(cam.u, cam.f), .5), V.mul(cam.u, .35)))) : light(star); sun = V.norm(V.lerp(sun, want, 1 - Math.exp(-dt * 2.500))); if (!isFinite(sun[0])) sun = want; if (G.folge) sun = star = G.folge.licht(dt);
     syncLook(); camera(); if (G.folge) { const k = G.folge.tempo; voraus(4 * k); G.folge.vor(dt); const L = G.life; L.update(dt * k, SM.now, view.eye, R); if (G.life !== L) G.life.update(0, SM.now, view.eye, R); if (G.folge) { G.folge.nach(dt); sun = star = G.folge.star; } camera(); } else G.life.update(dt, SM.now, view.eye, R); if (mouse.dirty && free()) { mouse.dirty = false; if (mouse.over) aim(); else { R.ghost.count = 0; hover = null; } }
     if (sayM) { if (SM.now > sayT || !sayM.pos) { $('#say').classList.remove('on'); sayM = null; } else { const q = toScreen(V.mad(sayM.pos, V.norm(sayM.pos), .75)); $('#say').style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; } }
   }
@@ -312,8 +321,12 @@
     console.error(e); if (++fehler !== 3) return; K.springt = false; try { begleitung.stop(true); } catch (x) { console.error(x); begleitung.m = null; G.folge = G.blick = K.folge = null; document.body.classList.remove('folgt', 'steuert'); $('#pov').hidden = true; }
     try { load(G.colony, G.slot); show('Kurz gestolpert', 'Es geht weiter'); } catch (x) { console.error(x); }
   }
+  /** Nachbarplaneten; nach dem Begleiten gleiten sie an ihren Platz */
+  function himmel(dt) {
+    const k = clampTo(.45 + innerWidth / innerHeight * .45, .6, 1), q = SM.now < weichBis && koerper ? 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))) : 1; koerper = G.sky.bodies.map((d, i) => { const z = V.rot(d, G.sky.ax, G.drift); return q < 1 ? V.norm(V.lerp(koerper[i], z, q)) : z; }); return koerper.flatMap((d, i) => [...d, SM.BODIES[i].r * k]);
+  }
   function frame(t, once) {
-    if (!once) requestAnimationFrame(frame); const raw = (t - lastT) / 1000, dt = clamp(raw, 0, .05); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; R.render({ ...view, sun, star, bodies: G.sky.bodies.flatMap((d, i) => [...V.rot(d, G.sky.ax, G.drift), SM.BODIES[i].r * clampTo(.45 + innerWidth / innerHeight * .45, .6, 1)]), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); R.ghost.count = g;
+    if (!once) requestAnimationFrame(frame); const raw = (t - lastT) / 1000, dt = clamp(raw, 0, .05); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; R.render({ ...view, sun, star, bodies: himmel(dt), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); R.ghost.count = g;
     if (!once) { if (raw < .2) { slow = mix(slow, raw, .04); if (++nF > 100 && slow > .026 && R.scale > .5) { R.scale -= .14; nF = 0; slow = .016; } } }
   }
   G.frame = () => frame(performance.now(), true); G.load = load; G.apply = commit; requestAnimationFrame(frame);
