@@ -5,7 +5,7 @@ SM.NAMES = ['Pim', 'Olla', 'Knuffo', 'Zibbel', 'Mirre', 'Tapsi', 'Bohne', 'Lumi'
 
 SM.Life = class {
   constructor(colony, slot, K, R) {
-    this.c = colony; this.p = colony.p; this.slot = slot; this.K = K; this.R = R; this.ships = []; this.raum = null; this.folk = K.leute.get(slot) || []; { const wer = colony.p.themeId + '/' + colony.p.seed; if (this.folk.mond && this.folk.mond !== wer) this.folk = []; this.folk.mond = wer; } K.leute.set(slot, this.folk); this.sparks = []; this.r = rng(colony.p.seed + 99); const r = this.r;
+    this.c = colony; this.p = colony.p; this.slot = slot; this.K = K; this.R = R; this.ships = []; this.raum = null; this.folk = K.leute.get(slot) || []; { const wer = colony.p.themeId + '/' + colony.p.seed; if (this.folk.mond && this.folk.mond !== wer) { this.folk = []; K.unterwegs = K.unterwegs.filter(u => ![u.m.heim, u.m.job, u.welt, u.dort].includes(slot)); } this.folk.mond = wer; } K.leute.set(slot, this.folk); this.sparks = []; this.r = rng(colony.p.seed + 99); const r = this.r;
     this.belt = Array.from({ length: 90 }, () => ({ a: r() * TAU, d: this.p.R * (1.75 + r() * .5), h: (r() - .5) * 1.6, s: .5 + r() * r() * 3, v: .008 + r() * .008, up: V.norm([r() - .5, r() - .5, r() - .5]) }));
     this.sky = Array.from({ length: 9 }, () => { const ax = V.norm([r() - .5, 1.4, r() - .5]); return { ax, d: V.rot(V.tangent([1, r(), r()], ax), ax, r() * TAU), lat: (r() - .5) * 1.3, v: .012 + r() * .014, s: .55 + r() * .6, h: 5.6 + r() * 1.3 }; });
   }

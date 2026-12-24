@@ -6,7 +6,7 @@
     store = { get(k) { try { return localStorage.getItem('sternmoos-reisen.' + k) ?? localStorage.getItem('sternmoos.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sternmoos-reisen.' + k, v); } catch { } } };
   let R; try { R = new SM.Renderer(canvas); } catch (e) { console.error(e); $('#fail').showModal(); return; }
   const audio = new SM.Audio(), now0 = performance.now(); SM.now = 0;
-  const G = SM.game = { R, audio, tool: 'build', color: 1, wayT: 1, special: 2, land: 'up', undo: [], redo: [], time: 'auto', sunA: .9, slot: null, colony: null, life: null, births: new Map(), found: new Set(JSON.parse(store.get('found') || '[]')), playing: false };
+  const G = SM.game = { R, audio, tool: 'build', color: 1, wayT: 1, special: 2, land: 'up', undo: [], redo: [], time: 'auto', sunA: .9, slot: null, colony: null, life: null, births: new Map(), found: new Set((() => { try { return JSON.parse(store.get('found') || '[]'); } catch { return []; } })()), playing: false };
   const cam = G.cam = { f: [0, 0, 1], u: [0, 1, 0], zoom: .9, zoomT: .75, pitch: null, pitchT: null, high: 0, highT: 0, om: [0, 0, 0], acc: [0, 0, 0], anchor: null, spin: 0, mx: 0, my: 0, rv: 0, bump: 0 };
 
   const K = G.kosmos = new SM.Kosmos(store);
@@ -23,7 +23,7 @@
     late.clear(); colony.changed(); const bewuchs = vorrat?.C === colony ? vorrat.bewuchs : null; vorrat = null; for (let c = 0; c < colony.p.N; c++) if (!R.hatZelle(c)) R.setCell(c, colony.buildCell(c)); G.life.survey();
     colony.p.cells.forEach((_, c) => { R.cellData.set([colony.life[c], colony.warm[c], soil(colony, c), colony.p.cells[c].pond], c * 4); }); G.settled = false;
     audio.stimmung(colony.p.themeId); environment(false, bewuchs); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); }; G.life.beiWal = () => entdeckt('sternenwal');
-    window.onresize?.(); dawn();
+    $('#einladung').hidden = true; window.onresize?.(); dawn();
   }
   /** Wie stark der Boden festgetreten oder umgegraben ist */
   const soil = (C, c) => C.feat[c] === 3 && !C.pond(c) ? 1 : [0, 1, .8, .7, 0, 0][C.path[c]];
@@ -40,7 +40,7 @@
   function catchUp(ms = 5) { if (!late.size) return; const t = performance.now(); for (const c of late) { late.delete(c); rebuild(c, { l: 0, t: SM.now, k: .045 }); if (performance.now() - t > ms) break; } if (!late.size) environment(true); }
   /** changes: [{k, c, l, from, to}] mit k = v Baustein, p Weg, a Höhe, w Wasser, f Bewuchs, r Würfel */
   function apply(changes, back = false, silent = false) {
-    const C = G.colony, dirty = new Set(), hit = new Map(), ground = new Set(), was = C.p.cells.map(o => o.built);
+    const C = G.colony; C.vorposten = false; /* ab jetzt eine eigene Siedlung */ const dirty = new Set(), hit = new Map(), ground = new Set(), was = C.p.cells.map(o => o.built);
     for (const q of back ? [...changes].reverse() : changes) { const v = back ? q.from : q.to; if (q.k === 'v') { C.set(q.c, q.l, v); if (v) hit.set(q.c, q.l); } else if (q.k === 'p') C.path[q.c] = v; else if (q.k === 'f') C.feat[q.c] = v; else if (q.k === 'r') { C.vary[q.c] = v; if (C.gf(q.c)) hit.set(q.c, 0); } else { C.p.cells[q.c][q.k === 'a' ? 'alt' : 'pond'] = v; ground.add(q.c); } dirty.add(q.c); }
     for (const c of [...dirty]) for (const n of C.p.cells[c].nb) dirty.add(n);
     const near = new Set(dirty); for (const c of near) for (const n of C.p.cells[c].nb) dirty.add(n); C.refresh(); for (const c of C.changed()) { dirty.add(c); for (const n of C.p.cells[c].nb) dirty.add(n); }
@@ -92,7 +92,7 @@
     view = { span: Math.log(fit / 12.5), eye0, eye, focus: fc, dist, proj, vp, ivp: M4.inv(vp), up: V.norm(V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), fov: FOV, near: .5, far: 260 }; ueberblenden();
   }
   /** Kamerafahrt zwischen zwei Ansichten: im Bogen über den Mond statt mit einem Schnitt. Die Zielansicht darf sich dabei weiterbewegen. */
-  let fahrt = null; G.fahrt = (d = 1.6) => { if (!view) return; const { eye, focus, up, fov, dist, near, far, ao } = view; fahrt = { eye, focus, up, fov, dist, near, far, ao, t: 0, d }; };
+  let fahrt = null; G.fahrt = (d = 1.6) => { if (!view) return; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { begleitung.blende = 1; return; } /* wer wenig Bewegung mag, bekommt eine Blende */ const { eye, focus, up, fov, dist, near, far, ao } = view; fahrt = { eye, focus, up, fov, dist, near, far, ao, t: 0, d }; };
   function ueberblenden() {
     if (!fahrt) return; const a = fahrt, b = view, u = a.t / a.d, x = u * u * u * (u * (u * 6 - 15) + 10); if (u >= 1) { fahrt = null; return; }
     const weg = V.dist(a.eye, b.eye), kugel = (p, q, hub) => { const l = V.len(p), m = V.len(q), d = V.norm(V.lerp(V.mul(p, 1 / l), V.mul(q, 1 / m), x)), nah = smooth(2, 5, weg); return V.lerp(V.lerp(p, q, x), V.mul(d, mix(l, m, x) + hub * Math.sin(Math.PI * x) ** 2), nah); };
@@ -147,7 +147,7 @@
     R.upload(R.ghost, m);
   }
   function act(x, y, tool) {
-    const [o, d] = ray(x, y); if (tool !== 'erase') for (const m of G.life.folk) { if (!m.pos) continue; const v = V.sub(V.mad(m.pos, V.norm(m.pos), .15), o), t = V.dot(v, d); if (Math.sqrt(Math.max(0, V.dot(v, v) - t * t)) < .2 && V.dot(V.norm(m.pos), V.norm(V.sub(o, m.pos))) > .1) { const h = G.colony.pick(o, d); if (h && V.dist(o, h.point) < t - .5) continue; G.life.greet(m); audio.squeak(); G.colony.note('freund', 0); discover(); say(m); einladen(m); return; } }
+    const [o, d] = ray(x, y); if (tool !== 'erase') for (const m of G.life.folk) { if (!m.pos || m.wo !== 'draussen') continue; const v = V.sub(V.mad(m.pos, V.norm(m.pos), .15), o), t = V.dot(v, d); if (Math.sqrt(Math.max(0, V.dot(v, v) - t * t)) < .2 && V.dot(V.norm(m.pos), V.norm(V.sub(o, m.pos))) > .1) { const h = G.colony.pick(o, d); if (h && V.dist(o, h.point) < t - .5) continue; G.life.greet(m); audio.squeak(); G.colony.note('freund', 0); discover(); say(m); einladen(m); return; } }
     const t = target(x, y, tool), C = G.colony; if (!t) return; const c = t.c, lv = t.l < 0 ? C.base(c) : t.l, p = V.mul(C.p.cells[c].dir, C.p.levelR(lv) + .15);
     if (tool === 'build' || tool === 'special') { // Wer neu baut, bekommt jedes Mal eine andere Laune
       const ch = [{ k: 'v', c, l: t.l, from: 0, to: tool === 'special' ? G.special * 8 + 1 : G.color }]; if (C.empty(c)) ch.push({ k: 'r', c, from: C.vary[c], to: Math.floor(Math.random() * 16) }); if (C.feat[c] && t.l === C.base(c)) ch.push({ k: 'f', c, from: C.feat[c], to: 0 }); if (C.path[c] === 5 && t.l === C.base(c)) ch.push({ k: 'p', c, from: 5, to: 0 });
@@ -201,7 +201,7 @@
   }
   addEventListener('pointermove', e => {
     mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
-    if (gest?.mode === 'folge') { if (ptr.size === 1) G.folge?.zieh(dx, dy); return; }
+    if (gest?.mode === 'folge') { if (ptr.size === 1) { gest.d = 0; G.folge?.zieh(dx, dy); } else if (ptr.size === 2 && G.folge?.sicht === 'hinter') { const d = mid().d; if (gest.d && d) G.folge.zoom(Math.log(gest.d / d) / .0016); gest.d = d; } return; }
     if (ptr.size === 2) { if (gest.last) twoFingers(); return; }
     if (gest.mode === 'tap' && Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 5 : 10)) { clearTimeout(gest.hold); gest.mode = gest.drag; canvas.classList.add('drag'); R.ghost.count = 0; hover = null; }
     if (gest.mode === 'move') grab(ox, oy, p.x, p.y); else if (gest.mode === 'gaze') gaze(dx, dy);
@@ -231,7 +231,7 @@
   const keys = new Set(), mod = { shift: false }, mods = e => { mod.shift = e.shiftKey; }; addEventListener('keydown', e => {
     mods(e); if (e.target.type === 'range' && /^(Arrow|Page|Home|End)/.test(e.key)) return;
     if (!G.playing || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey)) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
-    if (G.folge) { if (e.target.closest?.('#ziele') && k === 'enter') return; if (!e.repeat || k === ' ') G.folge.taste(k); G.folge?.keys.add(k); if (k.startsWith('arrow') || k === ' ' || k === 'enter') e.preventDefault(); return; }
+    if (G.folge) { if ((k === 'enter' || k === ' ') && e.target.closest?.('button')) return; /* Knöpfe lösen sich selbst aus */ if (!e.repeat || k === ' ') G.folge.taste(k); G.folge?.keys.add(k); if (k.startsWith('arrow') || k === ' ' || k === 'enter') e.preventDefault(); return; }
     keys.add(k); if (k >= '1' && k <= '8') { setColor(+k); setTool('build'); } else if (k === 'l') setTool('land'); else if (k === 'g') setTool('special'); else if (k === 'r') setTool('dice'); else if (k === 'b') setTool('build'); else if (k === 'p') setTool('path'); else if (k === 'x') setTool('erase'); else if (k === 'z') undo(); else if (k === 'y') redo(); else if (k === 'f') photo(); else if (k === 't') actions.time(); else if (k === 'c') { if (panel.hidden) more(true); look(); } else if (k === '0') resetLook(); else if (k === 'm') actions.leute(); else if (k === 'escape') look(false);
     if (k.startsWith('arrow')) e.preventDefault();
   }); addEventListener('keyup', e => { mods(e); keys.delete(e.key.toLowerCase()); begleitung.keys.delete(e.key.toLowerCase()); }); addEventListener('blur', () => { keys.clear(); begleitung.keys.clear(); mod.shift = false; });
@@ -241,7 +241,7 @@
     entdeckt, stern: () => star, sag: m => say(m), leute: () => actions.leute(),
     zurueck(p, v) { cam.f = V.norm(p); cam.u = V.tangent(v, cam.f); cam.zoom = .12; cam.zoomT = .34; cam.pitch = null; cam.bump = 0; halt(); camera(); dawn(); weichBis = SM.now + 5; hints(); canvas.focus({ preventScroll: true }); },
   });
-  function begleite(m) { $('#einladung').hidden = true; look(false); more(false); hover = null; R.ghost.count = 0; halt(); $('#hint').textContent = ''; begleitung.start(m); canvas.focus({ preventScroll: true }); }
+  function begleite(m) { $('#einladung').hidden = true; if (!G.life.folk.includes(m)) { show(`${m.name} ist gerade abgereist`); return; } look(false); more(false); hover = null; R.ghost.count = 0; halt(); $('#hint').textContent = ''; begleitung.start(m); canvas.focus({ preventScroll: true }); }
   /** Die Fähre springt auf den nächsten Mond: alles Weitere geschieht dort */
   K.sprung = (s, slot) => {
     const alt = G.life, C = K.welt(slot), mit = s.who, um = () => { s.t = SM.FLUG.rein; s.fern = true; for (const m of mit) m.phase = m.heim === alt.slot ? 'zurueck' : 'hin'; show('Die Fähre dreht um', 'Dort gibt es gerade keinen Landeplatz'); }; if (!C || C === alt.c || !SM.haefen(C).length) { um(); return; }
@@ -292,17 +292,17 @@
   };
   document.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => actions[b.dataset.act](); });
   document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x')?.addEventListener('click', () => d.close()); d.addEventListener('click', e => { if (e.target === d && d.id !== 'fail') d.close(); }); });
-  const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const t = G.colony.p.themeId; K.vergiss(String(t)); load(new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000))), String(t)); cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
+  const reset = $('#reset'); reset.onclick = () => { if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.textContent = 'Wirklich? Die Siedlung hier ist dann weg.'; return; } $('#worlds').close(); const slot = G.slot; K.vergiss(slot); load(fresh(G.colony.p.themeId), slot); /* derselbe Platz: auf einem Gastmond bleibt der eigene Mond heil */ cam.zoom = 1; cam.zoomT = .42; save(); hints(); };
   const fresh = t => new SM.Colony(SM.makePlanet(t, 1 + Math.floor(Math.random() * 60000)));
   function travel(i) { if (String(i) === G.slot) return; /* erst abdunkeln, dann laden: so sieht niemand den Aufbau */ $('#schnitt').style.opacity = 1; begleitung.blende = 1.25; requestAnimationFrame(() => requestAnimationFrame(() => reise(i))); }
-  function reise(i) { const s = store.get('world.' + i), C = s ? K.welt(String(i)) : null; if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(s && C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
+  function reise(i) { const s = store.get('world.' + i), w = K.welten.get(String(i))?.C, C = s ? K.welt(String(i)) : w && w.count && !w.vorposten ? w : null; /* ohne Speicher zählt, was noch im Kopf ist */ if (!C || C.vorposten && !C.count) K.vergiss(String(i)); load(C && !C.vorposten ? C : (s && SM.Colony.decode(s)) || fresh(i), String(i)); cam.zoom = 1; cam.zoomT = .45; save(); hints(); show(SM.THEMES[i].name); }
 
   /* ---------- Start ---------- */
   const shared = location.hash.length > 8 && SM.Colony.decode(location.hash.slice(1)), last = store.get('last'), saved = last && store.get('world.' + last) && SM.Colony.decode(store.get('world.' + last)), own = saved && saved.count > 0;
   let begin; const showcase = () => { const c = new SM.Colony(SM.makePlanet(0, 42)); c.grow(7); SM.setzeHafen(c); return c; };
   if (shared) { load(shared, 'gast'); $('#go').textContent = 'Diesen Mond besuchen'; } else if (own) { load(saved, last); $('#go').textContent = 'Weiterbauen'; } else load(showcase(), '0');
   if (shared || own) $('#demo').hidden = true;
-  begin = keep => { audio.start(); if (!keep) load(new SM.Colony(SM.makePlanet(0, 42)), '0'); G.playing = true; dawn(); document.body.classList.remove('intro'); cam.zoomT = keep ? .5 : .36; discover(); if (!shared) save(); hints(); canvas.focus(); };
+  begin = keep => { audio.start(); if (!keep) { K.vergiss('0'); /* die Bewohner der Vorschau bleiben dort */ load(new SM.Colony(SM.makePlanet(0, 42)), '0'); } G.playing = true; dawn(); document.body.classList.remove('intro'); cam.zoomT = keep ? .5 : .36; discover(); if (!shared) save(); hints(); canvas.focus(); };
   $('#go').onclick = () => begin(!!(shared || own)); $('#demo').onclick = () => begin(true);
   device(matchMedia('(pointer:coarse)').matches ? 'touch' : /Mac/.test(navigator.platform) ? 'pad' : 'maus');
   setTool('build'); setColor(2); applySound(); $('#count').textContent = G.found.size || ''; addEventListener('hashchange', () => { const c = SM.Colony.decode(location.hash.slice(1)); if (c) load(c, 'gast'); });
@@ -321,7 +321,7 @@
   }
   /** Geht in einem Bild etwas schief, läuft das Spiel trotzdem weiter. Beim ersten Mal nur melden, bei Wiederholung das Begleiten beenden und den Mond frisch laden. */
   let fehler = 0; function retten(e) {
-    console.error(e); if (++fehler !== 3) return; K.springt = false; try { begleitung.stop(true); } catch (x) { console.error(x); begleitung.m = null; G.folge = G.blick = K.folge = null; document.body.classList.remove('folgt', 'steuert', 'ruhig'); $('#pov').hidden = true; }
+    console.error(e); if (++fehler !== 3 && !G.life?.tot) return; /* scheitert ein Mondwechsel, steht der alte Mond schon still: sofort neu laden */ K.springt = false; try { begleitung.stop(true); } catch (x) { console.error(x); begleitung.m = null; G.folge = G.blick = K.folge = null; document.body.classList.remove('folgt', 'steuert', 'ruhig'); $('#pov').hidden = true; }
     try { load(G.colony, G.slot); show('Kurz gestolpert', 'Es geht weiter'); } catch (x) { console.error(x); }
   }
   /** Nachbarplaneten; nach dem Begleiten gleiten sie an ihren Platz */
