@@ -83,7 +83,7 @@ SM.Begleitung = class {
       f.f = this.sicht === 'ich' ? this.v : V.tangent(dir, f.d); if (this.sicht !== 'ich' && y > -.3) this.v = V.tangent(V.lerp(this.v, dir, dt * .9 * Math.abs(x)), f.d);
     } else if (this.sicht === 'ich') f.f = this.v;
     /* Wer beim Übernehmen schon zu dicht an einem Ding stand, gleitet beim Losgehen erst einmal davon weg */
-    if (f.geht) for (const o of L.umher(f.c)) { const w = V.tangent(V.sub(f.p, o.p), f.d), n = V.dist(f.p, o.p); if (n < o.r + .06) { const s = dt * .5, c = this.platz(f, w, s); if (c !== null) { f.d = V.norm(V.mad(f.d, w, s / P.R)); f.c = c; } } }
+    if (f.geht) for (const o of L.umher(f.c)) { const w = V.tangent(V.sub(f.p, o.p), f.d), n = V.dist(f.p, o.p); if (n < o.r + .03) { const s = dt * .5, c = this.platz(f, w, s); if (c !== null) { f.d = V.norm(V.mad(f.d, w, s / P.R)); f.c = c; } } }
     { /* Anlaufen und Abbremsen mit Schwung */ const w = f.lauf = V.lerp(V.mad(f.lauf ||= [0, 0, 0], f.d, -V.dot(f.lauf, f.d)), soll, 1 - Math.exp(-dt * 15)), s = V.len(w); if (s > .004) { const q = this.platz(f, V.mul(w, 1 / s), s * dt); if (q === null) f.lauf = [0, 0, 0]; else { f.d = V.norm(V.mad(f.d, w, dt / P.R)); f.c = q; } } }
     const z = this.hoehe(f.d, f.c); f.h += (z - f.h) * (1 - Math.exp(-dt * 14)); if (f.luft) { f.vy -= dt * 3.4; f.luft = Math.max(0, f.luft + f.vy * dt); } f.p = V.mul(f.d, f.h + f.luft); m.from = m.to = f.c; m.t = 1;
   }
