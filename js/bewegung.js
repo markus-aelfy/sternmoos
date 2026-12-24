@@ -18,7 +18,8 @@ SM.drehe = (o, f, soll, up, w, dt, max = 9) => {
 SM.GLIEDER = new Float32Array([-.041, 0, 0, 0, .041, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 /** Wie Mooslinge Dinge halten: p Griffpunkt im Körperrahmen (x nach links, y hoch, z nach vorn), halb: halber Abstand beider Hände, 0 = nur die rechte, mund: Lage beim Trinken und Beißen, neig: nach vorn gekippt */
 SM.GRIFF = { becher: { p: [0, .088, .128], halb: .038, mund: [0, .127, .136] }, brot: { p: [0, .09, .13], halb: .044, mund: [0, .145, .138] }, buch: { p: [0, .094, .14], halb: .054 }, kanne: { p: [-.05, .112, .132], neig: .35 }, koffer: { p: [0, .12, .122], halb: .03 } };
-for (const k of ['werkzeug', 'hammer', 'loeffel', 'pinsel', 'feder', 'schere']) SM.GRIFF[k] = { p: [-.05, .098, .13] };
+for (const k of ['werkzeug', 'hammer', 'loeffel', 'pinsel', 'feder', 'schere', 'schieber']) SM.GRIFF[k] = { p: [-.05, .098, .13] };
+SM.GRIFF.teekanne = SM.GRIFF.kanne; SM.GRIFF.laib = { p: [0, .1, .13], halb: .044 };
 /** So dick sind Dinge auf Bodenhöhe, um die Mooslinge herumgehen */
 SM.DICK = { tree: .06, pine: .09, shroom: .1, bush: .15, rock: .2, crystal: .18, lantern: .03, bench: .14, laundry: .16, scope: .1, capsule: .56, parasol: .16, hive: .12, fountain: .46, statue: .2, maypole: .16, signpost: .03, geode: .5, topiary: .1, bigtree: .26, dragon: .4, sheep: .15, scare: .06, stump: .1, veg: .1, vogelhaus: .03 };
 
