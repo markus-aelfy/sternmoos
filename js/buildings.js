@@ -98,7 +98,7 @@ Object.assign(SM.Colony.prototype, {
       local(.01, () => {
         if (q < .3) { m.lathe([[.2, 0], [.09, .08], [.07, .3], [.17, .4], [.13, .38]], 9, C.dark, MAT.METAL); m.ball([0, .42, 0], .1, hex('#ffae5c'), MAT.LAMP, { sy: 1.3, seg: 8, rings: 5 }); }
         else if (q < .5) { m.box([0, .12, 0], [.2, .1, .5], C.plank); for (const x of [-.13, .13]) for (const z of [-.15, .15]) { m.push([x, .1, z], [0, 1, 0], [1, 0, 0], [0, 0, -1]).lathe([[0, -.02], [.1, -.02], [.1, .02], [0, .02]], 10, C.bark).pop(); } m.rod([0, .15, -.1], [0, .55, .3], .02, .02, C.bark); m.ball([0, .56, .31], .07, C.gold, MAT.METAL); }
-        else if (q < .66) { for (const [x, z] of [[0, 0], [.2, .05], [.09, .18]]) { m.lathe([[.08, 0], [.1, .1], [.08, .2], [0, .2]].map(([a, y]) => [a, y]), 9, C.bark, 0, {}); m.push([x, 0, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[.08, 0], [.1, .1], [.08, .2], [0, .2]], 9, C.plank).pop(); } }
+        else if (q < .66) { for (const [x, z] of [[0, 0], [.2, .05], [.09, .18]]) { m.push([x, 0, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[.08, 0], [.1, .1], [.08, .2], [.07, .19], [0, .19]], 11, C.plank).lathe([[.091, .045], [.095, .055], [.098, .07]], 11, C.dark, MAT.METAL).lathe([[.098, .13], [.095, .145], [.091, .155]], 11, C.dark, MAT.METAL).pop(); } }
       }, q * 20); if (q > .66 || !this.p.cells[c].nb.some(n => this.get(n, l))) flag(0, 1);
     }
     if (this.castle[c] > 1) for (const k of free) if (this.rnd(c, k, 83) < (royal ? .85 : .55)) { this.turret(m, c, l, A, k, wall, trim, roof, this.rnd(c, k, 84) * .3 - (type === 'zinnen' ? .1 : 0)); this.note('ecktuermchen', c); }
@@ -124,7 +124,7 @@ Object.assign(SM.Colony.prototype, {
     for (let k = 0; k < o.n; k++) {
       if (A.pres[k]) { if (open.includes(k)) this.tunnel(m, c, k, trim, null); continue; } const F = this.wall(c, l, k, I(.4)), q = this.rnd(c, k, l + 7);
       m.push(F.o, F.X, F.Y, F.Z); if (open.includes(k)) { this.archWall(m, F, w, trim, mat); m.pop(); this.tunnel(m, c, k, trim, F); continue; }
-      if (!this.blocked(c, k, l)) { if (doors.includes(k)) { this.door(m, col, trim, q); if (q < .7) { for (const [x, y] of [[.36, .08], [.44, .08], [.4, .19]]) m.ball([x, y, .14], .085, hex('#e9d9b8'), 0, { seg: 7, rings: 5, sy: .8 }); } } else if (k !== wheelAt && q < .5) this.window(m, col, trim, .5, q, l); else if (k !== wheelAt && q < .65) this.ivy(m, q * 30, .7); }
+      if (!this.blocked(c, k, l)) { if (doors.includes(k)) { this.door(m, col, trim, q); this.tuerzeug(m, c, F, col, trim, q < .7 ? 8 : this.tint[c]); } else if (k !== wheelAt && q < .5) this.window(m, col, trim, .5, q, l); else if (k !== wheelAt && q < .65) this.ivy(m, q * 30, .7); }
       m.pop(); if (k === wheelAt) { this.note('wassermuehle', c); this.spinner(c, { type: 'wheel', p: V.mad(V.mad(F.o, F.Y, .3), F.Z, .2), f: F.Z, up: F.Y, v: 1.1, s: 1, col: col.roof }); m.push(F.o, F.X, F.Y, F.Z).rod([0, .3, -.02], [0, .3, .34], .035, .035, C.bark).pop(); }
     }
     if (above) return; const type = this.roofType(c, l), face = this.sailEdge(c, l), F = this.wall(c, l, face, I(1)), high = l - b >= 3 || (o.alt >= 2 && l > b);
@@ -224,7 +224,13 @@ Object.assign(SM.Colony.prototype, {
   },
 
   /* ================= Hausdetails ================= */
-  ivy(m, seed, h = .75) { for (let i = 0; i < 13; i++) { const y = .02 + hash(seed | 0, i) * h * (1 - (i % 3) * .2), x = (hash(seed | 0, i, 3) - .5) * .62 * (1.1 - y); m.ball([x, y, .01], .055 + hash(seed | 0, i, 5) * .045, i % 2 ? C.green : C.green2, 0, { seg: 6, rings: 3, sz: .5 }); if (i % 4 === 0) m.ball([x + .02, y + .02, .045], .02, seed % 2 < 1 ? C.pink : C.white, 0, { seg: 5, rings: 3 }); } },
+  ivy(m, seed, h = .75) { // Kletterpflanze: Ranken mit gefalteten Blättern
+    const S = seed | 0, bunt = seed % 2 < 1 ? C.pink : C.white; for (let r = 0; r < 4; r++) {
+      const x0 = (r - 1.5) * .13 + (hash(S, r, 1) - .5) * .06, H = h * (.55 + hash(S, r, 2) * .5), dx = (hash(S, r, 3) - .5) * .2; let p = [x0, -.12, .008]; for (let i = 1; i <= 4; i++) { const t = i / 4, q = [x0 + dx * t + Math.sin(t * 5 + r) * .03, -.12 + (H + .12) * t, .008]; m.rod(p, q, .007, .005, tone(C.bark, .9), 0, 3, false); p = q; }
+      for (let i = 0; i < 9; i++) { const t = (i + .6) / 9, y = -.06 + (H + .08) * t, x = x0 + dx * t + Math.sin(t * 5 + r) * .03 + (i % 2 ? .045 : -.045) * (1.15 - t * .5), g = .042 * (1.25 - t * .45), a = (i % 2 ? -.7 : .7) + hash(S, i, r) * .5, X = [Math.cos(a), Math.sin(a), 0], Y = [-X[1], X[0], 0], cc = tone((i + r) % 3 ? C.green : C.green2, .86 + .2 * t), P = (u, v, z) => [x + (X[0] * u + Y[0] * v) * g, y + (X[1] * u + Y[1] * v) * g, z], O = P(0, -1, .014), U = P(0, 1.15, .02), L = P(-.95, .1, .012), R = P(.95, .1, .012), M = P(0, .05, .034), n = [0, .3, .95], nl = V.norm([-X[0] * .6, .3, .8]), nr = V.norm([X[0] * .6, .3, .8]); m.triC(O, L, M, n, nl, n, tone(cc, .8), cc, cc); m.triC(L, U, M, nl, n, n, cc, tone(cc, 1.1), cc); m.triC(O, R, M, n, nr, n, tone(cc, .8), cc, cc); m.triC(R, U, M, nr, n, n, cc, tone(cc, 1.1), cc); }
+      if (r % 2 === 0) m.push([x0 + dx * .7 + .03, H * .66, .035], [1, 0, 0], [0, 0, 1], [0, -1, 0]).lathe([[.026, 0], [.012, .008], [0, .009]], 6, [bunt, C.gold]).pop();
+    }
+  },
   shutters(m, c) { for (const s of [-1, 1]) { m.box([s * .275, .52, .03], [.12, .42, .03], c, 0, .008); for (let i = 0; i < 4; i++) m.box([s * .275, .39 + i * .085, .047], [.085, .022, .01], tone(c, .82), 0, .002); } },
   oriel(m, col, trim, q) { // Erker
     const z = .19; m.box([0, .5, z / 2], [.5, .52, z], V.lerp(col.wall, C.white, .25)); m.box([0, .22, z / 2 + .01], [.56, .06, z + .05], trim); m.box([0, .77, z / 2 + .01], [.56, .05, z + .05], trim); m.push([0, .24, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[0, -.2], [.06, -.18], [.2, -.03]], 10, trim, 0, { a0: 0, a1: Math.PI }).pop();

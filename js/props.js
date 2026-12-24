@@ -88,6 +88,26 @@ class Mesh {
     }
     return this;
   }
+  /** Beidseitig sichtbares Dreieck (Blätter, Halme): beide Seiten bekommen dasselbe Licht, sonst wirkt die Rückseite schwarz */
+  blatt(a, b, c, na, nb, nc, col, m = 0, cb = col, cc = col) {
+    const [A, B, C] = [a, b, c].map(p => this.P(p)), [x, y, z] = [na, nb, nc].map(n => this.D(n));
+    this.vert(A, x, col, m); this.vert(B, y, cb, m); this.vert(C, z, cc, m); this.vert(A, x, col, m); this.vert(C, z, cc, m); this.vert(B, y, cb, m);
+  }
+  /** Laub, Wolle, Schnee: verschmolzene Kugeln [x, y, z, r, helligkeit]. Oben heller als unten, die Normalen folgen teils der ganzen Form, und was in einer anderen Kugel steckt, entfällt. */
+  krone(kugeln, col, { sy = .86, seg = 12, rings = 7, rund = .3, tief = .74, boden = -9, mat = 0 } = {}) {
+    const M = kugeln.reduce((a, b) => V.mad(a, b, b[3]), [0, 0, 0]).map(x => x / kugeln.reduce((a, b) => a + b[3], 0)), gross = Math.max(...kugeln.map(b => b[3]));
+    kugeln.forEach((b, bi) => {
+      const f = Math.sqrt(b[3] / gross), n = Math.max(7, Math.round(seg * f)), k = Math.max(4, Math.round(rings * f)), P = [];
+      for (let i = 0; i <= k; i++) for (let j = 0; j < n; j++) {
+        const t = -Math.PI / 2 + Math.PI * i / k, a = TAU * (j + (i % 2) * .5) / n + bi, d = [Math.cos(t) * Math.cos(a), Math.sin(t), Math.cos(t) * Math.sin(a)], r = b[3] * (1 + .035 * Math.sin(a * 3 + bi * 2) * Math.cos(t));
+        const p = [b[0] + d[0] * r, Math.max(boden, b[1] + d[1] * r * sy), b[2] + d[2] * r], N = V.norm(V.lerp(V.norm([d[0], d[1] / sy, d[2]]), V.norm(V.sub(p, M)), rund));
+        P.push({ p, N, c: tone(col, (b[4] || 1) * mix(tief, 1.06, smooth(-1, .9, N[1]))), innen: kugeln.some((q, i) => i !== bi && Math.hypot(p[0] - q[0], (p[1] - q[1]) / sy, p[2] - q[2]) < q[3] * .93) });
+      }
+      const zeig = (A, B, C) => { if (!(A.innen && B.innen && C.innen)) this.triC(A.p, B.p, C.p, A.N, B.N, C.N, A.c, B.c, C.c, mat); };
+      for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) { const g = (u, v) => P[u * n + (v + n) % n], s = i % 2; if (i < k - 1) zeig(g(i, j), g(i + 1, j + s), g(i + 1, j + s - 1)); if (i) zeig(g(i, j), g(i, j + 1), g(i + 1, j + s)); }
+    });
+    return this;
+  }
   /** Fläche in der XY-Ebene, nach +Z herausgezogen */
   plate(pts, z0, z1, col, m = 0, side = col, sm = 0) {
     const c = [0, 0]; pts.forEach(p => { c[0] += p[0] / pts.length; c[1] += p[1] / pts.length; });
@@ -100,13 +120,13 @@ class Mesh {
   }
   /** Rahmen zwischen zwei gleich langen Konturen */
   frame(out, inn, z0, z1, col, m = 0) {
-    const k = out.length, F = [0, 0, 1];
+    const k = out.length, F = [0, 0, 1], innen = tone(col, .8); /* Laibung etwas dunkler, das gibt Tiefe */
     for (let i = 0; i < k; i++) {
       const j = (i + 1) % k, a = out[i], b = out[j], c = inn[j], d = inn[i];
       this.quad([...a, z1], [...b, z1], [...c, z1], [...d, z1], F, col, m);
       const n = V.norm([b[1] - a[1], a[0] - b[0], 0]);
       this.quad([...a, z0], [...b, z0], [...b, z1], [...a, z1], n, col, m);
-      this.quad([...d, 0], [...c, 0], [...c, z1], [...d, z1], V.mul(n, -1), col, m);
+      this.quad([...d, 0], [...c, 0], [...c, z1], [...d, z1], V.mul(n, -1), innen, m);
     }
     return this;
   }
@@ -147,51 +167,71 @@ SM.laufen = (m, strecke, dt) => {
   m.gangphase = ((m.gangphase || 0) + strecke / m.s * TAU / SM.umlauf(Math.max(ziel, m.gang, .22))) % TAU;
 };
 
+/** Blütenstiele: je Stiel [x, z, höhe], darauf zeichnet blüte() um den Ursprung; dazu ein Blatt am Stiel */
+const stiele = (m, L, bluete, gruen = C.green2) => L.forEach(([x, z, h], i) => {
+  const a = i * 2.2 + .6, q = [x * 1.15, h, z * 1.15]; m.sway = 0; m.rod([x, -.02, z], [x, .03, z], .008, .008, gruen, 0, 4, false); m.sway = 60; m.rod([x, .03, z], q, .008, .006, gruen, 0, 4, false);
+  const d = [Math.cos(a), 0, Math.sin(a)], s = [-d[2] * .016, 0, d[0] * .016], u = [0, 1, 0], b = [x, .035, z], k = [x + d[0] * .034, .078, z + d[2] * .034], e = [x + d[0] * .072, .088, z + d[2] * .072], g = tone(gruen, 1.2); m.blatt(b, V.add(k, s), V.sub(k, s), u, u, u, gruen); m.blatt(V.add(k, s), e, V.sub(k, s), u, u, u, gruen, 0, g, gruen);
+  m.push(q, [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]); bluete(i); m.pop(); m.sway = 0;
+});
+/** ein Blütenblatt: vom Kelch r0 zur Spitze r1, in der Mitte gewölbt; y0, y1: Höhe innen und außen */
+const blueten = (m, n, r0, r1, w, y0, y1, col, mat = 0) => {
+  for (let i = 0; i < n; i++) {
+    const a = TAU * i / n, d = [Math.cos(a), Math.sin(a)], P = (r, y, s) => [d[0] * r - d[1] * s, y, d[1] * r + d[0] * s], rm = mix(r0, r1, .62), ym = mix(y0, y1, .6), A = P(r0, y0, 0), L = P(rm, ym - .003, w), R = P(rm, ym - .003, -w), E = P(r1, y1, 0), K = P(rm, ym + .006, 0), N = V.norm([-d[0] * (y1 - y0) / (r1 - r0), 1, -d[1] * (y1 - y0) / (r1 - r0)]), l = V.norm(V.add(N, P(0, 0, .5))), r = V.norm(V.add(N, P(0, 0, -.5))), hell = tone(col, 1.04), tief = tone(col, .82);
+    m.triC(A, L, K, N, l, N, tief, col, col, mat); m.triC(L, E, K, l, N, N, col, hell, col, mat); m.triC(A, R, K, N, r, N, tief, col, col, mat); m.triC(R, E, K, r, N, N, col, hell, col, mat);
+    const U = V.mul(N, -1); m.tri(A, L, E, U, U, U, tief, mat); m.tri(A, E, R, U, U, U, tief, mat);
+  }
+};
+
 SM.props = {
   tuft(m) {
     tint(m, () => { for (let i = 0; i < 7; i++) {
-      const a = i * 2.4, r = .03 + (i % 3) * .022, h = .1 + hash(i, 3) * .1, x = Math.cos(a) * r, z = Math.sin(a) * r, l = .05;
-      m.sway = 0; const p = [x, 0, z], q = [x + Math.cos(a) * l, h, z + Math.sin(a) * l], s = [-Math.sin(a) * .018, 0, Math.cos(a) * .018], n = V.norm([Math.cos(a) * .3, 1, Math.sin(a) * .3]);
-      m.tri(V.add(p, s), V.sub(p, s), q, n, n, n, tone(C.white, .92)); m.tri(V.sub(p, s), V.add(p, s), q, V.mul(n, -1), V.mul(n, -1), V.mul(n, -1), tone(C.white, .8));
+      const a = i * 2.4, r = .02 + (i % 3) * .022, h = .09 + hash(i, 3) * .1, d = [Math.cos(a), 0, Math.sin(a)], s = [-d[2], 0, d[0]], P = (l, y, w) => [d[0] * (r + l) + s[0] * w, y, d[2] * (r + l) + s[2] * w], n = V.norm([d[0] * .35, 1, d[2] * .35]), un = tone(C.white, .74), ob = tone(C.white, .9 + (i % 3) * .07);
+      const mi = V.lerp(un, ob, .6), A = P(0, -.04, .011), B = P(0, -.04, -.011), E = P(.018, h * .58, .012), F = P(.018, h * .58, -.012), S = P(.06 + (i % 2) * .025, h, 0);
+      m.blatt(A, E, F, n, n, n, un, 0, mi, mi); m.blatt(A, F, B, n, n, n, un, 0, mi, un); m.blatt(E, S, F, n, n, n, mi, 0, ob, mi);
     } });
   },
-  flower(m) {
-    for (let f = 0; f < 3; f++) {
-      const a = f * 2.2, x = Math.cos(a) * .07, z = Math.sin(a) * .07, h = .13 + f * .035;
-      m.sway = 0; m.rod([x, 0, z], [x, h, z], .008, .006, C.green2, 0, 4, false); m.sway = 60;
-      tint(m, () => { for (let i = 0; i < 5; i++) { const b = i * TAU / 5; m.ball([x + Math.cos(b) * .028, h, z + Math.sin(b) * .028], .022, C.white, 0, { seg: 5, rings: 3, sy: .5 }); } });
-      m.ball([x, h + .008, z], .017, C.gold, 0, { seg: 5, rings: 3 });
-    }
-    m.sway = 0;
+  flower(m) { stiele(m, [[.07, 0, .13], [-.041, .057, .165], [-.021, -.067, .2]], () => { tint(m, () => blueten(m, 6, .008, .05, .017, .004, .002, C.white)); m.push([0, .002, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]).ball([0, 0, 0], .017, C.gold, 0, { seg: 7, rings: 2, from: 0, sy: .7 }).pop(); }); },
+  glocke(m) { // Glockenblume: nickende Glöckchen am Bogen
+    stiele(m, [[.06, 0, .17], [-.04, .05, .21]], () => { for (let k = 0; k < 3; k++) { const a = k * 2.1, x = Math.cos(a) * (.028 + k * .006), z = Math.sin(a) * (.028 + k * .006), y = -k * .038; m.rod([0, y - .012, 0], [x, y, z], .003, .003, C.green2, 0, 3, false); tint(m, () => { m.push([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[.026, -.042], [.018, -.03], [.014, -.01], [0, 0]], 6, C.white).lathe([[0, -.02], [.025, -.041]], 6, tone(C.white, .7)).pop(); }); } });
+  },
+  tulpe(m) { stiele(m, [[.065, 0, .14], [-.045, .05, .18], [-.02, -.065, .16]], () => tint(m, () => { m.lathe([[.006, -.004], [.024, .008], [.027, .026], [.019, .052]], 6, C.white); m.lathe([[.012, .018], [.019, .052]].reverse(), 6, tone(C.white, .72)); for (let i = 0; i < 3; i++) { const a = i * TAU / 3, d = [Math.cos(a), 0, Math.sin(a)], n = V.norm([d[0], .3, d[2]]), s = [-d[2] * .014, 0, d[0] * .014], b = [d[0] * .021, .044, d[2] * .021]; m.blatt(V.add(b, s), [d[0] * .015, .07, d[2] * .015], V.sub(b, s), n, n, n, tone(C.white, 1.03)); } })); },
+  sonnenhut(m) { // hoher Sonnenhut, die Blütenblätter hängen leicht
+    stiele(m, [[.06, 0, .2], [-.05, .045, .25]], () => { tint(m, () => blueten(m, 8, .014, .062, .014, .004, -.012, C.white)); m.lathe([[.024, 0], [.022, .014], [.012, .026], [0, .029]], 8, hex('#8a4f3c')); });
+  },
+  leuchtkelch(m) { // öffnet sich nachts und glimmt
+    stiele(m, [[.06, 0, .15], [-.035, .055, .19], [-.02, -.06, .125]], () => { tint(m, () => blueten(m, 5, .006, .042, .014, 0, .034, C.white, MAT.GLOW)); m.ball([0, .02, 0], .011, C.cream, MAT.GLOW, { seg: 6, rings: 3 }); }, hex('#3d7f86'));
   },
   tree(m) { // Wolkenbaum
-    m.lathe([[.085, -.05], [.05, .08], [.042, .4], [.03, .62]], 7, C.bark); m.sway = 90;
-    m.rod([0, .34, 0], [.17, .56, .05], .025, .016, C.bark);
-    tint(m, () => { [[0, .82, 0, .3], [.21, .66, .06, .19], [-.19, .68, .1, .2], [.03, .66, -.2, .18], [.06, 1.04, .03, .19]].forEach((b, i) => m.ball(b.slice(0, 3), b[3], tone(C.white, .84 + (i % 3) * .08), 0, { seg: 10, rings: 6, sy: .86 })); });
+    m.lathe([[.12, -.06], [.078, .015], [.054, .1], [.043, .4], [.032, .62]], 9, C.bark); m.sway = 90;
+    m.rod([0, .34, 0], [.17, .56, .05], .025, .016, C.bark, 0, 7, false);
+    tint(m, () => m.krone([[0, .82, 0, .3, .9], [.21, .66, .06, .19, .98], [-.19, .68, .1, .2, 1.03], [.03, .66, -.2, .18, .9], [.06, 1.04, .03, .19, 1], [-.02, .7, .2, .15, .95]], C.white, { seg: 16, rings: 9 }));
     m.sway = 0;
   },
-  pine(m) { // Etagenbaum
-    m.lathe([[.075, -.05], [.045, .1], [.035, .4]], 7, C.bark); m.sway = 60;
-    tint(m, () => { [[.31, .26], [.25, .5], [.18, .73], [.1, .94]].forEach(([r, y], i) => m.push([0, y, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[0, .03], [r * .75, -.02], [r, .02], [r * .92, .08], [r * .45, .2], [0, .29]], 10, tone(C.white, .8 + i * .07)).pop()); });
+  pine(m) { // Etagenbaum: jede Etage ist ein Rock mit welligem Saum
+    m.lathe([[.1, -.05], [.06, .03], [.045, .12], [.035, .4]], 8, C.bark); m.sway = 60; const n = 14;
+    tint(m, () => { [[.31, .26], [.25, .5], [.18, .73], [.1, .94]].forEach(([r, y], e) => {
+      const Z = [[0, .3, 1.08], [.42, .21, 1], [.86, .085, .96], [1, .02, .92], [.72, -.015, .62], [.12, .05, .5]], P = (i, j) => { const [q, h, hell] = Z[i], a = TAU * (j + e * .5) / n, w = i > 1 && i < 5 ? (j % 2 ? .05 : -.045) : 0, k = r * (q + w * (i === 2 ? .5 : 1)); return { p: [Math.cos(a) * k, y + h * (.75 + r * .8) - (i === 3 ? w * .28 : 0), Math.sin(a) * k], n: V.norm(i < 4 ? [Math.cos(a) * (q ? .75 : 0), .62, Math.sin(a) * (q ? .75 : 0)] : [Math.cos(a) * .3, -1, Math.sin(a) * .3]), c: tone(C.white, hell * (.84 + e * .06)) }; };
+      for (let i = 0; i < 5; i++) for (let j = 0; j < n; j++) { const A = P(i, j), B = P(i, j + 1), D = P(i + 1, j + 1), E = P(i + 1, j); m.triC(A.p, B.p, D.p, A.n, B.n, D.n, A.c, B.c, D.c); m.triC(A.p, D.p, E.p, A.n, D.n, E.n, A.c, D.c, E.c); }
+    }); });
     m.sway = 0;
   },
   shroom(m) { // Leuchtpilz
     [[0, 0, .5, .23], [.2, .1, .28, .13], [-.13, .17, .2, .1]].forEach(([x, z, h, r], i) => {
-      m.sway = 0; m.push([x, 0, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
-      m.lathe([[r * .3, -.03], [r * .2, h * .5], [r * .24, h]], 8, C.cream); m.sway = 40;
-      tint(m, () => { m.lathe([[r * .2, h - .01], [r * .96, h - .03], [r, h + .015], [r * .8, h + r * .42], [r * .4, h + r * .64], [0, h + r * .7]], 12, C.white, MAT.GLOW); });
-      for (let k = 0; k < 5; k++) m.ball([Math.cos(k * 2.5) * r * .6, h + r * .5, Math.sin(k * 2.5) * r * .6], r * .12, C.cream, MAT.GLOW, { seg: 5, rings: 3 });
+      m.sway = 0; m.push([x, 0, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); const n = i ? 12 : 18;
+      m.lathe([[r * .38, -.03], [r * .25, h * .12], [r * .2, h * .5], [r * .24, h]], i ? 8 : 10, C.cream); if (!i) m.lathe([[r * .22, h * .7], [r * .42, h * .66], [r * .22, h * .74]], 10, tone(C.cream, .94)); m.sway = 40;
+      tint(m, () => { m.lathe([[r * .2, h - .01], [r * .92, h - .03]], n, tone(C.white, .7), MAT.GLOW); m.lathe([[r * .92, h - .03], [r, h - .008], [r, h + .02], [r * .84, h + r * .4], [r * .45, h + r * .63], [0, h + r * .7]], n, C.white, MAT.GLOW); });
+      for (let k = 0; k < 6; k++) { const a = k * 2.5, q = k % 2 ? .78 : .45, y = q > .6 ? .46 : .62; m.push([Math.cos(a) * r * q, h + r * y, Math.sin(a) * r * q], ...(() => { const Y = V.norm([Math.cos(a) * q, .8, Math.sin(a) * q]), X = V.tangent([1, .1, .2], Y); return [X, Y, V.cross(X, Y)]; })()).ball([0, -.012, 0], r * (.1 + (k % 3) * .025), C.cream, MAT.GLOW, { seg: 7, rings: 2, from: 0, sy: .6 }).pop(); }
       m.pop();
     }); m.sway = 0;
   },
-  bush(m) { tint(m, () => { m.ball([0, .07, 0], .14, C.white, 0, { seg: 8, rings: 5 }); m.ball([.12, .05, .04], .1, tone(C.white, .88), 0, { seg: 7, rings: 4 }); m.ball([-.09, .05, .08], .09, tone(C.white, .94), 0, { seg: 7, rings: 4 }); }); },
-  rock(m) {
+  bush(m) { tint(m, () => m.krone([[0, .07, 0, .14, .94], [.12, .05, .04, .1, .9], [-.09, .05, .08, .09, 1], [-.05, .05, -.09, .085, .9]], C.white, { seg: 17, rings: 9, sy: .95, tief: .66, boden: -.04 })); },
+  rock(m) { // Findling: geschliffene Flächen, zur Hälfte weich
     tint(m, () => { for (let k = 0; k < 3; k++) {
-      const o = [[0, 0, 0], [.2, -.02, .08], [-.12, -.02, .17]][k], r = [.2, .11, .08][k];
-      const pt = (i, j) => { const a = TAU * (i % 6) / 6 + j * .4, t = [-.9, .1, .75, 1.571][j], q = r * (j === 3 ? 1 : .78 + hash(i % 6, j, k) * .42); return [o[0] + Math.cos(a) * Math.cos(t) * q * 1.15, o[1] + Math.sin(t) * q * .85, o[2] + Math.sin(a) * Math.cos(t) * q]; };
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {
+      const n = k ? 6 : 8, o = [[0, 0, 0], [.2, -.02, .08], [-.12, -.02, .17]][k], r = [.2, .11, .08][k], T = k ? [-.9, .15, .8, 1.571] : [-.9, 0, .55, 1.05, 1.571], e = T.length - 1;
+      const pt = (i, j) => { const a = TAU * ((i % n) + (j % 2) * .5) / n, t = T[j], q = r * (j === e ? 1 : .88 + hash(i % n, j, k) * .2); return [o[0] + Math.cos(a) * Math.cos(t) * q * 1.15, o[1] + Math.sin(t) * q * .85, o[2] + Math.sin(a) * Math.cos(t) * q]; };
+      for (let j = 0; j < e; j++) for (let i = 0; i < n; i++) {
         const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
-        for (const [p, q, s] of [[a, b, c], [a, c, d]]) { let n = V.norm(V.cross(V.sub(q, p), V.sub(s, p))); if (V.dot(n, V.sub(p, o)) < 0) n = V.mul(n, -1); m.tri(p, q, s, n, n, n, C.white); }
+        for (const [p, q, s] of j % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) { let g = V.norm(V.cross(V.sub(q, p), V.sub(s, p))); if (V.dot(g, V.sub(p, o)) < 0) g = V.mul(g, -1); const w = x => V.norm(V.lerp(g, V.norm(V.sub(x, o)), .6)), f = x => tone(C.white, mix(.78, 1.05, smooth(-.3, .9, w(x)[1]))); m.triC(p, q, s, w(p), w(q), w(s), f(p), f(q), f(s)); }
       }
     } });
   },
@@ -201,12 +241,13 @@ SM.props = {
     }); });
   },
   lantern(m) {
-    m.lathe([[.07, -.04], [.065, .03], [.02, .06], [.016, .56]], 7, C.dark);
-    m.lathe([[.02, .55], [.065, .58]], 8, C.dark); m.ball([0, .655, 0], .072, C.warm, MAT.LAMP, { seg: 10, rings: 6 });
-    m.lathe([[.085, .71], [.05, .745], [0, .775]], 8, C.dark);
+    m.lathe([[.08, -.05], [.078, .02], [.05, .035], [.045, .06], [.022, .085], [.016, .3], [.016, .54]], 9, C.dark); m.lathe([[.016, .3], [.027, .312], [.016, .324]], 8, C.gold, MAT.METAL);
+    m.lathe([[.016, .53], [.05, .565], [.068, .585], [.062, .6], [0, .602]], 10, C.dark); m.ball([0, .655, 0], .062, C.warm, MAT.LAMP, { seg: 12, rings: 7 });
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4, p = (r, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; m.rod(p(.06, .59), p(.076, .655), .005, .005, C.dark, 0, 4, false); m.rod(p(.076, .655), p(.066, .715), .005, .005, C.dark, 0, 4, false); }
+    m.lathe([[0, .706], [.092, .706], [.092, .718], [.055, .75], [.018, .772], [.016, .79], [0, .802]], 10, C.dark);
   },
-  bench(m) { m.box([0, .15, 0], [.44, .035, .15], C.plank); m.box([0, .27, -.075], [.44, .1, .03], C.plank); for (const x of [-.16, .16]) { m.box([x, .07, 0], [.03, .15, .13], C.dark); m.box([x, .2, -.085], [.03, .17, .02], C.dark, 0, .005); } },
-  slab(m) { tint(m, () => { const p = Array.from({ length: 7 }, (_, i) => { const a = TAU * i / 7, r = .13 + hash(i, 9) * .035; return [Math.cos(a) * r, Math.sin(a) * r]; }); m.push([0, 0, 0], [1, 0, 0], [0, 0, -1], [0, 1, 0]).plate(p, -.06, .028, C.white, 0, tone(C.white, .75)).pop(); }); },
+  bench(m) { for (const z of [-.048, .002, .052]) m.box([0, .154, z], [.46, .027, .043], tone(C.plank, z ? 1 : 1.05), 0, .007); for (const y of [.242, .296]) m.box([0, y, -.078], [.46, .042, .022], C.plank, 0, .007); for (const x of [-.17, .17]) { for (const z of [-.055, .05]) m.box([x, .055, z], [.028, .19, .026], C.dark, 0, .006); m.box([x, .134, 0], [.026, .018, .14], C.dark, 0, .005); m.box([x, .235, -.094], [.026, .2, .018], C.dark, 0, .005); m.box([x * 1.25, .212, -.014], [.026, .016, .13], C.dark, 0, .005); m.rod([x * 1.25, .15, .045], [x * 1.25, .21, .045], .008, .008, C.dark, 0, 5, false); } },
+  slab(m) { tint(m, () => { const n = 9, P = (i, k, y) => { const a = TAU * i / n, r = (.14 + hash(i % n, 9) * .028) * k; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, u = [0, 1, 0]; for (let i = 0; i < n; i++) { const a = TAU * (i + .5) / n, s = [Math.cos(a), 0, Math.sin(a)], k = V.norm([s[0], 1, s[2]]); m.quad(P(i, 1, -.08), P(i + 1, 1, -.08), P(i + 1, 1, .014), P(i, 1, .014), s, tone(C.white, .74)); m.quad(P(i, 1, .014), P(i + 1, 1, .014), P(i + 1, .89, .028), P(i, .89, .028), k, tone(C.white, 1.05)); m.tri(P(i, .89, .028), P(i + 1, .89, .028), [0, .03, 0], u, u, u, C.white); } }); },
   veg(m) {
     m.box([0, .05, 0], [.5, .12, .32], C.plank); m.box([0, .1, 0], [.44, .05, .26], C.soil);
     for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = -.16 + i * .107, z = -.065 + j * .13; m.ball([x, .15, z], .043, [C.green, C.red, C.gold, C.green2][(i + j * 2) % 4], 0, { seg: 6, rings: 4 }); m.sway = 40; m.rod([x, .17, z], [x + .02, .235, z], .016, .002, C.green, 0, 4, false); m.sway = 0; }
@@ -239,7 +280,10 @@ SM.props = {
     m.lathe([[.245, .07], [.25, .1], [.21, .1]], 14, C.cream, 0, { sz: 1.55 }); m.box([0, .06, .06], [.36, .02, .08], C.plank); m.rod([0, .02, -.26], [0, .34, -.26], .01, .01, C.bark); m.ball([0, .36, -.26], .035, C.warm, MAT.LAMP); m.pop();
   },
   lily(m) { m.lathe([[.13, .012], [.12, .022], [0, .015]], 9, C.green, 0, { a0: .35, a1: TAU - .1 }); tint(m, () => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6; m.rod([0, .02, 0], [Math.cos(a) * .055, .08, Math.sin(a) * .055], .02, .002, C.white, 0, 5); } }); m.ball([0, .045, 0], .018, C.gold); },
-  reed(m) { for (let i = 0; i < 5; i++) { const a = i * 2.4, r = .03 + i * .017, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .28 + hash(i, 1) * .18; m.sway = 0; m.rod([x, -.25, z], [x, 0, z], .009, .009, C.green2, 0, 4, false); m.sway = 80; m.rod([x, 0, z], [x * 1.4, h, z * 1.4], .009, .005, C.green2, 0, 4, false); m.rod([x * 1.4, h - .02, z * 1.4], [x * 1.45, h + .07, z * 1.45], .017, .013, C.bark, 0, 6); } m.sway = 0; },
+  reed(m) {
+    for (let i = 0; i < 5; i++) { const a = i * 2.4, r = .03 + i * .017, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .28 + hash(i, 1) * .18; m.sway = 0; m.rod([x, -.25, z], [x, 0, z], .009, .009, C.green2, 0, 5, false); m.sway = 80; m.rod([x, 0, z], [x * 1.4, h, z * 1.4], .009, .005, C.green2, 0, 5, false); m.push([x * 1.4, h - .025, z * 1.4], [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe([[0, 0], [.016, .008], [.018, .045], [.015, .085], [.004, .095], [0, .125]], 7, hex('#8a5a48')).pop(); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.9 + 1, d = [Math.cos(a), 0, Math.sin(a)], s = [-d[2] * .011, 0, d[0] * .011], n = V.norm([d[0] * .5, 1, d[2] * .5]), b = V.mul(d, .05), k = [d[0] * .1, .2 + (i % 3) * .05, d[2] * .1], e = [d[0] * .19, .27 + (i % 3) * .07, d[2] * .19]; m.sway = 0; const A = [b[0] + s[0], -.2, b[2] + s[2]], B = [b[0] - s[0], -.2, b[2] - s[2]]; m.sway = 50; m.blatt(A, V.add(k, s), V.sub(k, s), n, n, n, tone(C.green2, .8)); m.blatt(A, V.sub(k, s), B, n, n, n, tone(C.green2, .8)); m.blatt(V.add(k, s), e, V.sub(k, s), n, n, n, C.green); } m.sway = 0;
+  },
   flag(m) { m.rod([0, -.05, 0], [0, .7, 0], .014, .01, C.steel, 0, 6); m.sway = 110; tint(m, () => { const n = [0, 0, 1], a = [0, .69, 0], b = [0, .46, 0], c = [.3, .575, 0]; m.tri(a, b, c, n, n, n, C.white); m.tri(a, b, c, V.mul(n, -1), V.mul(n, -1), V.mul(n, -1), C.white); }); m.sway = 0; m.ball([0, .71, 0], .022, C.gold, MAT.METAL); },
   jetty(m) { // Stegstück, wenn ein Pfad über einen See führt
     for (let i = 0; i < 6; i++) m.box([0, .15, -.42 + i * .17], [.6, .045, .145], tone(C.plank, .92 + (i % 3) * .06)); for (const x of [-.27, .27]) { m.box([x, .11, 0], [.05, .05, 1.0], C.bark); for (const z of [-.34, .34]) m.rod([x, -.5, z], [x, .3, z], .03, .028, C.bark, 0, 7); }
