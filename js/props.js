@@ -156,7 +156,7 @@ for (const [k, v] of Object.entries({ white: '#ffffff', cream: '#f6eedf', bark: 
 const tint = (m, f) => { const t = m.tag; m.tag = 255; f(); m.tag = t; };
 
 /* Körperteile des Mooslings als Nummer in m.sway (über 229, damit nichts mit dem Wiegen im Wind zusammenfällt); FIGUR in renderer.js bewegt sie */
-const TEIL = { RUMPF: 230, BEIN: 231, FUSS: 233, ARM: 235, AUGE: 237, GLANZ: 238, MUND: 239, BLATT: 240, ZIPFEL: 241, RUCKSACK: 242, LAECHELN: 243, ENTENKOPF: 244, WALSCHWANZ: 245 };
+const TEIL = { RUMPF: 230, BEIN: 231, FUSS: 233, ARM: 235, AUGE: 237, GLANZ: 238, MUND: 239, BLATT: 240, ZIPFEL: 241, RUCKSACK: 242, LAECHELN: 243, ENTENKOPF: 244, WALSCHWANZ: 245, KOPFPUTZ: 246 };
 
 /** Weite eines ganzen Umlaufs (zwei Schritte) bei diesem Gang, für Größe 1; passend zu FIGUR in renderer.js */
 SM.umlauf = g => 2 * .075 * g * (2 - g) / (.6 - .24 * g);
@@ -181,6 +181,27 @@ const blueten = (m, n, r0, r1, w, y0, y1, col, mat = 0) => {
     const U = V.mul(N, -1); m.tri(A, L, E, U, U, U, tief, mat); m.tri(A, E, R, U, U, U, tief, mat);
   }
 };
+
+/* ---------- Wer ist wer: feste Merkmale je Moosling ---------- */
+SM.SCHALFARBEN = ['#ff6b62', '#3fa9a2', '#f0b344', '#5b84d6', '#a673d4', '#5fa862', '#f0874a', '#e87fa8'];
+/* Merkmale, die nur manche haben, tragen eine Nummer in m.tag; was nicht passt, faltet FIGUR in renderer.js zusammen.
+   16+: Blattform. 32+: Maske der Rucksackformen, 48+: Maske der Wangen. 64+: Kleidungsstück. 96+: Schal, dazu Bits für Streifen (1), Kante (2), Punkte (4) */
+const MERKMAL = { BLATT: 16, RUCKSACK: 32, WANGEN: 48, KLEID: 64, SCHAL: 96 };
+const KLEIDUNGSSTUECK = { koch: 0, stroh: 1, schirm: 2, brille: 3, schutz: 4, schuerze: 5, barett: 6, tuch: 7, sternhut: 8, hoerer: 9 };
+/** Arbeitskleidung je Beruf: Stücke, Farbe der Kopfbedeckung, Farbe der Schürze; hub: so weit sitzt das Blatt höher */
+SM.KLEIDUNG = [null,
+  { id: 'teekueche', teile: ['tuch', 'schuerze'], hut: '#79b98a', rock: '#f3ead6' }, { id: 'backstube', teile: ['koch', 'schuerze'], rock: '#fbf6ec', hub: .066 },
+  { id: 'schmiede', teile: ['schutz', 'schuerze'], rock: '#8a5b45' }, { id: 'toepferei', teile: ['tuch', 'schuerze'], hut: '#d98a63', rock: '#c9b49a' },
+  { id: 'naehstube', teile: ['brille', 'schuerze'], rock: '#ecb3c8' }, { id: 'waschhaus', teile: ['tuch', 'schuerze'], hut: '#7fb2e0', rock: '#dcebf7' },
+  { id: 'klangstube', teile: ['hoerer'] }, { id: 'lampionstube', teile: ['barett', 'schuerze'], hut: '#e2574f', rock: '#f6cf77', hub: .022 },
+  { id: 'sternwarte', teile: ['sternhut', 'brille'], hub: .112 }, { id: 'muehle', teile: ['schirm', 'schuerze'], hut: '#f1e8d8', rock: '#e4d3b4', hub: .02 },
+  { id: 'marktladen', teile: ['stroh', 'schuerze'], rock: '#e8685f', hub: .022 }, { id: 'gewaechshaus', teile: ['stroh', 'schuerze'], rock: '#6fae78', hub: .022 },
+  { id: 'archiv', teile: ['barett', 'brille'], hut: '#5a5688', hub: .022 }, { id: 'rummelwerkstatt', teile: ['schirm', 'schuerze'], hut: '#3f5fae', rock: '#5b78c0', hub: .02 },
+];
+/** Aussehen, fest aus der Nummer gewürfelt */
+SM.wesen = m => m.wesen ||= (() => { const w = (k, n) => Math.floor(hash(m.id, 700 + k) * n), i = Math.abs(m.id | 0), schal = (i * 3 + (i >> 3)) % 8; /* Blatt und Schal reihum, damit Nachbarn sich unterscheiden */ return { blatt: (i * 5 + Math.floor(i / 6) * 2) % 6, schal, muster: w(2, 4), sack: w(3, 4), wangen: w(4, 4), breit: w(5, 8), hoch: w(6, 8) }; })();
+/** Merkmale als eine Zahl für das Vertexprogramm, siehe FIGUR; kleid: Nummer in SM.KLEIDUNG */
+SM.wesenZahl = (w, kleid = 0) => w.blatt | w.schal << 3 | w.muster << 6 | w.sack << 8 | w.wangen << 10 | kleid << 12 | w.breit << 16 | w.hoch << 19 | 1 << 22;
 
 SM.props = {
   tuft(m) {
@@ -293,31 +314,50 @@ SM.props = {
   mossling(m) {
     const EX = [1, 0, 0], EY = [0, 1, 0], EZ = [0, 0, 1], AX = [EX, EY, EZ];
     const teil = (n, bau, gewicht) => { const von = m.v.length; m.sway = n; bau(); if (gewicht) for (let i = von; i < m.v.length; i += 13) m.v[i + 10] = Math.round(clamp(gewicht(m.v[i], m.v[i + 1], m.v[i + 2])) * 255); m.sway = 0; };
-    // Umriss: Bauch, Hals unter dem Schal, großer runder Kopf. Der Kopf bekommt weiche Zwischenringe.
-    const K = [[0, .036], [.05, .039], [.079, .056], [.09, .082], [.085, .116], [.093, .148], [.105, .18], [.106, .207], [.094, .241], [.067, .268], [.034, .283], [0, .287]], prof = [];
-    K.forEach((b, i) => { prof.push(b); if (i < 5 || i > 8) return; const a = K[i - 1], c = K[i + 1], d = K[i + 2] || c; prof.push([0, 1].map(k => (9 * (b[k] + c[k]) - a[k] - d[k]) / 16)); });
-    const radius = y => { let i = 1; while (i < prof.length - 1 && prof[i][1] < y) i++; const a = prof[i - 1], b = prof[i]; return mix(a[0], b[0], (y - a[1]) / (b[1] - a[1])); };
-    /** Achsenkreuz auf der Haut des Gesichts, Z zeigt nach außen */
+    const nur = (nr, bau) => { const t = m.tag; m.tag = nr; bau(); m.tag = t; };
+    /** Schal: farbe(j, i) liefert die Musterbits je Fläche */
+    const schal = (von, bits) => { for (let i = von, k = 0; i < m.v.length; i += 39, k++) { const b = MERKMAL.SCHAL + bits(k); for (let j = 0; j < 39; j += 13) m.v[i + j + 12] = b; } };
+    // Umriss: Bauch, Hals unter dem Schal, großer runder Kopf. Die Naht liegt unter dem Schal, deshalb darf der Kopf feiner sein als der Bauch.
+    const bauch = [[0, .036], [.05, .039], [.074, .051], [.0875, .07], [.09, .086], [.0875, .104], [.084, .128]];
+    const K = [[.0845, .112], [.085, .124], [.093, .148], [.105, .18], [.106, .207], [.094, .241], [.067, .268], [.034, .283], [0, .287]], prof = [];
+    K.forEach((b, i) => { prof.push(b); if (i < 1 || i > 6) return; const a = K[i - 1], c = K[i + 1], d = K[i + 2] || c; prof.push([0, 1].map(k => (9 * (b[k] + c[k]) - a[k] - d[k]) / 16)); });
+    const radius = (y, P = y < .118 ? bauch : prof) => { let i = 1; while (i < P.length - 1 && P[i][1] < y) i++; const a = P[i - 1], b = P[i]; return mix(a[0], b[0], (y - a[1]) / (b[1] - a[1])); };
+    /** Achsenkreuz auf der Haut, Z zeigt nach außen */
     const haut = (x, y, h, bau) => { const r = radius(y), w = Math.asin(x / r), c = Math.cos(w), t = Math.sin(w); m.push([x + t * h, y, c * r + c * h], [c, 0, -t], EY, [t, 0, c]); bau(); m.pop(); };
-    /** Kissenform: Kugel mit abgeflachten Seiten */
-    const kissen = (c, h, col, seg = 12, ringe = 6) => {
-      const pt = (i, j) => { const a = TAU * (i + .5) / seg, t = Math.PI * (j / ringe - .5), d = [Math.cos(a) * Math.cos(t), Math.sin(t), Math.sin(a) * Math.cos(t)], l = d.reduce((q, x) => q + x ** 4, 0) ** -.25; return [d.map((x, k) => c[k] + x * l * h[k]), V.norm(d.map((x, k) => (x * l) ** 3 / h[k]))]; };
+    /** flache Scheibe auf der Haut */
+    const scheibe = (r, d, n, col, sz = 1, mat = 0) => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[r, -.0015], [r * .8, d * .7], [0, d]], n, col, mat, { sz }).pop();
+    /** Kissenform: Kugel mit abgeflachten Seiten; e: 2 rund, 4 kastig */
+    const kissen = (c, h, col, seg = 12, ringe = 6, e = 4) => {
+      const pt = (i, j) => { const a = TAU * (i + .5) / seg, t = Math.PI * (j / ringe - .5), d = [Math.cos(a) * Math.cos(t), Math.sin(t), Math.sin(a) * Math.cos(t)], l = d.reduce((q, x) => q + Math.abs(x) ** e, 0) ** (-1 / e); return [d.map((x, k) => c[k] + x * l * h[k]), V.norm(d.map((x, k) => Math.sign(x) * Math.abs(x * l) ** (e - 1) / h[k]))]; };
       for (let j = 0; j < ringe; j++) for (let i = 0; i < seg; i++) { const [a, b, e, f] = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]; m.tri(a[0], b[0], e[0], a[1], b[1], e[1], col); m.tri(a[0], e[0], f[0], a[1], e[1], f[1], col); }
     };
+    const drehteil = (P, seg, col, mat = 0, o = [0, 0, 0]) => m.push(o, ...AX).lathe(P, seg, col, mat).pop();
 
     teil(TEIL.RUMPF, () => {
-      tint(m, () => m.lathe(prof, 24, C.white));
-      m.push([0, .126, 0], ...AX).torus(.082, .0165, C.red, 0, 24, 5).pop(); // Schal
-      for (const s of [-1, 1]) haut(s * .068, .1685, .0002, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0175, -.002], [.0165, .0015], [.01, .0034], [0, .004]], 11, hex('#f796ab'), 0, { sz: .68 }).pop());
+      tint(m, () => { m.lathe(bauch, 24, C.white); m.lathe(prof, 36, C.white); });
+      { const von = m.v.length, S = 30; m.push([0, .126, 0], ...AX).torus(.082, .0165, C.white, 0, S, 6).pop(); schal(von, k => { const i = Math.floor(k / 12), j = Math.floor(k / 2) % 6; return (i % 5 < 2 ? 1 : 0) | (j === 1 || j === 4 ? 2 : 0) | (j === (i % 2 ? 0 : 5) ? 4 : 0); }); }
+      const rosa = hex('#f796ab');
+      for (const s of [-1, 1]) {
+        nur(MERKMAL.WANGEN + 3, () => haut(s * .068, .1685, .0002, () => scheibe(.0175, .004, 14, rosa, .68)));
+        nur(MERKMAL.WANGEN + 4, () => haut(s * .067, .1675, .0002, () => scheibe(.0155, .0042, 14, hex('#ff9c86'))));
+        nur(MERKMAL.WANGEN + 8, () => haut(s * .066, .169, .0002, () => { for (const q of [-1, 1]) m.push([q * .0052, .002, 0], [.8, q * .6, 0], [-q * .6, .8, 0], EZ).push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0085, -.0015], [.007, .0022], [0, .0032]], 10, rosa, 0, { sz: 1.35 }).pop().pop(); }));
+        nur(MERKMAL.WANGEN + 6, () => { for (const [x, y] of [[.052, .1755], [.066, .1795], [.0585, .1835]]) haut(s * x, y, .0012, () => scheibe(.0027, .0012, 7, hex('#a8674f'))); });
+      }
+      nur(MERKMAL.KLEID + KLEIDUNGSSTUECK.schuerze, () => { // Latz und Rock mit Tasche, hinten gebunden
+        const P = (a, y, h) => { const r = radius(y) + h; return [Math.sin(a) * r, y, Math.cos(a) * r]; }, N = a => [Math.sin(a), 0, Math.cos(a)], Y = [.051, .07, .086, .104, .116], W = j => j < 2 ? 1.2 : .72;
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 10; i++) { const w0 = W(j), w1 = w0, f = k => k / 5 - 1, a = f(i), b = f(i + 1); m.quad(P(a * w0, Y[j], .0065), P(b * w0, Y[j], .0065), P(b * w1, Y[j + 1], .0065), P(a * w1, Y[j + 1], .0065), N((a + b) / 2 * w0), C.white); }
+        for (let i = 0; i < 6; i++) { const a = -.36 + i * .12, b = a + .12; m.quad(P(a, .057, .0115), P(b, .057, .0115), P(b, .078, .0115), P(a, .078, .0115), N((a + b) / 2), tone(C.white, .84)); }
+        m.lathe([[.0925, .0825], [.097, .086], [.0925, .0895]], 24, tone(C.white, .84));
+      });
     });
     for (const s of [-1, 1]) {
       haut(s * .042, .197, -.003, () => {
-        teil(TEIL.AUGE, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0178, 0], [.0163, .0045], [.0112, .0082], [.005, .0101], [0, .0105]], 15, C.dark, MAT.METAL, { sz: 1.32 }).pop());
-        teil(TEIL.GLANZ, () => { for (const [x, y, z, r, k, h] of [[-.0052, .0085, .0104, .0056, 11, .74], [.0055, -.0085, .0098, .0028, 7, .62]]) m.push([x, y, z], EX, V.norm([x * .55, y * .35, .009]), [0, -1, 0]).lathe([[r, 0], [0, .0012]], k, tone(C.white, h), MAT.LAMP).pop(); });
+        teil(TEIL.AUGE, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).lathe([[.0178, 0], [.0163, .0045], [.0112, .0082], [.005, .0101], [0, .0105]], 18, C.dark, MAT.METAL, { sz: 1.32 }).pop());
+        teil(TEIL.GLANZ, () => { for (const [x, y, z, r, k, h] of [[-.0052, .0085, .0104, .0056, 12, .74], [.0055, -.0085, .0098, .0028, 7, .62]]) m.push([x, y, z], EX, V.norm([x * .55, y * .35, .009]), [0, -1, 0]).lathe([[r, 0], [0, .0012]], k, tone(C.white, h), MAT.LAMP).pop(); });
       });
     }
     teil(TEIL.LAECHELN, () => {
-      haut(0, .1795, .0002, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).torus(.0125, .0021, C.dark, 0, 9, 4, .3, Math.PI - .3).pop());
+      haut(0, .1795, .0002, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).torus(.0125, .0021, C.dark, 0, 10, 4, .3, Math.PI - .3).pop());
       for (const s of [-1, 1]) haut(s * .012, .1757, .0004, () => m.ball([0, 0, 0], .0023, C.dark, 0, { seg: 5, rings: 2 }));
     });
     // Offener Mund: oben gerade, unten rund, mit Zunge
@@ -330,7 +370,7 @@ SM.props = {
       teil(TEIL.BEIN + li, () => tint(m, () => m.rod([s * .04, .024, 0], [s * .04, .066, 0], .0195, .024, tone(C.white, .92), 0, 10, false)), (x, y) => (.066 - y) / .042);
       teil(TEIL.FUSS + li, () => { // Stiefelchen, leicht nach außen gedreht
         m.push([s * .041, 0, 0], [.98, 0, -s * .2], EY, [s * .2, 0, .98]);
-        m.push([0, 0, .012], ...AX).lathe([[0, .001], [.025, .001], [.0285, .006], [.028, .017], [.021, .028], [.01, .034], [0, .035]], 11, [C.dark, C.dark, C.bark, C.bark, C.bark, C.bark], 0, { sz: 1.38 }).pop();
+        m.push([0, 0, .012], ...AX).lathe([[0, .001], [.025, .001], [.0285, .006], [.028, .017], [.021, .028], [.01, .034], [0, .035]], 12, [C.dark, C.dark, C.bark, C.bark, C.bark, C.bark], 0, { sz: 1.38 }).pop();
         m.lathe([[.019, .025], [.0255, .028], [.026, .037], [.02, .042]], 10, C.cream); m.pop();
       });
       teil(TEIL.ARM + li, () => { // hängt senkrecht an der Schulter, unten der Fäustling
@@ -339,19 +379,59 @@ SM.props = {
       }, (x, y) => smooth(.088, .064, y));
     });
 
-    teil(TEIL.BLATT, () => { // Keimling
-      m.rod([0, .28, 0], [.004, .318, -.002], .0065, .0052, C.green2, 0, 6, false); m.rod([.004, .317, -.002], [.009, .347, 0], .0052, .0045, C.green2, 0, 6, false);
-      for (const s of [-1, 1]) m.push([.009, .343, 0], [s * .6, -.8, 0], [s * .8, .6, 0], [0, 0, s]).lathe([[.004, 0], [.015, .013], [.0225, .029], [.0238, .045], [.0195, .062], [.0105, .077], [0, .088]], 8, s < 0 ? C.green : tone(C.green, 1.1), 0, { sx: .3 }).pop();
+    /* ----- Was oben wächst: sechs Formen ----- */
+    teil(TEIL.BLATT, () => {
+      const B = MERKMAL.BLATT, hell = tone(C.green, 1.1), blattP = l => [[.004, 0], [.015, .013], [.0225, .029], [.0238, .045], [.0195, .062], [.0105, .077], [0, .088]].map(([r, y]) => [r * l, y * l]);
+      const stiel = (nr, h, dick = 1) => nur(B + nr, () => { m.rod([0, .28, 0], [.004, .28 + h * .55, -.002], .0065 * dick, .0052 * dick, C.green2, 0, 6, false); m.rod([.004, .279 + h * .55, -.002], [.007, .28 + h, 0], .0052 * dick, .0045 * dick, C.green2, 0, 6, false); });
+      const paar = (y, l, dreh) => { for (const s of [-1, 1]) m.push([.006, y, 0], [Math.cos(dreh), 0, Math.sin(dreh)], EY, [-Math.sin(dreh), 0, Math.cos(dreh)]).push([0, 0, 0], [s * .6, -.8, 0], [s * .8, .6, 0], [0, 0, s]).lathe(blattP(l), 7, s < 0 ? C.green : hell, 0, { sx: .3 }).pop().pop(); };
+      stiel(0, .065); nur(B, () => paar(.343, 1, 0)); // Trieb
+      stiel(1, .085); nur(B + 1, () => { paar(.325, .8, .25); paar(.36, .62, 1.75); }); // Doppelblatt
+      stiel(2, .06, 1.25); nur(B + 2, () => { drehteil([[0, -.004], [.02, .006], [.027, .024], [.022, .046], [.009, .064], [0, .07]], 12, hex('#f4a3bd'), 0, [.007, .336, 0]); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4, c = Math.cos(a), t = Math.sin(a); m.push([.007 + c * .013, .335, t * .013], [-t, 0, c], [c * .42, .907, t * .42], [-c * .907, .42, -t * .907]).lathe([[0, 0], [.011, .012], [.009, .028], [0, .042]], 5, C.green, 0, { sz: .3 }).pop(); } }); // Knospe
+      stiel(3, .062, 1.1); nur(B + 3, () => m.push([.007, .346, .002], EX, [0, .85, .527], [0, -.527, .85]) && (() => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6, c = Math.cos(a), t = Math.sin(a); m.push([c * .026, 0, t * .026], [c, .12, t], [-c * .12, .99, -t * .12], [-t, 0, c]).ball([0, 0, 0], .0165, [C.cream, hex('#fbd9e4')][i % 2], 0, { seg: 8, rings: 3, sy: .34, sx: 1.35 }).pop(); } m.ball([0, .003, 0], .0135, C.gold, 0, { seg: 10, rings: 5, sy: .75 }); m.pop(); })()); // Blüte
+      nur(B + 4, () => { for (const [phi, l, z] of [[0, 1, .012], [.62, .84, -.01], [-.62, .84, -.01]]) { // Farn: drei gefiederte Wedel als Fächer
+        const W = u => { const w = phi * (1 + .55 * u), h = .112 * l * u; return [Math.sin(w) * h, .278 + Math.cos(w) * h, z * u + Math.sign(z) * .02 * u * u * l]; };
+        for (let i = 0; i < 7; i++) { const p = W(i / 7), r = W((i + 1) / 7), T = V.norm(V.sub(r, p)), q = V.norm(V.cross(T, EZ)), N0 = V.norm([0, .45, 1]); if (i < 6) m.rod(p, r, .0036 - i * .0004, .0032 - i * .0004, C.green2, 0, 4, false); if (i) for (const s of [-1, 1]) { const w = .036 * l * Math.sin(Math.PI * (.32 + .6 * i / 7)), e = V.add(p, V.add(V.mul(q, s * w), V.mul(T, .021 * l))); m.blatt(p, r, e, N0, N0, N0, C.green, 0, C.green, hell); } }
+      } });
+      stiel(5, .045, 1.3); nur(B + 5, () => { drehteil([[.005, .314], [.012, .316], [.036, .323], [.037, .329], [.031, .345], [.018, .357], [0, .361]], 16, hex('#e8655c'), 0, [.006, 0, 0]); for (const [a, r, y] of [[.4, .024, .351], [2.3, .026, .349], [4.2, .022, .353], [5.4, .006, .36]]) m.ball([.006 + Math.cos(a) * r, y, Math.sin(a) * r], .0058, C.cream, 0, { seg: 7, rings: 3, sy: .6 }); drehteil([[.012, .3], [.0085, .32]], 8, C.cream, 0, [.005, 0, 0]); }); // Pilzchen
     }, (x, y) => (y - .28) / .1);
+
     teil(TEIL.ZIPFEL, () => { // Schalknoten hinten links mit zwei Enden
-      const o = V.norm([.8, 0, -.6]), t = [o[2], 0, -o[0]]; m.push([.074, .126, -.056], t, EY, V.cross(t, EY));
-      m.ball([0, 0, 0], .0165, C.red, 0, { seg: 7, rings: 3, sy: .85 });
-      for (const [x, l, k] of [[-.006, .08, .012], [.009, .06, .006]]) m.push([x, -.004, V.dot(V.cross(t, EY), o) * k], ...AX).lathe([[0, -l], [.0135, -l], [.0145, -l + .012], [.014, -l + .022], [.0125, -l * .45], [.006, 0]], 7, [C.red, C.red, C.cream, C.red, C.red], 0, { sz: .32 }).pop();
+      const o = V.norm([.8, 0, -.6]), t = [o[2], 0, -o[0]]; m.push([.074, .126, -.056], t, EY, V.cross(t, EY)); const von = m.v.length;
+      m.ball([0, 0, 0], .0165, C.white, 0, { seg: 9, rings: 4, sy: .85 }); schal(von, () => 0);
+      for (const [x, l, k] of [[-.006, .08, .012], [.009, .06, .006]]) { const v = m.v.length; m.push([x, -.004, V.dot(V.cross(t, EY), o) * k], ...AX).lathe([[0, -l], [.0135, -l], [.0145, -l + .012], [.014, -l + .022], [.0125, -l * .45], [.006, 0]], 8, C.white, 0, { sz: .32 }).pop(); schal(v, i => { const y = (m.v[v + i * 39 + 1] + m.v[v + i * 39 + 14] + m.v[v + i * 39 + 27]) / 3 - .126 + .004 + l; return (y > .010 && y < .021 ? 5 : 0) | (y < .008 ? 2 : 0); }); }
       m.pop();
     }, (x, y) => (.124 - y) / .08);
+
+    /* ----- Rucksäcke: Ranzen mit Deckenrolle, Weidenkorb, Schneckenhaus, Tornister ----- */
     teil(TEIL.RUCKSACK, () => {
-      kissen([0, .083, -.1], [.046, .038, .026], C.gold, 12, 5); kissen([0, .1, -.105], [.0475, .023, .0262], tone(C.gold, .84), 10, 4);
-      m.ball([0, .081, -.1305], .0062, C.bark, 0, { seg: 6, rings: 3 }); m.rod([-.052, .1345, -.107], [.052, .1345, -.107], .0145, .0145, hex('#6fb3b0'), 0, 10); for (const x of [-.026, .026]) m.rod([x - .004, .1345, -.107], [x + .004, .1345, -.107], .0158, .0158, C.bark, 0, 10, false);
+      const R = MERKMAL.RUCKSACK, holz = hex('#c08a5a');
+      nur(R + 1, () => {
+        kissen([0, .083, -.1], [.046, .038, .026], C.gold, 18, 5); kissen([0, .1, -.105], [.0475, .023, .0262], tone(C.gold, .84), 18, 4);
+        m.ball([0, .081, -.1305], .0062, C.bark, 0, { seg: 8, rings: 3 }); m.rod([-.052, .1345, -.107], [.052, .1345, -.107], .0145, .0145, hex('#6fb3b0'), 0, 14); for (const s of [-1, 1]) { m.rod([s * .052, .1345, -.107], [s * .0525, .1345, -.107], .009, .009, tone(hex('#6fb3b0'), .7), 0, 7); m.rod([s * .026 - .004, .1345, -.107], [s * .026 + .004, .1345, -.107], .0156, .0156, C.bark, 0, 14, false); }
+      });
+      nur(R + 2, () => { // Korb mit Äpfeln
+        drehteil([[0, .042], [.028, .043], [.034, .062], [.0365, .083], [.0405, .104], [.044, .11], [.038, .114], [.035, .104]], 18, [holz, holz, tone(holz, 1.14), holz, tone(holz, .8), tone(holz, .8), tone(holz, .6)], 0, [0, 0, -.112]); for (const [x, z, c] of [[-.015, -.004, C.red], [.016, -.007, C.green], [0, .014, C.gold]]) m.ball([x, .113, -.112 + z], .0165, c, 0, { seg: 9, rings: 4, from: -.3 });
+      });
+      nur(R + 4, () => { // Schneckenhaus
+        const a = hex('#e6b98c'), b = hex('#c98a68'); for (const [x, r, c, d] of [[0, .046, a, .026], [.0, .031, b, .032], [.002, .018, a, .037]]) m.push([x, .096 - (.046 - r) * .25, -.106], EX, [0, 0, -1], EY).lathe([[r, -.008], [r * 1.02, d * .3], [r * .7, d * .85], [0, d]], 18, c).pop();
+      });
+      nur(R + 8, () => { // Tornister
+        const b = hex('#6d8fb5'); kissen([0, .087, -.1], [.04, .042, .024], b, 18, 5, 6); kissen([0, .066, -.118], [.028, .0165, .014], tone(b, .84), 12, 4); for (const x of [-.017, .017]) { m.box([x, .1, -.124], [.008, .036, .004], C.cream, 0, .002); m.ball([x, .084, -.126], .005, C.gold, MAT.METAL, { seg: 7, rings: 3 }); } m.push([0, .13, -.1], EX, [0, 0, 1], [0, -1, 0]).torus(.013, .0032, C.bark, 0, 10, 5, Math.PI, TAU).pop();
+      });
+    });
+
+    /* ----- Arbeitskleidung am Kopf ----- */
+    teil(TEIL.KOPFPUTZ, () => {
+      const H = (n, bau) => nur(MERKMAL.KLEID + KLEIDUNGSSTUECK[n], bau), stroh = hex('#efcf86'), w = C.white;
+      H('koch', () => { drehteil([[.0935, .237], [.0965, .243], [.0955, .272]], 22, tone(w, .9)); drehteil([[.09, .268], [.114, .282], [.122, .303], [.113, .327], [.082, .343], [.04, .349], [0, .35]], 22, w); });
+      H('stroh', () => { drehteil([[.092, .241], [.15, .234], [.1545, .2375], [.15, .241], [.1, .25]], 24, [tone(stroh, .8), tone(stroh, .9), stroh, stroh]); drehteil([[.1025, .249], [.1, .264]], 24, hex('#d9584f')); drehteil([[.098, .263], [.09, .286], [.066, .302], [0, .306]], 20, stroh); });
+      H('schirm', () => { drehteil([[.0965, .236], [.1, .24], [.0995, .254]], 22, tone(w, .72)); drehteil([[.0995, .253], [.114, .272], [.111, .286], [.08, .299], [.035, .303], [0, .303]], 22, w); m.push([0, .243, .082], EX, [0, .95, .3], [0, -.3, .95]).ball([0, 0, 0], .062, C.dark, 0, { seg: 14, rings: 4, sy: .13, sz: .82 }).pop(); m.push([0, .259, .101], EX, EZ, [0, -1, 0]).lathe([[.011, 0], [0, .005]], 8, C.gold, MAT.METAL).pop(); });
+      H('barett', () => { drehteil([[.0935, .234], [.0985, .238], [.097, .264]], 20, tone(w, .72)); m.push([-.008, .262, -.004], [.99, .14, 0], [-.14, .99, 0], EZ).lathe([[.086, -.024], [.118, -.008], [.12, .004], [.1, .02], [.055, .031], [0, .034]], 22, w).pop(); });
+      H('tuch', () => { const r = y => radius(y) + .0035; drehteil([[r(.227) - .003, .226], [r(.229), .229], [r(.243), .243], [r(.257), .257], [r(.259) - .003, .26]], 24, w); m.push([-.04, .246, .083], [.89, 0, .45], EY, [-.45, 0, .89]); m.ball([0, 0, .002], .0085, tone(w, .85), 0, { seg: 8, rings: 4 }); for (const s of [-1, 1]) m.push([s * .006, .003, .002], [.5, s * .86, 0], [-s * .86, .5, 0], EZ).push([0, 0, 0], [0, -s, 0], [s, 0, 0], EZ).lathe([[.003, 0], [.0115, .016], [.012, .024], [0, .03]], 8, w, 0, { sz: .45 }).pop().pop(); m.pop(); });
+      H('sternhut', () => { const n = hex('#4a4a9a'); drehteil([[.092, .24], [.134, .234], [.138, .2375], [.134, .241], [.097, .252]], 22, tone(n, .85)); drehteil([[.097, .251], [.0955, .262]], 22, C.gold); drehteil([[.0955, .262], [.076, .3], [.05, .348], [.026, .388], [.008, .402], [0, .403]], 18, n); for (const [a, y, r] of [[.2, .285, .012], [1.5, .3, .009], [-1.1, .297, .01], [.55, .34, .008], [2.8, .29, .012], [3.9, .325, .009], [-.4, .325, .007]]) { const R = mix(.0955, .026, (y - .262) / .126) + .002, d = V.norm([Math.sin(a), .5, Math.cos(a)]), X = [Math.cos(a), 0, -Math.sin(a)]; m.push([Math.sin(a) * R, y, Math.cos(a) * R], X, V.cross(d, X), d); const P = Array.from({ length: 10 }, (_, i) => { const w = i * TAU / 10 + Math.PI / 2; return [Math.cos(w) * r * (i % 2 ? .45 : 1), Math.sin(w) * r * (i % 2 ? .45 : 1)]; }); m.plate(P, .001, .001, C.gold, MAT.GLOW); m.pop(); } });
+      H('hoerer', () => { m.push([0, .2, -.004], EX, [0, 0, 1], [0, -1, 0]).torus(.1115, .0065, hex('#4d4a78'), 0, 16, 5, Math.PI, TAU).pop(); for (const s of [-1, 1]) m.push([s * .1, .2, -.004], [0, 0, s], [s, 0, 0], EY).lathe([[.031, -.004], [.032, .008], [.024, .012]], 14, C.dark).lathe([[.025, .011], [.0245, .02], [.016, .025], [0, .026]], 14, C.red).pop(); });
+      H('brille', () => { const g = hex('#d9a441'); for (const s of [-1, 1]) { haut(s * .043, .197, .0115, () => m.push([0, 0, 0], EX, EZ, [0, -1, 0]).torus(.0255, .0024, g, MAT.METAL, 18, 4).pop()); m.rod([s * .067, .2, .092], [s * .108, .204, .02], .0022, .0022, g, MAT.METAL, 5, false); } m.push([0, .1985, .1165], EX, EZ, [0, -1, 0]).torus(.0185, .0022, g, MAT.METAL, 8, 5, Math.PI + .35, TAU - .35).pop(); });
+      H('schutz', () => { drehteil([[.0935, .235], [.099, .238], [.0955, .251], [.0885, .254]], 22, C.bark); for (const s of [-1, 1]) m.push([s * .034, .249, .086], [.93, 0, -s * .36], V.norm([s * .36 * .94, .34, .93 * .94]), V.cross([.93, 0, -s * .36], V.norm([s * .36 * .94, .34, .93 * .94]))).lathe([[.029, -.008], [.03, .012], [.024, .016]], 16, C.gold, MAT.METAL).lathe([[.0245, .013], [.015, .018], [0, .02]], 16, hex('#8ad8e8'), MAT.METAL).pop(); });
     });
   },
   ship(m) { // kleiner Frachter „Hummel“
