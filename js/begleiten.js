@@ -49,17 +49,25 @@ SM.Begleitung = class {
   }
   begehbar(q) { const C = this.L.c; return C.walkable(q) || C.kindAt(q, C.base(q)) === HAFEN; }
   hoehe(d, c) { const L = this.L, C = L.c, P = L.p; if (C.gf(c)) return P.levelR(C.base(c)) + .1; return L.foot(d, c, c) + (C.pads.includes(c) && V.dist(V.mul(d, P.R), V.mul(P.cells[c].dir, P.R)) < .84 ? .08 : 0); }
+  /** Zelle, in der man nach dem Stück s in Richtung e stünde; null, wenn dort etwas im Weg ist */
+  platz(f, e, s) {
+    const L = this.L, C = L.c, P = L.p, d = V.norm(V.mad(f.d, e, s / P.R)); let q = f.c, b = V.dot(P.cells[q].dir, d); for (const k of P.cells[f.c].nb) { const w = V.dot(P.cells[k].dir, d); if (w > b) { b = w; q = k; } }
+    if (q !== f.c && !(this.begehbar(q) && C.canStep(f.c, q))) return null; if (L.ships.some(z => z.t > 6 && z.t < 18 && V.dist(V.mul(d, V.len(z.h.mitte)), z.h.mitte) < .52 && V.dot(d, z.h.up) > V.dot(f.d, z.h.up))) return null;
+    const p = V.mul(d, f.h); return L.umher(q).some(o => { const n = V.dist(p, o.p); return n < o.r + .07 && n < V.dist(f.p, o.p); }) ? null : q;
+  }
   laufe(dt) {
-    const m = this.m, f = m.frei, L = this.L, C = L.c, P = L.p, [ex, ey] = this.richtung(), an = this.anlauf ||= [0, 0], q = 1 - Math.exp(-dt * 11); an[0] += (ex - an[0]) * q; an[1] += (ey - an[1]) * q; const [x, y] = an, n = Math.hypot(x, y); this.v = V.tangent(this.v, f.d); const R = V.cross(this.v, f.d); f.geht = n > .1;
+    const m = this.m, f = m.frei, L = this.L, C = L.c, P = L.p, [ex, ey] = this.richtung(), an = this.anlauf ||= [0, 0], q = 1 - Math.exp(-dt * 11); an[0] += (ex - an[0]) * q; an[1] += (ey - an[1]) * q; const [x, y] = an, n = Math.hypot(x, y); this.v = V.tangent(this.v, f.d); const R = V.cross(this.v, f.d); f.geht = n > .1; let soll = [0, 0, 0];
     if (f.geht) {
-      let dir = V.norm(V.add(V.mul(this.v, y), V.mul(R, x))); const s = dt * (this.keys.has('shift') ? 1.7 : 1) * Math.min(1, n) / P.R;
-      for (const a of [0, .6, -.6, 1.2, -1.2]) { const e = V.rot(dir, f.d, a), d = V.norm(V.mad(f.d, e, s * Math.cos(a))); let q = f.c, b = V.dot(P.cells[q].dir, d); for (const k of P.cells[f.c].nb) { const w = V.dot(P.cells[k].dir, d); if (w > b) { b = w; q = k; } } if (q !== f.c && !(this.begehbar(q) && C.canStep(f.c, q))) continue; const voll = L.ships.some(z => z.t > 6 && z.t < 18 && V.dist(V.mul(d, V.len(z.h.mitte)), z.h.mitte) < .52 && V.dot(d, z.h.up) > V.dot(f.d, z.h.up)); if (voll) continue; { const p = V.mul(d, f.h), nah = L.umher(q).some(o => { const n = V.dist(p, o.p); return n < o.r + .07 && n < V.dist(f.p, o.p); }); if (nah) continue; } f.d = d; f.c = q; break; }
+      let dir = V.norm(V.add(V.mul(this.v, y), V.mul(R, x))); const v = (this.keys.has('shift') ? 1.7 : 1) * Math.min(1, n);
+      /* Voraustasten: ist der gerade Weg versperrt, gleitet die Figur daran entlang und bleibt dabei auf ihrer Seite */
+      const g = f.seite || 1; for (const a of [0, .4 * g, .8 * g, -.4 * g, -.8 * g, 1.2 * g, -1.2 * g, 1.45 * g, -1.45 * g]) { const e = V.rot(dir, f.d, a); if (this.platz(f, e, .03) === null || this.platz(f, e, .11) === null) continue; soll = V.mul(e, v * Math.cos(a)); if (a) f.seite = Math.sign(a); break; }
       f.f = this.sicht === 'ich' ? this.v : V.tangent(dir, f.d); if (this.sicht !== 'ich' && y > -.3) this.v = V.tangent(V.lerp(this.v, dir, dt * .9 * Math.abs(x)), f.d);
     } else if (this.sicht === 'ich') f.f = this.v;
+    { /* Anlaufen und Abbremsen mit Schwung */ const w = f.lauf = V.lerp(V.mad(f.lauf ||= [0, 0, 0], f.d, -V.dot(f.lauf, f.d)), soll, 1 - Math.exp(-dt * 15)), s = V.len(w); if (s > .004) { const q = this.platz(f, V.mul(w, 1 / s), s * dt); if (q === null) f.lauf = [0, 0, 0]; else { f.d = V.norm(V.mad(f.d, w, dt / P.R)); f.c = q; } } }
     const z = this.hoehe(f.d, f.c); f.h += (z - f.h) * (1 - Math.exp(-dt * 14)); if (f.luft) { f.vy -= dt * 3.4; f.luft = Math.max(0, f.luft + f.vy * dt); } f.p = V.mul(f.d, f.h + f.luft); m.from = m.to = f.c; m.t = 1;
   }
   laufeDrin(dt) {
-    const m = this.m, r = m.r, Q = this.L.raum; if (!r || !Q) return; const [x, y] = this.richtung(), n = Math.hypot(x, y); this.anlauf = null; if (r.hoch) { r.vy -= dt * 3; r.hoch = Math.max(0, r.hoch + r.vy * dt); } r.geht = n > .1; if (!r.geht) { if (this.sicht === 'ich' && !r.tu) { r.f = this.lokal(this.blickF); r.fz = null; } return; }
+    const m = this.m, r = m.r, Q = this.L.raum; if (!r || !Q) return; const [ex, ey] = this.richtung(), an = this.anlauf ||= [0, 0], k = 1 - Math.exp(-dt * 11); an[0] += (ex - an[0]) * k; an[1] += (ey - an[1]) * k; const [x, y] = an, n = Math.hypot(x, y); if (r.hoch) { r.vy -= dt * 3; r.hoch = Math.max(0, r.hoch + r.vy * dt); } r.geht = n > .1; if (!r.geht) { if (this.sicht === 'ich' && !r.tu) { r.f = this.lokal(this.blickF); r.fz = null; } return; }
     if (r.tu) { r.tu = false; r.liegt = false; } const F = this.lokal(this.blickF || Q.v(r.f)), S = [F[1] * -1, F[0]], d = [F[0] * y + S[0] * x, F[1] * y + S[1] * x], s = dt * .6; let a = r.x + d[0] * s, b = r.z + d[1] * s; const frei = (a, b) => { const l = Math.hypot(a, b); return l < Q.ri || l < Math.hypot(r.x, r.z) || Math.hypot(a - Q.tuer.x, b - Q.tuer.z) < .16; }; if (!frei(a, b)) { const l = Math.hypot(a, b); a *= Q.ri / l; b *= Q.ri / l; } r.x = a; r.z = b; if (this.sicht === 'ich') { r.f = F; r.fz = null; } else this.L.dreh(r, V.norm([d[0], 0, d[1]]).filter((_, i) => i !== 1));
   }
   lokal(w) { const Q = this.L.raum, a = V.dot(w, Q.X), b = V.dot(w, Q.Z), l = Math.hypot(a, b) || 1; return [a / l, b / l]; }
