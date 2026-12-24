@@ -68,7 +68,7 @@ SM.Life = class {
       this.laute(m, dt); if (koffer) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s * koffer[1] * gr });
     }
     if (this.kabine?.pose) { const q = this.kabine.pose; dinge.kabine.push({ p: q.p, up: q.up, f: q.f, s: SM.gross(this.kabine) ? 1 : 1.15, col: this.kabine.col }); } for (const k in dinge) R.setInstances(k, dinge[k]);
-    R.setInstances('mossling', folk);
+    R.setInstances('mossling', folk); this.kleinleben?.(dt, time, eye);
     this.machines(dt, time, R);
     const ax = V.norm([.22, 1, -.14]), bx = V.tangent([1, 0, 0], ax), by = V.cross(ax, bx), col = hex(this.p.theme.rock);
     R.setInstances('aster', this.belt.map(b => { const a = b.a + time * b.v, p = V.add(V.add(V.mul(bx, Math.cos(a) * b.d), V.mul(by, Math.sin(a) * b.d)), V.mul(ax, b.h)); const u = V.rot(b.up, ax, time * .2 * b.v * 40); return { p, up: u, f: V.tangent([.3, .5, .8], u), s: b.s * smooth(9, 17, V.dist(p, eye)), col }; }));
