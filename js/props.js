@@ -5,7 +5,7 @@
 const MAT = { MATTE: 0, WINDOW: 1, GLASS: 2, LAMP: 3, BLINK: 5, METAL: 6, ROOF: 7, PUFF: 8, GHOST: 9, GLOW: 10, BRICK: 11, PLANK: 12, STONE: 13, PAVE: 14 };
 
 class Mesh {
-  constructor() { this.v = []; this.level = 0; this.sway = 0; this.tag = 128; this.o = [0, 0, 0]; this.X = [1, 0, 0]; this.Y = [0, 1, 0]; this.Z = [0, 0, 1]; this.s = 1; this.stack = []; }
+  constructor() { this.feinheit = 1; this.v = []; this.level = 0; this.sway = 0; this.tag = 128; this.o = [0, 0, 0]; this.X = [1, 0, 0]; this.Y = [0, 1, 0]; this.Z = [0, 0, 1]; this.s = 1; this.stack = []; }
   /** lokales Koordinatensystem setzen (Ursprung, Achsen, Maßstab) */
   push(o, X, Y, Z, s = 1) {
     this.stack.push([this.o, this.X, this.Y, this.Z, this.s]);
@@ -27,9 +27,18 @@ class Mesh {
     else { this.vert(this.P(b), this.D(nb), cb, m); this.vert(this.P(c), this.D(nc), cc, m); }
   }
   quad(a, b, c, d, n, col, m = 0) { this.tri(a, b, c, n, n, n, col, m); this.tri(a, c, d, n, n, n, col, m); }
+  /** Was f zeichnet, wird runder: für Dinge, denen die Kamera sehr nahe kommt */
+  fein(k, f) { const v = this.feinheit; this.feinheit = k; f(); this.feinheit = v; return this; }
+  /** Weicher Schlauch durch die Punkte P mit den Radien r */
+  schlauch(P, r, col, m = 0, seg = 8) {
+    let X = null; const n = P.length, k = Math.round(seg * this.feinheit), K = P.map((p, i) => { const T = V.norm(V.sub(P[Math.min(n - 1, i + 1)], P[Math.max(0, i - 1)])); X = V.tangent(X || (Math.abs(T[1]) < .9 ? [0, 1, 0] : [1, 0, 0]), T); const Z = V.cross(X, T); return Array.from({ length: k }, (_, j) => { const a = TAU * j / k, d = V.add(V.mul(X, Math.cos(a)), V.mul(Z, Math.sin(a))); return [V.mad(p, d, r[i]), V.norm(V.mad(d, T, -(r[Math.min(n - 1, i + 1)] - r[Math.max(0, i - 1)]) / (V.dist(P[Math.min(n - 1, i + 1)], P[Math.max(0, i - 1)]) || 1)))]; }); });
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < k; j++) { const a = K[i][j], b = K[i][(j + 1) % k], c = K[i + 1][(j + 1) % k], d = K[i + 1][j]; if (r[i]) this.tri(a[0], b[0], c[0], a[1], b[1], c[1], col, m); if (r[i + 1]) this.tri(a[0], c[0], d[0], a[1], c[1], d[1], col, m); } return this;
+  }
+  /** Flache Form mit Vorder- und Rückseite, in Z von -z bis z */
+  scheibe(p, z, col, m = 0, side = col) { this.plate(p, -z, z, col, m, side).push([0, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, -1]).plate(p.map(([x, y]) => [-x, y]).reverse(), z, z, col, m); return this.pop(); }
   /** Rotationskörper um Y; prof = [[r,y],...] von unten nach oben */
   lathe(prof, seg, col, m = 0, o = {}) {
-    const { sx = 1, sz = 1, flat = false, a0 = 0, a1 = TAU } = o, k = prof.length;
+    const { sx = 1, sz = 1, flat = false, a0 = 0, a1 = TAU } = o, k = prof.length; if (!flat && seg > 6) seg = Math.round(seg * this.feinheit);
     const ns = prof.map((p, i) => {
       const a = prof[Math.max(0, i - 1)], b = prof[Math.min(k - 1, i + 1)];
       const l = Math.hypot(b[1] - a[1], b[0] - a[0]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
@@ -50,7 +59,7 @@ class Mesh {
     return this;
   }
   ball(c, r, col, m = 0, o = {}) {
-    const k = o.rings || 7, prof = [], sy = o.sy || 1, from = o.from ?? -1;
+    const k = Math.round((o.rings || 7) * this.feinheit), prof = [], sy = o.sy || 1, from = o.from ?? -1;
     for (let i = 0; i <= k; i++) { const t = mix(Math.asin(from), Math.PI / 2, i / k); prof.push([Math.max(0, Math.cos(t)) * r, Math.sin(t) * r * sy]); }
     this.push(c, [1, 0, 0], [0, 1, 0], [0, 0, 1]).lathe(prof, o.seg || 10, col, m, o); return this.pop();
   }
@@ -81,6 +90,7 @@ class Mesh {
     return this;
   }
   torus(R, r, col, m = 0, sa = 16, sb = 6, a0 = 0, a1 = TAU) { // liegt in der XZ-Ebene
+    sa = Math.round(sa * this.feinheit); sb = Math.round(sb * this.feinheit);
     for (let i = 0; i < sa; i++) for (let j = 0; j < sb; j++) {
       const f = (u, v) => { const A = a0 + (a1 - a0) * u / sa, B = TAU * v / sb, n = [Math.cos(A) * Math.cos(B), Math.sin(B), Math.sin(A) * Math.cos(B)]; return [[Math.cos(A) * R + n[0] * r, n[1] * r, Math.sin(A) * R + n[2] * r], n]; };
       const a = f(i, j), b = f(i + 1, j), c = f(i + 1, j + 1), d = f(i, j + 1);
@@ -427,5 +437,14 @@ SM.props = {
     },
   };
 }
-SM.props.aster = SM.props.rock; // treibt im Ring um den Mond
+/** Treibt im Ring um den Mond: runder Brocken mit Kratern, Moospolster und Kristallen */
+SM.props.aster = m => {
+  const n = 14, k = 9, KR = [[.5, .3, .8, .5], [-.8, .2, .3, .42], [.2, -.75, -.5, .5], [-.3, -.2, -.95, .4]].map(([x, y, z, r]) => [V.norm([x, y, z]), r]), P = [];
+  for (let i = 0; i <= k; i++) for (let j = 0; j < n; j++) { const t = -Math.PI / 2 + Math.PI * i / k, a = TAU * (j + (i % 2) * .5) / n, d = [Math.cos(t) * Math.cos(a), Math.sin(t), Math.cos(t) * Math.sin(a)]; let r = .185 * (1 + .1 * Math.sin(d[0] * 4 + 1) + .09 * Math.sin(d[1] * 5 + d[2] * 3)), h = 1; for (const [q, w] of KR) { const e = V.dist(d, q) / w; if (e < 1.35) { r += .185 * (e < 1 ? -.17 * (1 - e * e) : .05 * (1 - Math.abs(e - 1.12) / .23)); h *= e < .8 ? .72 : 1.05; } } P.push({ p: [d[0] * r * 1.2, d[1] * r * .9, d[2] * r], d, h, m: d[1] > .45 && d[0] < .35 }); }
+  const N = P.map(() => [0, 0, 0]), T = []; for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) { const g = (u, v) => u * n + (v + n) % n, s = i % 2; if (i < k - 1) T.push([g(i, j), g(i + 1, j + s), g(i + 1, j + s - 1)]); if (i) T.push([g(i, j), g(i, j + 1), g(i + 1, j + s)]); }
+  for (const t of T) { const [a, b, c] = t.map(i => P[i].p); let q = V.cross(V.sub(b, a), V.sub(c, a)); if (V.dot(q, a) < 0) q = V.mul(q, -1); for (const i of t) N[i] = V.add(N[i], q); }
+  const moos = hex('#7fae7a'), male = (t, f) => { const [a, b, c] = t; m.triC(P[a].p, P[b].p, P[c].p, V.norm(N[a]), V.norm(N[b]), V.norm(N[c]), f(P[a]), f(P[b]), f(P[c])); }, gr = t => t.every(i => P[i].m);
+  tint(m, () => { for (const t of T) if (!gr(t)) male(t, q => tone(C.white, q.h)); }); for (const t of T) if (gr(t)) male(t, q => tone(moos, .85 + q.d[1] * .25));
+  for (const [x, z, h, a] of [[.13, .05, .12, .3], [.16, .0, .08, .7], [.1, .0, .07, -.1]]) m.push([x, .1, z], [Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]).lathe([[.018, 0], [.022, h * .6], [0, h]], 5, hex('#a9e6f0'), MAT.GLOW, { flat: true }).pop();
+};
 SM.PROP_NAMES = Object.keys(SM.props);

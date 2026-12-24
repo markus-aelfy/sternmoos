@@ -368,7 +368,7 @@ SM.Colony = class {
     const o = this.p.cells[c], r = this.p.levelR(l + 1), roof = col.roof, q = this.rnd(c, l, 21), H = Math.PI / 2;
     const local = (y, f, a = 0) => { const X = V.rot(o.ax, o.dir, a), F = [V.mul(o.dir, r + y), X, o.dir, V.cross(X, o.dir)]; m.push(...F); g.push(...F); f(); m.pop(); g.pop(); };
     const pr = { hip: t => Math.sin(t * H) ** .85, dome: t => Math.sqrt(1 - (1 - t) ** 2), cone: t => .22 * Math.sin(t * H) + .78 * t ** 1.7, ogive: t => .55 * t + .45 * Math.sin(t * H) };
-    if (type === 'rezept') { this.eaves(m, c, l, roof); this.roofSurface(m, c, l, .34, pr.dome, roof, .07, INSET - .1, null, col2); local(.36, () => { m.lathe([[.5, -.14], [.5, .05], [.46, .07], [0, .075]], 18, trim); m.push([0, .07, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], 1.4); this.mixTop(m, this.mixAt[c], c); m.pop(); }, q * TAU); return; }
+    if (type === 'rezept') { this.eaves(m, c, l, roof); this.roofSurface(m, c, l, .34, pr.dome, roof, .07, INSET - .1, null, col2); local(.36, () => { m.lathe([[.5, -.14], [.5, .05], [.46, .07], [0, .075]], 18, trim); m.push([0, .07, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], 1.4); m.fein(1.5, () => this.mixTop(m, this.mixAt[c], c)); m.pop(); }, q * TAU); return; }
     if (type !== 'garden' && type !== 'hip' && type !== 'glass' && this.loneRoof(m, c, l, type, col, trim, local, q)) return;
     if (type === 'garden') {
       this.note('garten', c); const O = (i, y) => this.outline(c, l, i, r + y);
@@ -387,8 +387,8 @@ SM.Colony = class {
     this.eaves(m, c, l, roof); const st = SM.ROOFS[this.rs[c * this.L + l]];
     if (type === 'hip' || type === 'glass') {
       const hr = st.h, gab = this.gableEdges(c, l), host = l === this.topOf(c) && (this.crown[c] || this.mixAt[c]); this.roofSurface(m, c, l, st.h, st.p, roof, .07, INSET - .1, null, col2); if (o.nb.some(x => this.roofed(x, l))) this.note('dach', c); if (st.key) this.note(st.key, c);
-      if (host && this.crown[c]) { local(hr + .05, () => this.crownTop(m, g, c, r + hr, col, trim), q * TAU); }
-      else if (host) local(hr + .04, () => { m.lathe([[.46, -.3], [.46, .04], [.42, .06], [0, .065]], 16, trim); m.push([0, .06, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], 1.15); this.mixTop(m, this.mixAt[c], c); m.pop(); }, q * TAU);
+      if (host && this.crown[c]) { local(hr + .05, () => m.fein(1.35, () => this.crownTop(m, g, c, r + hr, col, trim)), q * TAU); }
+      else if (host) local(hr + .04, () => { m.lathe([[.46, -.3], [.46, .04], [.42, .06], [0, .065]], 16, trim); m.push([0, .06, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], 1.15); m.fein(1.5, () => this.mixTop(m, this.mixAt[c], c)); m.pop(); }, q * TAU);
       else if (type === 'glass') {
         this.note('glashaus', c);
         local(st.h + .04, () => {
