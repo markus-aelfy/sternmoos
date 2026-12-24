@@ -63,7 +63,7 @@ Object.assign(SM.Life.prototype, {
     const C = this.c, o = this.p.cells[t.c], gross = !!C.gf(t.c), up = o.dir, Z = V.cross(o.ax, up), q = gross ? C.hafenOrte?.(t.c) : null, r = gross ? this.p.levelR(o.alt) : this.p.levelR(o.alt) + this.p.groundH(up), y = q?.y ?? .1, w = (x, z, h = y) => V.add(V.mul(up, r + h), V.add(V.mul(o.ax, x), V.mul(Z, z)));
     if (gross && q) t = { c: t.c, k: q.tor, out: this.ok(o.nb[q.tor]) ? o.nb[q.tor] : t.out };
     const E = V.tangent(V.sub(C.edgeDir(t.c, o.nb.indexOf(t.out)), up), up), S = V.cross(up, E), F = q ? V.norm(V.add(V.mul(o.ax, q.f[0]), V.mul(Z, q.f[1]))) : S;
-    return { ...t, gross, mitte: w(0, 0), up, bug: F, tor: q ? w(...q.eingang) : V.mad(w(0, 0), E, .84), warten: q ? q.warten.map(p => w(...p)) : [0, 1, 2, 3].map(i => V.add(w(0, 0, .02), V.add(V.mul(E, .9), V.mul(S, (i - 1.5) * .26)))) };
+    return { ...t, tafel: q?.tafel && { p: w(...q.tafel.p, q.tafel.y - (q.y - .1)), X: V.norm(V.sub(V.mul(o.ax, q.tafel.d[1]), V.mul(Z, q.tafel.d[0]))) }, gross, mitte: w(0, 0), up, bug: F, tor: q ? w(...q.eingang) : V.mad(w(0, 0), E, .84), warten: q ? q.warten.map(p => w(...p)) : [0, 1, 2, 3].map(i => V.add(w(0, 0, .02), V.add(V.mul(E, .9), V.mul(S, (i - 1.5) * .26)))) };
   },
   route(a, b) { // Wege sind doppelt so schnell gegangen wie Wiese
     const C = this.c, { cells, N } = this.p, D = new Int32Array(N).fill(1e9), von = new Int32Array(N).fill(-1), B = [[a]]; D[a] = 0;
@@ -142,8 +142,8 @@ Object.assign(SM.Life.prototype, {
   feierabend(m) { if (m.phase === 'abend') { this.phase(m, 'schlaf'); m.r && (m.r.q = null); } else if (m.phase === 'schlaf') { this.phase(m, 'morgen'); m.r && (m.r.q = null); } else { this.phase(m, m.phase === 'morgen' ? 'hin' : 'zurueck'); this.heraus(m); } },
 
   /* ================= Innenraum ================= */
-  raumAuf(c, art) { const o = this.p.cells[c], C = this.c; let d = null; try { d = SM.raum(C, c, art); } catch (e) { console.error(e); } if (!d) { this.raumZu(); return; } const X = o.ax, Y = o.dir, Z = V.cross(X, Y), O = V.mul(Y, this.p.levelR(o.alt)); this.raum = { ...d, c, art, X, Y, Z, w: (x, y, z) => V.add(O, V.add(V.mul(X, x), V.add(V.mul(Y, y), V.mul(Z, z)))), v: f => V.norm(V.add(V.mul(X, f[0]), V.mul(Z, f[1]))) }; this.R.showRoom(d, c); },
-  raumZu() { if (this.raum) { this.raum = null; this.R.showRoom(null); } },
+  raumAuf(c, art) { const o = this.p.cells[c], C = this.c; let d = null; try { d = SM.raum(C, c, art); } catch (e) { console.error(e); } if (!d) { this.raumZu(); return; } const X = o.ax, Y = o.dir, Z = V.cross(X, Y), O = V.mul(Y, this.p.levelR(o.alt)); this.raum = { ...d, c, art, X, Y, Z, w: (x, y, z) => V.add(O, V.add(V.mul(X, x), V.add(V.mul(Y, y), V.mul(Z, z)))), v: f => V.norm(V.add(V.mul(X, f[0]), V.mul(Z, f[1]))) }; this.R.showRoom(d, c); SM.raumleben.auf(this.raum, this.R); },
+  raumZu() { if (this.raum) { this.raum = null; this.R.showRoom(null); SM.raumleben.zu(this.R); } },
   /** Was heute drinnen ansteht */
   ablauf(m) {
     const P = this.raum.plaetze, find = id => P.findIndex(p => p.id === id); let q = (SM.TAG[m.phase] || []).map(find).filter(i => i >= 0);
@@ -151,7 +151,7 @@ Object.assign(SM.Life.prototype, {
   },
   zimmer(m, dt) {
     const Q = this.raum, P = Q.plaetze; if (!m.r) m.r = { x: Q.tuer.x, z: Q.tuer.z, f: [...Q.tuer.f], tu: false, t: 0, i: 0, q: null, neu: true }; const r = m.r; if (m.frei) return;
-    if (!r.q) { r.q = this.ablauf(m); r.i = 0; r.t = 0; r.tu = false; if (r.sofort || (r.neu && (m.phase === 'schlaf' || m.phase === 'morgen'))) { const p = P[r.q[0]]; Object.assign(r, { x: p.x, z: p.z, f: [...p.f], tu: true, sofort: false }); } r.neu = false; }
+    if (!r.q) { r.q = this.ablauf(m); r.i = 0; r.t = 0; r.tu = false; if (r.sofort || (r.neu && (m.phase === 'schlaf' || m.phase === 'morgen'))) { const p = P[r.q[0]]; Object.assign(r, { x: p.x, z: p.z, f: [...p.f], tu: true, sofort: false, neuDa: true }); } r.neu = false; }
     const letzte = r.i >= r.q.length, p = letzte ? { ...Q.tuer, f: [-Q.tuer.f[0], -Q.tuer.f[1]] } : P[r.q[r.i]];
     if (letzte && (m.phase === 'abend' || m.phase === 'schlaf')) { this.feierabend(m); return; }
     if (!r.tu) { if (this.laufe(r, p, dt)) { if (letzte) { this.feierabend(m); return; } r.tu = true; r.t = 0; r.p = p; } return; }
@@ -207,7 +207,7 @@ Object.assign(SM.Life.prototype, {
       s.begleitet = folgt; const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
       if (s === this.kabine) continue; an[gross(s) ? 'faehre' : 'ship'].push({ p: q.p, up: q.up, f: q.f, s: (gross(s) ? 1 : 1.15) * s.zeig, col: s.col });
     }
-    for (const k in an) this.R.setInstances(k, an[k]);
+    for (const k in an) this.R.setInstances(k, an[k]); SM.raumleben.schiffe(this, time);
   },
   einsteigen(m, s) { const h = s.h, nah = V.mad(h.mitte, V.tangent(V.sub(m.pos, h.mitte), h.up), .36); m.einstieg = s; m.wartet = null; this.spur(m, [m.pos, nah, V.mad(h.mitte, h.up, .05)], () => { m.einstieg = null; m.wo = 'schiff'; m.schiff = s; m.platzNr = s.who.length; s.who.push(m); }, .7); },
   aussteigen(s) {
@@ -232,7 +232,7 @@ Object.assign(SM.Life.prototype, {
   /** Alle, die im offenen Zimmer sind */
   imRaum(m, folk, by, time) {
     const Q = this.raum; if (!Q || Q.c !== m.c) return; let r = m.r; if (m !== this.K.folge) { const P = Q.plaetze, da = this.K.folge?.r?.p, i = P.findIndex((p, k) => p !== da && (k + m.id) % 2 === 0 && !this.folk.some(x => x !== m && x.c === m.c && x.wo === 'drin' && x.r?.p === p)); r = m.r ||= { fest: true }; if (!r.p || r.p === da) { const p = P[Math.max(0, i)]; m.r = r = { fest: true, p, tu: true, x: p.x, z: p.z, f: p.f }; } } if (!r) return;
-    const q = this.sanft(m, this.haltung(m, r, time), r); m.pos = q.p; m.f = q.f; m.auf = q.up; m.haltung = q; const pose = r.tu && r.p ? r.p.pose : '', nr = m.gang > .3 || !r.tu ? 0 : pose === 'liegen' ? (m.phase === 'schlaf' || r.liegt ? 4 : 6) : pose === 'sitzen' ? r.p.ding ? 7 : 3 : pose === 'arbeiten' ? 5 : r.p.ding || pose === 'halten' ? 2 : 0, hand = this.inHand(m, q.ding, this.dt), warm = m.decke = clamp((m.decke || 0) + (nr === 4 ? this.dt * 1.4 : -this.dt * 4)); this.laute(m, this.dt); if (warm > 0) by.decke.push({ p: V.mad(q.p, q.up, .03 * (1 - warm)), up: q.up, f: q.f, s: m.s * smooth(0, 1, warm) * (1 + Math.sin(time * 1.15 + m.oa) * .012), col: SM.PALETTE[(Q.c * 5 + 2) % 8].roof }); if (!m.versteckt) folk.push({ p: q.p, up: q.up, f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, nr, this.dt, true) }); if (hand && by[hand[0]]) by[hand[0]].push({ p: q.dp, up: m.versteckt ? Q.Y : q.up, f: q.F, s: m.s * hand[1] });
+    const q = this.sanft(m, this.haltung(m, r, time), r); SM.raumleben.figur(this, m, q, r, time); if (m === this.K.folge) SM.raumleben.schritt(this, m, time); m.pos = q.p; m.f = q.f; m.auf = q.up; m.haltung = q; const pose = r.tu && r.p ? r.p.pose : '', nr = m.gang > .3 || !r.tu ? 0 : pose === 'liegen' ? (m.phase === 'schlaf' || r.liegt ? 4 : 6) : pose === 'sitzen' ? r.p.ding ? 7 : 3 : pose === 'arbeiten' ? 5 : r.p.ding || pose === 'halten' ? 2 : 0, hand = this.inHand(m, q.ding, this.dt), warm = m.decke = clamp((m.decke || 0) + (nr === 4 ? this.dt * 1.4 : -this.dt * 4)); this.laute(m, this.dt); if (warm > 0) by.decke.push({ p: V.mad(q.p, q.up, .03 * (1 - warm)), up: q.up, f: q.f, s: m.s * smooth(0, 1, warm) * (1 + Math.sin(time * 1.15 + m.oa) * .012), col: SM.PALETTE[(Q.c * 5 + 2) % 8].roof }); if (!m.versteckt) folk.push({ p: q.p, up: q.up, f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, nr, this.dt, true) }); if (hand && by[hand[0]]) by[hand[0]].push({ p: q.dp, up: q.dup || (m.versteckt ? Q.Y : q.up), f: q.df || q.F, s: m.s * hand[1] });
   },
 
   /* ================= Zeit und Worte ================= */
