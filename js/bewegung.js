@@ -101,7 +101,7 @@ Object.assign(SM.Life.prototype, {
       F.steig += ((geht ? clamp(auf / Math.max(t, .1), -1, 1) : 0) - F.steig) * (1 - Math.exp(-dt * 7));
       F.L.forEach((o, i) => {
         const u = ((ph + i * .5) % 1 + 1) % 1, R = ruhe(o.e), d = V.sub(o.p, R), h = V.dot(d, up), ab = Math.hypot(...V.mad(d, up, -h)) / s, andere = F.L[1 - i], schief = V.dot(o.f, f) < .955;
-        if (o.k < 0 && !halt) { const a = geht ? clamp(h, -.2 * s, .18 * s) : clamp(h, -.09 * s, .05 * s); if (a !== h) o.p = V.mad(o.p, up, a - h); } /* steigt er vom Bett, kommen die Füße mit */
+        if (o.k < 0 && !halt) { const a = geht ? clamp(h, -.3 * s, .28 * s) : clamp(h, -.09 * s, .05 * s); if (a !== h) o.p = V.mad(o.p, up, a - h); } /* steigt er vom Bett, kommen die Füße mit */
         if (ab > .3 || halt === 'luft') { o.p = R; o.f = f; o.k = -1; o.y = 0; }
         if (o.k < 0 && !halt && (geht ? u >= stand && u < stand + (1 - stand) * .6 || ab > .13 : (ab > .012 || schief) && andere.k < 0)) { o.k = 0; o.von = o.p; o.fv = o.f; o.weit = ab; }
         if (o.k >= 0) {
