@@ -19,12 +19,16 @@ class Mesh {
   /** Dreieck in lokalen Koordinaten; die Wickelrichtung folgt den Normalen */
   tri(a, b, c, na, nb, nc, col, m = 0) { this.triC(a, b, c, na, nb, nc, col, col, col, m); }
   triC(a, b, c, na, nb, nc, ca, cb, cc, m = 0) {
-    const f = V.cross(V.sub(b, a), V.sub(c, a));
-    if (V.dot(f, f) < 1e-14) return;
-    const flip = V.dot(f, na) + V.dot(f, nb) + V.dot(f, nc) < 0;
-    this.vert(this.P(a), this.D(na), ca, m);
-    if (flip) { this.vert(this.P(c), this.D(nc), cc, m); this.vert(this.P(b), this.D(nb), cb, m); }
-    else { this.vert(this.P(b), this.D(nb), cb, m); this.vert(this.P(c), this.D(nc), cc, m); }
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    if (x * x + y * y + z * z < 1e-14) return;
+    this.ecke(a, na, ca, m);
+    if (x * (na[0] + nb[0] + nc[0]) + y * (na[1] + nb[1] + nc[1]) + z * (na[2] + nb[2] + nc[2]) < 0) { this.ecke(c, nc, cc, m); this.ecke(b, nb, cb, m); }
+    else { this.ecke(b, nb, cb, m); this.ecke(c, nc, cc, m); }
+  }
+  /** Eckpunkt in lokalen Koordinaten; ohne Zwischenfelder, denn hier läuft jedes Dreieck durch */
+  ecke(p, n, c, m) {
+    const { o, X, Y, Z, s } = this, a = p[0], b = p[1], d = p[2], e = n[0], f = n[1], g = n[2];
+    this.v.push(o[0] + (X[0] * a + Y[0] * b + Z[0] * d) * s, o[1] + (X[1] * a + Y[1] * b + Z[1] * d) * s, o[2] + (X[2] * a + Y[2] * b + Z[2] * d) * s, X[0] * e + Y[0] * f + Z[0] * g, X[1] * e + Y[1] * f + Z[1] * g, X[2] * e + Y[2] * f + Z[2] * g, c[0], c[1], c[2], m, this.level, this.sway, this.tag);
   }
   quad(a, b, c, d, n, col, m = 0) { this.tri(a, b, c, n, n, n, col, m); this.tri(a, c, d, n, n, n, col, m); }
   /** Was f zeichnet, wird runder: für Dinge, denen die Kamera sehr nahe kommt */
@@ -43,18 +47,13 @@ class Mesh {
       const a = prof[Math.max(0, i - 1)], b = prof[Math.min(k - 1, i + 1)];
       const l = Math.hypot(b[1] - a[1], b[0] - a[0]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
     });
+    const W = Array.from({ length: seg + 1 }, (_, j) => { const t = a0 + (a1 - a0) * j / seg; return [Math.cos(t), Math.sin(t)]; });
+    const ring = q => W.map(w => [w[0] * q[0] * sx, q[1], w[1] * q[0] * sz]), nor = q => W.map(w => { const x = w[0] * q[0] / sx, z = w[1] * q[0] / sz, l = Math.sqrt(x * x + q[1] * q[1] + z * z) || 1; return [x / l, q[1] / l, z / l]; });
+    let P = ring(prof[0]), N = flat ? null : nor(ns[0]);
     for (let i = 0; i < k - 1; i++) {
-      const fl = Math.hypot(prof[i + 1][1] - prof[i][1], prof[i + 1][0] - prof[i][0]) || 1;
-      const fn = [(prof[i + 1][1] - prof[i][1]) / fl, -(prof[i + 1][0] - prof[i][0]) / fl];
-      const n0 = flat ? fn : ns[i], n1 = flat ? fn : ns[i + 1];
-      const C = Array.isArray(col[0]) ? col[i % col.length] : col;
-      for (let j = 0; j < seg; j++) {
-        const A = a0 + (a1 - a0) * j / seg, B = a0 + (a1 - a0) * (j + 1) / seg;
-        const pt = (q, t) => [Math.cos(t) * q[0] * sx, q[1], Math.sin(t) * q[0] * sz];
-        const nn = (q, t) => V.norm([Math.cos(t) * q[0] / sx, q[1], Math.sin(t) * q[0] / sz]);
-        const a = pt(prof[i], A), b = pt(prof[i], B), c = pt(prof[i + 1], B), d = pt(prof[i + 1], A);
-        this.tri(a, c, b, nn(n0, A), nn(n1, B), nn(n0, B), C, m); this.tri(a, d, c, nn(n0, A), nn(n1, A), nn(n1, B), C, m);
-      }
+      const p = prof[i], q = prof[i + 1], P1 = ring(q), fl = flat && (Math.hypot(q[1] - p[1], q[0] - p[0]) || 1), N0 = flat ? nor([(q[1] - p[1]) / fl, -(q[0] - p[0]) / fl]) : N, N1 = flat ? N0 : nor(ns[i + 1]), C = Array.isArray(col[0]) ? col[i % col.length] : col;
+      for (let j = 0; j < seg; j++) { this.tri(P[j], P1[j + 1], P[j + 1], N0[j], N1[j + 1], N0[j + 1], C, m); this.tri(P[j], P1[j], P1[j + 1], N0[j], N1[j], N1[j + 1], C, m); }
+      P = P1; N = N1;
     }
     return this;
   }
@@ -91,9 +90,9 @@ class Mesh {
   }
   torus(R, r, col, m = 0, sa = 16, sb = 6, a0 = 0, a1 = TAU) { // liegt in der XZ-Ebene
     sa = Math.round(sa * this.feinheit); sb = Math.round(sb * this.feinheit);
+    const f = (u, v) => { const A = a0 + (a1 - a0) * u / sa, B = TAU * v / sb, n = [Math.cos(A) * Math.cos(B), Math.sin(B), Math.sin(A) * Math.cos(B)]; return [[Math.cos(A) * R + n[0] * r, n[1] * r, Math.sin(A) * R + n[2] * r], n]; }, K = Array.from({ length: sa + 1 }, (_, i) => Array.from({ length: sb + 1 }, (_, j) => f(i, j)));
     for (let i = 0; i < sa; i++) for (let j = 0; j < sb; j++) {
-      const f = (u, v) => { const A = a0 + (a1 - a0) * u / sa, B = TAU * v / sb, n = [Math.cos(A) * Math.cos(B), Math.sin(B), Math.sin(A) * Math.cos(B)]; return [[Math.cos(A) * R + n[0] * r, n[1] * r, Math.sin(A) * R + n[2] * r], n]; };
-      const a = f(i, j), b = f(i + 1, j), c = f(i + 1, j + 1), d = f(i, j + 1);
+      const a = K[i][j], b = K[i + 1][j], c = K[i + 1][j + 1], d = K[i][j + 1];
       this.tri(a[0], b[0], c[0], a[1], b[1], c[1], col, m); this.tri(a[0], c[0], d[0], a[1], c[1], d[1], col, m);
     }
     return this;
