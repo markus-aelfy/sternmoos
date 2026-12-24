@@ -43,7 +43,7 @@ SM.Begleitung = class {
   }
   /** Übernimmt, sobald es geht: nicht mitten in der Tür oder im Flug */
   greifZu() {
-    const m = this.m, L = this.L; if (m.frei || m.phase === 'reise' || m.wo === 'schiff' || m.spur || m.einstieg) return; m.wartet = null; m.wait = 0;
+    const m = this.m, L = this.L; if (m.frei || m.phase === 'reise' || m.wo === 'schiff' || m.spur || m.einstieg) return; Object.assign(m, { wartet: null, wait: 0, sitzt: null, zurBank: null }); if (m.mit) { if (m.mit.mit === m) m.mit.mit = null; m.mit = null; }
     if (m.wo === 'drin') { if (!L.raum || !m.r) return; m.frei = { innen: true }; Object.assign(m.r, { tu: false, geht: false, liegt: false, innen: 0 }); return; }
     const p = m.pos || L.punkt(m, m.from), d = V.norm(p); m.frei = { d, p, c: L.p.nearest(p), f: m.f || this.v, h: V.len(p), geht: false, luft: 0, vy: 0 }; this.v = V.tangent(this.v, d);
   }
