@@ -40,7 +40,7 @@
   function catchUp(ms = 5) { if (!late.size) return; const t = performance.now(); for (const c of late) { late.delete(c); rebuild(c, { l: 0, t: SM.now, k: .045 }); if (performance.now() - t > ms) break; } if (!late.size) environment(true); }
   /** changes: [{k, c, l, from, to}] mit k = v Baustein, p Weg, a Höhe, w Wasser, f Bewuchs, r Würfel */
   function apply(changes, back = false, silent = false) {
-    const C = G.colony, dirty = new Set(), hit = new Map(), ground = new Set(), was = C.p.cells.map(o => o.built);
+    const C = G.colony; C.vorposten = false; /* ab jetzt eine eigene Siedlung */ const dirty = new Set(), hit = new Map(), ground = new Set(), was = C.p.cells.map(o => o.built);
     for (const q of back ? [...changes].reverse() : changes) { const v = back ? q.from : q.to; if (q.k === 'v') { C.set(q.c, q.l, v); if (v) hit.set(q.c, q.l); } else if (q.k === 'p') C.path[q.c] = v; else if (q.k === 'f') C.feat[q.c] = v; else if (q.k === 'r') { C.vary[q.c] = v; if (C.gf(q.c)) hit.set(q.c, 0); } else { C.p.cells[q.c][q.k === 'a' ? 'alt' : 'pond'] = v; ground.add(q.c); } dirty.add(q.c); }
     for (const c of [...dirty]) for (const n of C.p.cells[c].nb) dirty.add(n);
     const near = new Set(dirty); for (const c of near) for (const n of C.p.cells[c].nb) dirty.add(n); C.refresh(); for (const c of C.changed()) { dirty.add(c); for (const n of C.p.cells[c].nb) dirty.add(n); }
