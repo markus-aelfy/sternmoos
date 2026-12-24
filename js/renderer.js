@@ -9,13 +9,16 @@ SM.BODIES = [
 ];
 /** Was auch im offenen Innenraum zu sehen ist */
 SM.DRIN = new Set(['mossling', 'becher', 'buch', 'brot', 'werkzeug', 'kanne', 'koffer', 'spark', 'heart']);
+/** Wirft im stärksten Sparmodus keinen Schatten mehr */
+SM.KLEINKRAM = new Set(['flower', 'tuft', 'aster', 'lily', 'wheat', 'spray', 'rock']);
 SM.Renderer = class {
   constructor(canvas) {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2');
-    /* Verliert die Grafikkarte den Faden, lädt das Spiel sich neu; der Mond ist gespeichert */
-    canvas.addEventListener('webglcontextlost', e => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
-    this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = this.platz = 1; this.prog = {}; this.cellMesh = []; this.muell = []; this.vor = null; this.inst = {}; this.fbo = null;
+    /* Verliert die Grafikkarte den Faden, lädt das Spiel sich neu; der Mond ist gespeichert. Kommt sie nicht von selbst zurück, nach fünf Sekunden; höchstens dreimal in zwei Minuten, damit keine Endlosschleife entsteht. */
+    const neu = () => { let z = []; try { z = JSON.parse(sessionStorage.getItem('sternmoos-reisen.neustart') || '[]').filter(t => Date.now() - t < 12e4); if (z.length > 2) return; sessionStorage.setItem('sternmoos-reisen.neustart', JSON.stringify([...z, Date.now()])); } catch { } location.reload(); };
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.verloren = true; setTimeout(neu, 5000); }); canvas.addEventListener('webglcontextrestored', neu);
+    this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = this.platz = 1; this.spar = 0; this.aoK = 1; this.verloren = false; this.prog = {}; this.cellMesh = []; this.muell = []; this.vor = null; this.inst = {}; this.fbo = null;
     this.empty = gl.createVertexArray();
     this.buildPrograms(); this.buildProps(); this.buildStars(); this.buildNoise();
     const S = this.shadowSize = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -158,11 +161,13 @@ vec3 p=o+q*s;vD=iU;vP=p;vN=X*b.x+iU*b.y+iF*b.z;vC=aC.rgb;vM=aM.x;vTag=aM.w;vTint
 /* Was zwischen Kamera und begleiteter Figur steht oder die Kamera fast berührt, löst sich im festen 8x8-Raster auf. uFigur: Brusthöhe und Stärke, uNahe: Abstand, ab dem etwas der Kamera weicht */
 uniform vec4 uFigur;uniform vec2 uNahe;uniform float uWeg;
 float raster(ivec2 p){int x=p.x^p.y,y=p.y;return (float(((x&1)<<5)|((y&1)<<4)|((x&2)<<2)|((y&2)<<1)|((x&4)>>1)|((y&4)>>2))+.5)/64.;}
+float deck=1.;
+/* Die Deckkraft wird zu Teilpunkten der Kantenglättung (ALPHA_TO_COVERAGE), das Raster verteilt nur noch die Zwischenstufen */
 void weiche(){vec3 a=uFigur.xyz-uEye,q=vP-uEye;float L=max(length(a),1e-3),s=dot(q,a)/L,k=0.;
  if(uWeg>0.&&s<L){float R=mix(.12,.2,clamp(s/L,0.,1.));k=(1.-smoothstep(R*.85,R*1.45,length(q-a*(s/L))))*smoothstep(.06,.2,L-s);}
- if(max(k,1.-smoothstep(uNahe.x,uNahe.y,length(q)))*uFigur.w>raster(ivec2(gl_FragCoord.xy)&7))discard;}
+ k=1.-max(k,1.-smoothstep(uNahe.x,uNahe.y,length(q)))*uFigur.w;deck=clamp(k+(raster(ivec2(gl_FragCoord.xy)&7)-.5)*.25*step(k,.999),0.,1.);if(deck<.125)discard;}
 #else
-void weiche(){}
+const float deck=1.;void weiche(){}
 #endif
 void main(){weiche();vec3 up=normalize(vP),N=unit(vN,up),Vv=normalize(uEye-vP);float day=dayAt(vP),night=1.-day;vec3 alb=lin(vC)*lin(vTint);int M=int(vM+.5);vec3 c;
 float fr=rim(abs(dot(N,Vv)),3.),fw=length(fwidth(vP));
@@ -181,7 +186,7 @@ else{float k=1.;if(M==7){float hh=(length(vP)-uR)*8.5;float e=fract(hh);k=1.-.15
    float ln=M==12?smoothstep(.016,.004,d.y):smoothstep(.014,.004,min(d.x,d.y));k*=1.+see*((j-.5)*(M==12?.12:.22)-ln*(M==12?.3:.2));}}
  c=shade(alb*k,N,vP,M==6?.75:0.);if(M==10)c+=alb*(night*1.25+.12)*(.75+.25*sin(uTime*.8+vP.x*2.));
  if(M!=6){float hgt=length(vP)-uR;c+=alb*vec3(1.,.5,.2)*night*.5*exp(-max(hgt,0.)*1.6);}}
-o=vec4(enc(c),1.);}`;
+o=vec4(enc(c),deck);}`;
     this.program('arch', ARCH, FSH); this.program('inst', INST, FSH); this.program('archW', ARCH, '#define WEICHT\n' + FSH); this.program('instW', INST, '#define WEICHT\n' + FSH);
     this.program('archS', ARCH, `void main(){}`); this.program('instS', INST, `void main(){}`);
 
@@ -189,15 +194,21 @@ o=vec4(enc(c),1.);}`;
 void main(){vT=length(aN)-1.;vL=texelFetch(uCells,ivec2(int(aI.x+.5),0),0)*aW.x+texelFetch(uCells,ivec2(int(aI.y+.5),0),0)*aW.y+texelFetch(uCells,ivec2(int(aI.z+.5),0),0)*aW.z;vP=aP;vN=normalize(aN);gl_Position=uVP*vec4(aP,1.);}`;
     this.program('groundS', `layout(location=0) in vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.);}`, `void main(){}`);
     this.program('ground', GVS, LIGHT + `centroid in vec3 vP,vN;centroid in vec4 vL;centroid in float vT;uniform vec3 uDust[2],uMoss[2];uniform float uGlow;out vec4 o;
-void main(){float fw=length(fwidth(vP));vec3 up=normalize(vP),N=unit(vN,up);float hgt=length(vP)-uR-vT,steep=smoothstep(.16,.42,1.-dot(N,up)),n1=vn(vP*1.1),n2=vn(vP*3.7),n3=vf(vP,13.,fw),night=1.-dayAt(vP);
+void main(){float fw=length(fwidth(vP));vec3 up=normalize(vP),N=unit(vN,up);/* Jede Rauschstufe mischt zwei verdrehte Gitter: Ein einzelnes zieht sich dort, wo der Hang an einer Gitterachse entlangläuft, zu Streifen und Balken */
+vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*vP,r=mat3(.7071,-.5,.5,0.,.7071,.7071,-.7071,-.5,.5)*vP;
+float hgt=length(vP)-uR-vT,steep=smoothstep(.16,.42,1.-dot(N,up)),n1=vn(q*1.1),n2=.5+.68*(vn(r*3.7)+vn(q*4.3)-1.),n3=fein(fw,13.)>0.?.5+.68*(vf(q,13.,fw)+vf(r,15.1,fw)-1.):.5,night=1.-dayAt(vP);
 vec3 dust=mix(lin(uDust[0]),lin(uDust[1]),smoothstep(.25,.75,n1*.65+n2*.35));dust*=.88+.22*n3;dust*=1.+hgt*1.6;
 float e=vL.x+(n2-.5)*.5+(n3-.5)*.16,mo=smoothstep(.40,.47,e);
-vec3 ms=mix(lin(uMoss[0]),lin(uMoss[1]),smoothstep(.2,.85,n2*.6+n3*.25+vL.x*.25));ms*=.86+.26*vf(vP,31.,fw);
+vec3 ms=mix(lin(uMoss[0]),lin(uMoss[1]),smoothstep(.2,.85,n2*.6+n3*.25+vL.x*.25));ms*=.86+.26*vf(r,31.,fw);
 vec3 a=mix(dust,ms,mo);a*=1.-.22*smoothstep(.33,.40,e)*(1.-mo);
 float pa=smoothstep(.48,.60,vL.z+(n3-.5)*.22);a=mix(a,mix(vec3(.27,.19,.20),vec3(.38,.29,.28),n3),pa*.85);
-float ly=fract((length(vP)-uR)*3.2+n2*.7);vec3 rk=mix(lin(uDust[0])*.62,lin(uDust[1])*.8,smoothstep(.1,.5,ly)*smoothstep(1.,.8,ly)*.6+n3*.4);a=mix(a,mix(rk,ms*.8,mo*.45*smoothstep(.45,.75,n3+n2*.3)),steep*step(-.2,hgt));
+a*=.93+.14*vf(q,67.,fw);
+/* Fels: Schichten nach der Höhe, Risse und Körnung aus dem Raum, Moos nur in Nestern */
+if(steep>0.&&hgt>-.2){float h=length(vP)-uR,rn=.5+.68*(vf(r,8.,fw)+vf(q,9.7,fw)-1.),ly=fract(h*3.2+n1*.8+n2*.45),ri=abs(vn(q*5.3+n2)+vn(r*4.7)-1.);
+vec3 rk=mix(lin(uDust[0])*.6,lin(uDust[1])*.8,smoothstep(.08,.4,ly)*smoothstep(1.,.86,ly)*.5+rn*.3+n3*.25);rk*=1.-.3*smoothstep(.06,.0,ri)*smoothstep(.56,.72,vn(r*2.9+n3*.3))*fein(fw,14.);rk*=.86+.28*vf(r,41.,fw);
+a=mix(a,mix(rk,ms*.85,mo*smoothstep(.5,.62,n2*.55+rn*.45)*.75),steep);}
 float sh=smoothstep(-.03,-.22,hgt);a=mix(a,mix(vec3(.62,.52,.42),vec3(.18,.26,.32),smoothstep(-.12,-.5,hgt)),sh*.8);
-float bu=fein(fw,9.);if(bu>0.)N=normalize(N+(vec3(vn(vP*9.),vn(vP*9.+7.),vn(vP*9.+13.))-.5)*mix(.28,.42,mo)*bu);
+float bu=fein(fw,9.);if(bu>0.){vec3 w=vec3(vn(q*9.),vn(r*9.+7.),vn(q*9.+13.))-.5;float f=fein(fw,21.);if(f>0.)w+=(vec3(vn(r*21.),vn(q*21.+7.),vn(r*21.+13.))-.5)*.5*f;N=normalize(N+w*mix(.28,.42,mo)*bu);}
 vec3 c=shade(a,N,vP,0.);c+=a*vec3(1.,.50,.18)*vL.y*night*.85;if(night>0.)c+=ms*mo*night*uGlow*(.22+.75*smoothstep(.4,.8,vn(vP*2.1+4.)*.65+n2*.35));o=vec4(enc(c),1.);}`);
     this.program('water', GVS, LIGHT + `centroid in vec3 vP,vN;centroid in vec4 vL;centroid in float vT;uniform vec3 uWater;out vec4 o;
 void main(){float fw=length(fwidth(vP));vec3 up=normalize(vP),Vv=normalize(uEye-vP);float day=dayAt(vP),th=smoothstep(.32,.5,vL.x+(vn(vP*2.5)-.5)*.3);
@@ -249,7 +260,7 @@ vec3 Q(ivec2 t){vec2 S=vec2(textureSize(uD,0));t=clamp(t,ivec2(0),ivec2(S*uK-.01
 void main(){ivec2 t=ivec2(gl_FragCoord.xy);vec3 p=Q(t);if(p.z<-8e3){o=vec4(1.,9e3,0.,0.);return;}ivec2 r=ivec2(vec2(textureSize(uD,0))*uK-.01);vec3 a=Q(t+ivec2(1,0))-p,b=p-Q(t-ivec2(1,0)),c=Q(t+ivec2(0,1))-p,d=p-Q(t-ivec2(0,1));if(t.x<1)b=a;if(t.x>=r.x)a=b;if(t.y<1)d=c;if(t.y>=r.y)c=d;
 /* Halme und Schnüre, schmaler als ein Punkt: keine brauchbare Fläche, also unverdeckt */
 if(max(min(abs(a.z),abs(b.z)),min(abs(c.z),abs(d.z)))>-p.z*.06+.01){o=vec4(1.,-p.z,0.,0.);return;}
-vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));ivec2 q=t&3;int x=q.x^q.y;float an=float((x&1)*8+(q.y&1)*4+(x&2)+(q.y>>1))/16.*6.2832,s=0.,K=.62/uAR;vec2 R=min(uAR*uPS/-p.z,vec2(.11))*uK*vec2(textureSize(uD,0));
+vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));ivec2 q=t&3;int x=q.x^q.y;float an=float((x&1)*8+(q.y&1)*4+(x&2)+(q.y>>1))/16.*6.2832,s=0.,A=uAR*clamp(-p.z*.22,.3,1.),K=.62/A;/* aus der Nähe nur der Fußabdruck, aus der Ferne ganze Häuserecken */vec2 R=min(A*uPS/-p.z,vec2(.11))*uK*vec2(textureSize(uD,0));
 for(int i=0;i<10;i++){float f=(float(i)+.5)/10.,w=an+float(i)*2.4;vec3 v=(Q(ivec2(vec2(t)+.5+vec2(cos(w),sin(w))*f*R))-p)*K;float l=dot(v,v);s+=max(0.,dot(v,n)-.02-.0006*-p.z)/(l+.02)*smoothstep(.63,.45,l);}
 o=vec4(clamp(1.-s*.225,0.,1.),-p.z,0.,0.);}`);
     this.program('blur', TEIL, `uniform sampler2D uT;uniform vec2 uK;uniform int uSt;out vec4 o;void main(){ivec2 t=ivec2(gl_FragCoord.xy),m=ivec2(vec2(textureSize(uT,0))*uK-.01);float z=texelFetch(uT,t,0).g,s=0.,g=1e-4,k=1./(z*.05+.01);for(int x=-2;x<2;x++)for(int y=-2;y<2;y++){vec2 q=texelFetch(uT,clamp(t+ivec2(x,y)*uSt+uSt/2,ivec2(0),m),0).rg;float w=max(0.,1.-abs(q.g-z)*k);s+=q.r*w;g+=w;}o=vec4(s/g,z,0.,0.);}`);
@@ -257,7 +268,7 @@ o=vec4(clamp(1.-s*.225,0.,1.),-p.z,0.,0.);}`);
     this.program('down', TEIL, DEC + `in vec2 uv;uniform sampler2D uT;uniform float uS;uniform vec2 uM;out vec4 o;vec4 tap(vec2 u,float k){vec3 c=texture(uT,min(u,uM)).rgb;if(uS>0.)c=dec(c);c=min(max(c,vec3(0.)),vec3(24.));if(uS>0.)k/=1.+max(c.r,max(c.g,c.b));return vec4(c*k,k);}
 void main(){vec2 e=1./vec2(textureSize(uT,0));vec4 s=tap(uv,4.)+tap(uv+e,1.)+tap(uv-e,1.)+tap(uv+vec2(e.x,-e.y),1.)+tap(uv-vec2(e.x,-e.y),1.);vec3 c=s.rgb/s.a;if(uS>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(uS,uS+1.2,l);}o=vec4(c,1.);}`);
     this.program('up', TEIL, `in vec2 uv;uniform sampler2D uT;uniform vec2 uM;out vec4 o;void main(){vec2 e=1./vec2(textureSize(uT,0));vec3 c=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)c+=texture(uT,min(uv+vec2(x,y)*e,uM)).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.,1.);}`);
-    this.program('final', TEIL, DEC + `in vec2 uv;uniform sampler2D uT,uB,uAO,uD;uniform float uTime,uAsp;uniform vec4 uW;uniform vec2 uZ,uK,uM;out vec4 o;
+    this.program('final', TEIL, DEC + `in vec2 uv;uniform sampler2D uT,uB,uAO,uD;uniform float uTime,uAsp;uniform vec4 uW;uniform vec2 uZ,uK,uM;uniform float uAoK;out vec4 o;
 /* Verdeckung in voller Auflösung: von den vier Nachbarn zählen nur die in gleicher Tiefe, sonst bekämen Figuren einen dunklen Hof */
 float verdeckt(float z){vec2 S=vec2(textureSize(uAO,0)),g=uv*S-.5,f=fract(g);ivec2 b=ivec2(floor(g)),m=ivec2(S*uK-.01);float s=0.,n=0.,k=1./(z*.03+.004);for(int i=0;i<4;i++){ivec2 e=ivec2(i&1,i>>1);vec2 q=texelFetch(uAO,clamp(b+e,ivec2(0),m),0).rg,h=mix(1.-f,f,vec2(e));float w=(h.x*h.y+.002)*max(1e-4,1.-abs(q.g-z)*k);s+=q.r*w;n+=w;}return mix(1.,s/n,smoothstep(.01,.12,n));}
 float hw(float n){return fract(sin(n*91.7)*4375.85);}
@@ -270,9 +281,15 @@ return c;}
 float tiefe(vec2 u){float d=texture(uD,min(u,uM)).r;return d>.99999?9e3:uZ.y/(d*2.-1.+uZ.x);}
 /* An Umrissen über die Nachbarn mitteln: Die Farbe ist dort kantengeglättet, die Verdeckung muss es auch sein, sonst krabbeln die Kanten */
 float schatten(float z){float a=verdeckt(z);vec2 e=1./vec2(textureSize(uD,0));vec4 n=vec4(tiefe(uv+vec2(e.x,0.)),tiefe(uv-vec2(e.x,0.)),tiefe(uv+vec2(0.,e.y)),tiefe(uv-vec2(0.,e.y)));vec4 k=abs(n-z);
-if(max(max(k.x,k.y),max(k.z,k.w))>z*.02)a=(a*2.+verdeckt(n.x)+verdeckt(n.y)+verdeckt(n.z)+verdeckt(n.w))/6.;return a;}
+if(max(max(k.x,k.y),max(k.z,k.w))>z*.02){float m=(verdeckt(n.x)+verdeckt(n.y)+verdeckt(n.z)+verdeckt(n.w))*.25;a=max((a+2.*m)/3.,m-.05);}return a;}
+/* Vier Teilpunkte je Bildpunkt lassen an starken Kanten noch Stufen stehen, weil Helles beim Mitteln überwiegt. Hier wird entlang der Kante in Sehhelligkeit nachgeglättet. */
+vec3 seh(vec2 u){return sqrt(max(texture(uT,clamp(u,vec2(0.),uM)).rgb,0.));}
+vec3 kante(float z){vec2 e=1./vec2(textureSize(uT,0));const vec3 L=vec3(.3,.59,.11);vec3 m=seh(uv);float M=dot(m,L),a=dot(seh(uv+vec2(-e.x,-e.y)),L),b=dot(seh(uv+vec2(e.x,-e.y)),L),c=dot(seh(uv+vec2(-e.x,e.y)),L),d=dot(seh(uv+e),L);
+float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));if(hi-lo<max(.035,hi*.09)*(1.+3.*smoothstep(6.,22.,z)))return m;
+vec2 k=vec2((c+d)-(a+b),(a+c)-(b+d));k*=1./(min(abs(k.x),abs(k.y))+max((a+b+c+d)*.03,.008));k=clamp(k,-6.,6.)*e;
+vec3 A=.5*(seh(uv-k/6.)+seh(uv+k/6.)),B=A*.5+.25*(seh(uv-k*.5)+seh(uv+k*.5));float l=dot(B,L);return l<lo||l>hi?A:B;}
 vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rgb);float a=schatten(z);c*=mix(vec3(.20,.16,.34),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
+void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=uAoK>0.?mix(1.,schatten(z),uAoK):1.;c*=mix(vec3(.24,.21,.33),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
   }
 
   /* ---------- Netze ---------- */
@@ -303,13 +320,16 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rg
   }
   /** rows: {p,up,f,s,birth,rnd,col,a}; a bewegt den Moosling, siehe FIGUR. static = Umgebung, dynamic = bewegte Dinge */
   setInstances(type, rows) {
-    const gl = this.gl, o = this.inst[type], a = new Float32Array(rows.length * 19);
-    rows.forEach((r, i) => { const k = i * 19; a[k] = r.p[0]; a[k + 1] = r.p[1]; a[k + 2] = r.p[2]; a[k + 3] = r.up[0]; a[k + 4] = r.up[1]; a[k + 5] = r.up[2]; a[k + 6] = r.f[0]; a[k + 7] = r.f[1]; a[k + 8] = r.f[2]; a[k + 9] = r.s; a[k + 10] = r.birth ?? -99; a[k + 11] = r.rnd ?? 0; const c = r.col || C.white; a[k + 12] = c[0]; a[k + 13] = c[1]; a[k + 14] = c[2]; if (r.a) { a[k + 15] = r.a[0]; a[k + 16] = r.a[1]; a[k + 17] = r.a[2]; a[k + 18] = r.a[3]; } });
-    o.n = rows.length; o.neu = a;
+    const o = this.inst[type], n = rows.length * 19; if (!o.feld || o.feld.length < n) o.feld = new Float32Array(Math.max(190, Math.ceil(n * 1.3))); const a = o.feld;
+    for (let i = 0, k = 0; i < rows.length; i++, k += 19) {
+      const r = rows[i], p = r.p, u = r.up, f = r.f, c = r.col || C.white, b = r.a; a[k] = p[0]; a[k + 1] = p[1]; a[k + 2] = p[2]; a[k + 3] = u[0]; a[k + 4] = u[1]; a[k + 5] = u[2]; a[k + 6] = f[0]; a[k + 7] = f[1]; a[k + 8] = f[2];
+      a[k + 9] = r.s; a[k + 10] = r.birth ?? -99; a[k + 11] = r.rnd ?? 0; a[k + 12] = c[0]; a[k + 13] = c[1]; a[k + 14] = c[2]; if (b) { a[k + 15] = b[0]; a[k + 16] = b[1]; a[k + 17] = b[2]; a[k + 18] = b[3]; } else a[k + 15] = a[k + 16] = a[k + 17] = a[k + 18] = 0;
+    }
+    o.n = rows.length; o.neu = n;
   }
   /** Lädt geänderte Instanzen einmal je Bild hoch, in Puffer mit Reserve: Ständig neu angelegte Puffer bringen manche Grafiktreiber zum Absturz */
   ladeInstanzen() {
-    const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n], a = o.neu; if (!a) continue; o.neu = null; if (!a.length) continue; gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf); if (a.length > o.cap) { o.cap = Math.max(240, Math.ceil(a.length * 1.5)); gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, a); }
+    const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n], z = o.neu; if (!z) continue; o.neu = 0; gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf); if (z > o.cap) { o.cap = o.feld.length; gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.feld, 0, z); }
   }
   spriteLayout(o) { const gl = this.gl; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); [[0, 3, 0], [1, 4, 12], [2, 3, 28]].forEach(([i, n, f]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, f); }); gl.bindVertexArray(null); }
   buildStars() {
@@ -374,7 +394,9 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rg
 
   resize() {
     const gl = this.gl, d = Math.min(devicePixelRatio || 1, 2), cw = Math.max(8, Math.round(innerWidth * d)), ch = Math.max(8, Math.round(innerHeight * d)), F = this.fbo;
-    this.scale = Math.min(this.scale, this.platz); this.w = Math.max(8, Math.round(cw * this.scale)); this.h = Math.max(8, Math.round(ch * this.scale)); if (F && this.cw === cw && this.ch === ch && this.platz === this.platzAlt) return;
+    this.scale = Math.min(this.scale, this.platz); this.w = Math.max(8, Math.round(cw * this.scale)); this.h = Math.max(8, Math.round(ch * this.scale)); if (F && this.cw === cw && this.ch === ch && this.platz === this.platzAlt) { this.neuAb = 0; return; }
+    /* Beim Ziehen am Fensterrand streckt der Browser das alte Bild, die Puffer kommen erst, wenn die Größe einen Moment steht */
+    if (F && (this.cw !== cw || this.ch !== ch)) { const t = performance.now(), wie = cw + 'x' + ch; if (this.neuWie !== wie) { this.neuWie = wie; this.neuAb = t; } if (t - this.neuAb < 140) { this.w = Math.max(8, Math.round(this.cw * this.scale)); this.h = Math.max(8, Math.round(this.ch * this.scale)); return; } }
     /* Puffer in vollen 64ern: So passt jede Stufe des Glühens genau auf die nächste. Die Auflösung ändert sich danach nur noch über den benutzten Ausschnitt; platz (Anteil der vollen Größe) stellt der Taktgeber nur in ruhigen Momenten um. */
     if (this.cw !== cw || this.ch !== ch) { this.cw = this.canvas.width = cw; this.ch = this.canvas.height = ch; } const w = this.W = Math.ceil(cw * this.platz / 64) * 64, h = this.H = Math.ceil(ch * this.platz / 64) * 64; this.platzAlt = this.platz;
     if (F) { F.tex.forEach(t => gl.deleteTexture(t)); F.fb.forEach(f => gl.deleteFramebuffer(f)); F.rb.forEach(r => gl.deleteRenderbuffer(r)); }
@@ -427,7 +449,7 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rg
       if (!karte) gl.uniform3fv(u.uDir, cells[c].dir); if (pop || o.pop[1]) { if (karte) gl.uniform3fv(u.uDir, cells[c].dir); gl.uniform2f(u.uPop, o.pop[0], o.pop[1]); pop = o.pop[1]; } gl.bindVertexArray(o[key].vao); gl.drawArrays(gl.TRIANGLES, 0, o[key].count);
     }
   }
-  drawInst(shadow, drin, bleibt) { const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n]; if (!o.n || (shadow && (n === 'spark' || n === 'puff' || n === 'heart' || n === 'spray'))) continue; if (drin !== undefined && drin !== SM.DRIN.has(n) || bleibt !== undefined && bleibt !== (n === 'kabine' || SM.DRIN.has(n))) continue; gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, o.count, o.n); } }
+  drawInst(shadow, drin, bleibt) { const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n]; if (!o.n || (shadow && (n === 'spark' || n === 'puff' || n === 'heart' || n === 'spray' || this.spar > 1 && SM.KLEINKRAM.has(n)))) continue; if (drin !== undefined && drin !== SM.DRIN.has(n) || bleibt !== undefined && bleibt !== (n === 'kabine' || SM.DRIN.has(n))) continue; gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, o.count, o.n); } }
   /** Vollbild-Durchgang; src bestimmt, bis wohin gelesen werden darf */
   full(name, dst, src, setup) {
     const gl = this.gl, u = this.use(name), kx = this.w / this.W, ky = this.h / this.H; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.b : null);
@@ -451,6 +473,7 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rg
     /* Ausschnitt in Stufen statt stufenlos, sonst flimmern die Kanten beim Zoomen */
     if (want > L.ext || want < L.ext / 1.5) L.ext = want * 1.15; const ext = Math.min(ganz, L.ext), alles = ext > P.R + 6;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+    if (this.spar && this.nah.S > 2048) { this.gross = this.nah; this.nah = this.klein ||= this.schattenKarte(2048); } else if (!this.spar && this.gross) { this.nah = this.gross; this.gross = null; }
     this.lichtBlick(this.nah, alles ? [0, 0, 0] : s.focus, alles ? ganz : ext, s.sun); this.zeichneSchatten(this.nah, s);
     /* Außerhalb des nahen Ausschnitts: der ganze Mond, gröber und nur ab und zu neu. In den Weiten zwischen den Monden unnötig. */
     const F = this.fern; F.an = !alles && V.len(s.eye) < P.R + 40; if (F.an && (++F.alter > 9 || V.dot(F.sonne, s.sun) < .99999)) { F.alter = 0; F.sonne = s.sun; this.lichtBlick(F, [0, 0, 0], ganz, s.sun); this.zeichneSchatten(F, s); } if (!F.an) F.alter = 1e9;
@@ -458,14 +481,14 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rg
   }
 
   render(s) {
-    const gl = this.gl, P = this.planet, N = this.nebel; this.resize(); this.ladeInstanzen(); const F = this.fbo;
+    const gl = this.gl, P = this.planet, N = this.nebel; if (this.verloren) return; this.aoK = clamp(this.aoK + (this.spar ? -.02 : .02)); this.resize(); this.ladeInstanzen(); const F = this.fbo;
     this.aufraeumen(); if (N.seite < 6) { this.nebelSeite(N.neu, N.seite++, N.farben, N.seed); N.ab = null; } else if (N.mix > 0) N.mix = 1 - smooth(0, 1.6, s.time - (N.ab ??= s.time));
     s.dunst = s.lamp ? 0 : .5 * (1 - smooth(P.R + 3, P.R + 8, V.len(s.eye))); this.schatten(s); this.sichtbar(s); let u;
     /* Hauptbild */
     gl.bindFramebuffer(gl.FRAMEBUFFER, F.ms); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const weg = !this.room.count && s.figur && s.figur[3] > 0;
     u = this.use('arch'); this.common(u, s); this.drawCells(u, s, 'solid', null, weg ? false : undefined); u = this.use('inst'); this.common(u, s); this.drawInst(false, this.room.count ? false : undefined, weg ? true : undefined);
-    if (weg) { u = this.use('archW'); this.weiche(u, s, 0, .1, .2); this.drawCells(u, s, 'solid', null, true); u = this.use('instW'); this.weiche(u, s, 1, .13, .25); this.drawInst(false, undefined, false); }
+    if (weg) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); u = this.use('archW'); this.weiche(u, s, 0, .1, .2); this.drawCells(u, s, 'solid', null, true); u = this.use('instW'); this.weiche(u, s, 1, .13, .25); this.drawInst(false, undefined, false); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
     u = this.use('ground'); this.common(u, s); gl.uniform3fv(u.uDust, this.col.dust); gl.uniform3fv(u.uMoss, this.col.moss); gl.uniform1f(u.uGlow, P.themeId === 3 ? 1 : .12); gl.bindVertexArray(this.ground.vao); gl.drawElements(gl.TRIANGLES, this.ground.count, gl.UNSIGNED_INT, 0);
     u = this.use('water'); this.common(u, s); gl.uniform3fv(u.uWater, this.col.water); gl.bindVertexArray(this.water.vao); gl.drawElements(gl.TRIANGLES, this.water.count, gl.UNSIGNED_INT, 0);
     /* Offener Innenraum zuletzt: Die Kamera steht immer darin, also verdeckt er alles außer dem Blick durch die Fenster. Erst Tiefe auf "fern", dann der Raum selbst; so ragt kein Gelände herein. */
@@ -481,54 +504,64 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=dec(texture(uT,min(uv,uM)).rg
     u = this.use('air'); this.common(u, s); gl.uniform1f(u.uA, P.R * 1.2); gl.uniform1f(u.uLife, .28 + .72 * s.life); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); /* nur die Rückseite: Häuser verdecken den Schein */ gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 48 * 24 * 6); gl.cullFace(gl.BACK); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
     /* Nachbearbeitung */
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.main.b); gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    const zx = s.proj[10], zy = s.proj[14]; if (this.hdr) {
+    const zx = s.proj[10], zy = s.proj[14]; if (this.hdr && this.aoK > 0) {
       this.full('tiefe', F.z, F.main, q => { this.bind(0, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); });
       this.full('ao', F.ao, F.z, q => { this.bind(0, F.z.t, q.uD); gl.uniform1f(q.uAR, s.ao || .62); gl.uniform2f(q.uPS, s.proj[0] * .5, s.proj[5] * .5); gl.uniform2f(q.uPR, 1 / s.proj[0], 1 / s.proj[5]); }); this.full('blur', F.ao2, F.ao, q => { this.bind(0, F.ao.t, q.uT); gl.uniform1i(q.uSt, 1); }); this.full('blur', F.ao, F.ao2, q => { this.bind(0, F.ao2.t, q.uT); gl.uniform1i(q.uSt, 4); });
     }
     let src = F.main; F.bloom.forEach((b, i) => { this.full('down', b, src, q => { this.bind(0, src.t, q.uT); gl.uniform1f(q.uS, i ? 0 : .85); }); src = b; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = F.bloom.length - 1; i > 0; i--) this.full('up', F.bloom[i - 1], F.bloom[i], q => this.bind(0, F.bloom[i].t, q.uT)); gl.disable(gl.BLEND);
-    this.full('final', null, F.main, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, this.hdr ? F.ao.t : F.weiss, q.uAO); const W = s.warp; this.bind(3, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); gl.uniform1f(q.uTime, s.time % 1000);
+    this.full('final', null, F.main, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, this.hdr ? F.ao.t : F.weiss, q.uAO); gl.uniform1f(q.uAoK, this.hdr ? this.aoK : 0); const W = s.warp; this.bind(3, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); gl.uniform1f(q.uTime, s.time % 1000);
       if (W && W.k > 0) { const M = s.vp, d = W.d, w = M[3] * d[0] + M[7] * d[1] + M[11] * d[2], z = Math.abs(w) < .02 ? .02 : w; gl.uniform4f(q.uW, .5 + .5 * (M[0] * d[0] + M[4] * d[1] + M[8] * d[2]) / z, .5 + .5 * (M[1] * d[0] + M[5] * d[1] + M[9] * d[2]) / z, W.k, W.ruhig ? 0 : Math.sign(z)); gl.uniform1f(q.uAsp, this.w / this.h); } else gl.uniform4f(q.uW, .5, .5, 0, 0); }); gl.bindVertexArray(null);
   }
 };
 
-/* Taktgeber: glättet die Zeitschritte und regelt die Auflösung nach der wirklich erreichten Bildrate */
+/* Taktgeber: glättet die Zeitschritte und regelt Auflösung und Sparmodus nach der wirklich erreichten Bildrate.
+   Leiter von voll bis sparsam: [Auflösung, Sparstufe]. Stufe 1 lässt die Umgebungsverdeckung weg und halbiert die Schattenkarte, Stufe 2 nimmt Blumen und Halmen den Schatten. */
+SM.LEITER = [[1, 0], [.93, 0], [.86, 0], [.79, 0], [.72, 0], [.72, 1], [.65, 1], [.58, 1], [.58, 2], [.5, 2]];
 SM.Takt = class {
-  constructor(R) { this.R = R; this.last = 0; this.rest = 0; this.p = 1 / 60; this.probe = []; this.ziel = 1; this.pause = 40; this.warten = 6; this.ruhig = 0; this.seit = 0; this.teiler = 1; this.n = 0; this.halt = this.dauer = 0; this.auge = null; this.still = 0; this.vergeblich = 0; this.grenze = .5; this.vorher = 0; }
+  constructor(R) {
+    Object.assign(this, { R, last: 0, rest: 0, p: 1 / 60, probe: [], pause: 40, warten: 6, ruhig: 0, seit: 0, teiler: 1, n: 0, halt: 0, dauer: 0, auge: null, still: 0, lange: 0, schlecht: 0, hoch: false, start: 0, von: 0 });
+    /* Beginnt dort, wo dieses Gerät zuletzt gut lief; sehr große Bildschirme fangen etwas tiefer an und steigen, wenn es reicht */
+    let i = 0; try { i = +localStorage.getItem('sternmoos-reisen.takt') || 0; } catch { } const px = innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2, L = SM.LEITER; while (i < 4 && px * L[i][0] ** 2 > 6e6) i++;
+    this.stufe = clamp(i, 0, L.length - 1); [R.scale, R.spar] = L[this.stufe]; if (R.spar) R.aoK = 0;
+  }
+  get ziel() { return SM.LEITER[this.stufe][0]; }
   /** Auf sehr schnellen Anzeigen, die das Gerät nicht schafft, lieber jedes zweite Bild gleichmäßig */
   aussetzen() { return this.teiler > 1 && ++this.n % this.teiler !== 0; }
   /** Zeitschritt in Sekunden. Zittert der Zeitstempel um den Anzeigetakt, zählt der Takt; die Abweichung geht nicht verloren, sie fließt langsam nach. */
   schritt(t) {
-    const raw = this.last ? (t - this.last) / 1000 : this.p; this.last = t; if (!(raw > 0)) return 0; if (raw > .1) { this.pause = 40; this.probe.length = 0; this.rest = 0; return .05; }
+    const raw = this.last ? (t - this.last) / 1000 : this.p; this.last = t; if (!(raw > 0)) return 0; if (raw > .15) { /* Laden, Tabwechsel, Ruhezustand: zählt nicht */ this.pause = 40; this.probe.length = 0; this.rest = 0; return .05; }
     this.messen(raw); const T = this.p * this.teiler, k = Math.round(raw / T); if (k < 1 || Math.abs(raw - k * T) > .22 * T) { const dt = raw + this.rest; this.rest = 0; return clamp(dt, 0, .05); }
     this.rest += raw - k * T; const ab = this.rest * .1; this.rest -= ab; return clamp(k * T + ab, 0, .05);
   }
   messen(raw) {
-    if (this.pause > 0) { this.pause--; return; } const P = this.probe; P.push(raw); if (P.length < 60) return;
+    if (this.pause > 0) { this.pause--; return; } const P = this.probe; P.push(raw); this.summe = (P.length > 1 ? this.summe : 0) + raw; if (P.length < 60 && !(P.length >= 24 && this.summe > 1)) return;
     /* Anzeigetakt: das schnelle Fünftel der Bilder; wird er kürzer, sofort glauben, wird er länger, nur langsam */
-    const a = [...P].sort((x, y) => x - y), nah = a.filter(x => x > a[12] * .8 && x < a[12] * 1.3), q = clamp(nah.reduce((s, x) => s + x, 0) / nah.length / this.teiler, 1 / 250, 1 / 30), dauer = P.reduce((s, x) => s + x, 0), T0 = this.p; P.length = 0; this.p = q < T0 * .97 ? q : mix(T0, Math.min(q, T0 * 1.03), .5); if (this.halt) { this.p = this.halt; if ((this.dauer += dauer) > 300) this.halt = 0; }
-    const T = this.p * this.teiler, spaet = a.filter(x => x > T * 1.45).length / a.length, mittel = dauer / a.length; this.seit += dauer; this.regeln(spaet, mittel);
+    const a = P.sort((x, y) => x - y), n = a.length, m = a[n / 5 | 0]; let s = 0, z = 0, spaet = 0; for (const x of a) if (x > m * .8 && x < m * 1.3) { s += x; z++; }
+    const q = clamp(s / z / this.teiler, 1 / 250, 1 / 30), dauer = this.summe, T0 = this.p; this.p = q < T0 * .97 ? q : mix(T0, clamp(q, 0, Math.min(T0 * 1.03, Math.max(T0, 1 / 58))), .5); if (this.halt) { this.p = this.halt; if ((this.dauer += dauer) > 300) this.halt = 0; }
+    const T = this.p * this.teiler; for (const x of a) if (x > T * 1.45) spaet++; P.length = 0; this.seit += dauer; this.regeln(spaet / n, dauer / n, dauer);
   }
-  regeln(spaet, mittel) {
-    const R = this.R, schnell = this.p < 1 / 100 && this.teiler === 1, unten = schnell ? .7 : this.grenze;
+  /** spaet: Anteil verpasster Bilder, mittel: mittlere Bilddauer */
+  regeln(spaet, mittel, dauer) {
+    const schnell = this.p < 1 / 100 && this.teiler === 1, unten = schnell ? 4 : SM.LEITER.length - 1;
     if (spaet > .22) {
-      this.ruhig = 0; if (this.hoch && this.seit < 12) { /* der letzte Schritt nach oben war zu viel: gleich zurück und länger warten */ this.warten = Math.min(400, this.warten * 2.5); this.ziel -= .07; this.hoch = false; this.pause = 20; return; }
+      this.ruhig = 0; if (this.hoch && this.seit < 12) { /* der letzte Schritt nach oben war zu viel: gleich zurück und länger warten */ this.warten = Math.min(600, this.warten * 2.5); this.hoch = false; this.stelle(this.stufe + 1); return; }
       if (++this.schlecht < 2) return; this.schlecht = 0; this.hoch = false; this.seit = 0;
-      if (this.ziel > unten + .01) { /* Hilft weniger Auflösung zweimal nicht, liegt es nicht an der Grafikkarte */
-        if (this.vorher && mittel > this.vorher * .95) { if (++this.vergeblich >= 2) { this.ziel = Math.min(1, this.ziel + .25); this.vergeblich = this.vorher = this.dauer = 0; this.halt = this.p = clamp(mittel / this.teiler, 1 / 250, .05); return; } } else this.vergeblich = 0;
-        this.vorher = mittel; this.ziel = Math.max(unten, this.ziel * .88); this.pause = 30;
-      } else if (schnell) { this.teiler = 2; this.ziel = Math.min(1, this.ziel + .2); this.vorher = 0; this.pause = 30; }
+      if (this.stufe < unten) { if (!this.start) { this.start = mittel; this.von = this.stufe; } this.stelle(Math.min(unten, this.stufe + (spaet > .8 ? 3 : spaet > .5 ? 2 : 1))); }
+      else if (schnell) { this.teiler = 2; this.start = 0; this.stelle(Math.max(0, this.stufe - 3)); }
+      /* Ganz unten und trotzdem nicht schneller: Dann liegt es nicht an der Grafikkarte, also zurück zum schönen Bild und fünf Minuten Ruhe */
+      else if (this.start && mittel > this.start * .92 && !this.halt) { this.dauer = 0; this.halt = this.p = clamp(mittel / this.teiler, 1 / 250, .1); this.stelle(this.von); this.start = 0; }
       return;
     }
-    this.schlecht = 0; if (spaet > .04) { this.ruhig = 0; return; } this.vorher = 0; this.ruhig += 60 * mittel;
-    if (this.ziel < 1 && this.ruhig > this.warten) { this.ziel = Math.min(1, this.ziel + .07); this.ruhig = 0; this.seit = 0; this.hoch = true; }
+    this.schlecht = 0; if (spaet > .04) { this.ruhig = 0; return; } this.start = 0; this.ruhig += dauer;
+    /* Zurück aus dem Sparmodus erst nach dreifacher Ruhe, denn das sieht man */
+    if (this.stufe > 0 && this.ruhig > this.warten * (SM.LEITER[this.stufe - 1][1] < SM.LEITER[this.stufe][1] ? 3 : 1)) { this.ruhig = 0; this.seit = 0; this.hoch = true; this.stelle(this.stufe - 1); }
   }
-  schlecht = 0; hoch = false;
+  stelle(i) { this.stufe = i; this.pause = 24; this.probe.length = 0; this.R.spar = SM.LEITER[i][1]; try { localStorage.setItem('sternmoos-reisen.takt', Math.max(0, i - 1)); } catch { } }
   /** Je Bild: Auflösung gleitet zum Ziel; die Puffer selbst werden nur bei stehender Kamera und lange gleichem Ziel umgestellt */
   nachfuehren(eye) {
-    const R = this.R; if (R.scale !== this.ziel) { const d = this.ziel - R.scale; R.scale = Math.abs(d) < .006 ? this.ziel : R.scale + Math.sign(d) * .006; }
-    this.still = this.auge && V.dist(this.auge, eye) < .0004 * V.len(eye) ? this.still + 1 : 0; this.auge = eye; const platz = this.ziel > .86 ? 1 : this.ziel > .7 ? .86 : .7;
-    if (platz === R.platz) this.lange = 0; else if (++this.lange > (platz > R.platz ? 20 : 240) && this.still > 15) { R.platz = platz; this.lange = 0; this.pause = 30; }
+    const R = this.R, d = this.ziel - R.scale; if (d) R.scale = Math.abs(d) < .006 ? this.ziel : R.scale + Math.sign(d) * .006;
+    this.still = this.auge && V.dist(this.auge, eye) < .0004 * V.len(eye) ? this.still + 1 : 0; this.auge = eye; const platz = this.ziel > .8 ? 1 : this.ziel > .66 ? .8 : this.ziel > .52 ? .66 : .5;
+    if (platz === R.platz) this.lange = 0; else if (++this.lange > (platz > R.platz ? 20 : 600) && this.still > 15) { R.platz = platz; this.lange = 0; this.pause = 30; }
   }
-  lange = 0;
 };

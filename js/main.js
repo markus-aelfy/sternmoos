@@ -325,8 +325,8 @@
     try { load(G.colony, G.slot); show('Kurz gestolpert', 'Es geht weiter'); } catch (x) { console.error(x); }
   }
   /** Nachbarplaneten; nach dem Begleiten gleiten sie an ihren Platz */
-  function himmel(dt) {
-    const k = clampTo(.45 + innerWidth / innerHeight * .45, .6, 1), q = SM.now < weichBis && koerper ? 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))) : 1; koerper = G.sky.bodies.map((d, i) => { const z = V.rot(d, G.sky.ax, G.drift); return q < 1 ? V.norm(V.lerp(koerper[i], z, q)) : z; }); return koerper.flatMap((d, i) => [...d, SM.BODIES[i].r * k]);
+  const himmelsFeld = new Float32Array(SM.BODIES.length * 4); function himmel(dt) {
+    const k = clampTo(.45 + innerWidth / innerHeight * .45, .6, 1), q = SM.now < weichBis && koerper ? 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))) : 1; koerper = G.sky.bodies.map((d, i) => { const z = V.rot(d, G.sky.ax, G.drift); return q < 1 ? V.norm(V.lerp(koerper[i], z, q)) : z; }); for (let i = 0; i < koerper.length; i++) { himmelsFeld.set(koerper[i], i * 4); himmelsFeld[i * 4 + 3] = SM.BODIES[i].r * k; } return himmelsFeld;
   }
   function frame(t, once) {
     if (!once) { requestAnimationFrame(frame); if (takt.aussetzen()) return; } const dt = once ? clamp((t - lastT) / 1000, 0, .05) : takt.schritt(t); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; /* Im Traum ist das offene Zimmer wieder ein Haus */ const zi = view.traum && [R.room.count, R.hidden]; if (zi) { R.room.count = 0; R.hidden = -1; } R.render({ ...view, sun, star, bodies: himmel(dt), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); if (zi) [R.room.count, R.hidden] = zi; R.ghost.count = g;
