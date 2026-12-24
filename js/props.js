@@ -136,7 +136,7 @@ for (const [k, v] of Object.entries({ white: '#ffffff', cream: '#f6eedf', bark: 
 const tint = (m, f) => { const t = m.tag; m.tag = 255; f(); m.tag = t; };
 
 /* Körperteile des Mooslings als Nummer in m.sway (über 229, damit nichts mit dem Wiegen im Wind zusammenfällt); FIGUR in renderer.js bewegt sie */
-const TEIL = { RUMPF: 230, BEIN: 231, FUSS: 233, ARM: 235, AUGE: 237, GLANZ: 238, MUND: 239, BLATT: 240, ZIPFEL: 241, RUCKSACK: 242, LAECHELN: 243 };
+const TEIL = { RUMPF: 230, BEIN: 231, FUSS: 233, ARM: 235, AUGE: 237, GLANZ: 238, MUND: 239, BLATT: 240, ZIPFEL: 241, RUCKSACK: 242, LAECHELN: 243, ENTENKOPF: 244, WALSCHWANZ: 245 };
 
 /** Weite eines ganzen Umlaufs (zwei Schritte) bei diesem Gang, für Größe 1; passend zu FIGUR in renderer.js */
 SM.umlauf = g => 2 * .075 * g * (2 - g) / (.6 - .24 * g);
@@ -297,7 +297,7 @@ SM.props = {
 
     teil(TEIL.BLATT, () => { // Keimling
       m.rod([0, .28, 0], [.004, .318, -.002], .0065, .0052, C.green2, 0, 6, false); m.rod([.004, .317, -.002], [.009, .347, 0], .0052, .0045, C.green2, 0, 6, false);
-      for (const s of [-1, 1]) m.push([.009, .343, 0], [s * .6, -.8, 0], [s * .8, .6, 0], [0, 0, s * -1]).lathe([[.004, 0], [.015, .013], [.0225, .029], [.0238, .045], [.0195, .062], [.0105, .077], [0, .088]], 8, s < 0 ? C.green : tone(C.green, 1.1), 0, { sx: .3 }).pop();
+      for (const s of [-1, 1]) m.push([.009, .343, 0], [s * .6, -.8, 0], [s * .8, .6, 0], [0, 0, s]).lathe([[.004, 0], [.015, .013], [.0225, .029], [.0238, .045], [.0195, .062], [.0105, .077], [0, .088]], 8, s < 0 ? C.green : tone(C.green, 1.1), 0, { sx: .3 }).pop();
     }, (x, y) => (y - .28) / .1);
     teil(TEIL.ZIPFEL, () => { // Schalknoten hinten links mit zwei Enden
       const o = V.norm([.8, 0, -.6]), t = [o[2], 0, -o[0]]; m.push([.074, .126, -.056], t, EY, V.cross(t, EY));
@@ -319,8 +319,69 @@ SM.props = {
   },
   cloud(m) { [[0, 0, 0, .5], [.5, -.06, .06, .36], [-.48, -.08, 0, .34], [.2, .16, -.2, .32], [-.2, .1, .22, .33], [.85, -.13, 0, .2], [-.8, -.14, .05, .2]].forEach(b => m.ball(b.slice(0, 3), b[3], C.white, 0, { seg: 12, rings: 7, sy: .72 })); },
   puff(m) { m.ball([0, 0, 0], .1, C.white, MAT.PUFF, { seg: 8, rings: 5 }); },
-  spark(m) { tint(m, () => m.lathe([[0, -.05], [.03, 0], [0, .05]], 4, C.white, MAT.LAMP, { flat: true })); },
-  heart(m) { m.push([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]); for (const s of [-1, 1]) m.push([0, -.05, 0], [Math.cos(s * .6), -Math.sin(s * .6), 0], [Math.sin(s * .6), Math.cos(s * .6), 0], [0, 0, 1]).ball([0, .055, 0], .045, C.pink, MAT.GLOW, { sy: 1.55, seg: 9 }).pop(); m.pop(); },
+  spark(m) { // Sternchen mit sechs Zacken
+    const A = [[0, .055, 0], [0, -.055, 0], [.036, 0, 0], [-.036, 0, 0], [0, 0, .036], [0, 0, -.036]], k = .0095;
+    tint(m, () => { for (const a of A) { const d = a.findIndex(x => x), u = [0, 0, 0], v = [0, 0, 0]; u[(d + 1) % 3] = k; v[(d + 2) % 3] = k; const R = [V.add(u, v), V.sub(v, u), V.mul(V.add(u, v), -1), V.sub(u, v)]; for (let i = 0; i < 4; i++) { const p = R[i], q = R[(i + 1) % 4], n = V.norm(V.add(V.add(p, q), V.mul(a, .2))); m.tri(a, p, q, n, n, n, C.white, MAT.LAMP); } } });
+  },
+  heart(m) { // rundum gewölbt
+    const n = 28, ringe = 4, pt = (i, j, s) => { const a = TAU * i / n, q = Math.sin(Math.PI / 2 * j / ringe), z = Math.cos(Math.PI / 2 * j / ringe), f = t => [16 * Math.sin(t) ** 3 * .0049, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * .0049 + .012], [x, y] = f(a), [x1, y1] = f(a + .03), [x0, y0] = f(a - .03), l = Math.hypot(x1 - x0, y1 - y0) || 1; return [[x * q, y * q + .01 * (1 - q), s * z * .04], V.norm([-(y1 - y0) / l * q, (x1 - x0) / l * q, s * z * 1.1 + 1e-4])]; };
+    for (const s of [-1, 1]) for (let j = 0; j < ringe; j++) for (let i = 0; i < n; i++) { const [a, b, c, d] = [pt(i, j, s), pt(i + 1, j, s), pt(i + 1, j + 1, s), pt(i, j + 1, s)]; m.tri(a[0], b[0], c[0], a[1], b[1], c[1], C.pink, MAT.GLOW); m.tri(a[0], c[0], d[0], a[1], c[1], d[1], C.pink, MAT.GLOW); }
+  },
 };
+
+/* Feinere Fassungen von Bewegtmodellen, die nature.js anlegt; buildProps in renderer.js nimmt sie zuerst */
+{
+  const AX = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], glatt = (K, i, t) => { const q = j => K[clamp(j, 0, K.length - 1)], a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2); return b.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)); };
+  /** Körper längs Z aus Ringen [z, Breite, Höhe, y]; farbe(j, z) je Längsstreifen, j zählt ab rechts über oben */
+  const rumpf = (m, K, seg, farbe) => {
+    const R = []; for (let i = 0; i < K.length - 1; i++) R.push(K[i], glatt(K, i, .5)); R.push(K[K.length - 1]);
+    const ort = (i, j) => { const r = R[clamp(i, 0, R.length - 1)], a = TAU * j / seg; return [Math.cos(a) * Math.max(0, r[1]), r[3] + Math.sin(a) * Math.max(0, r[2]), r[0]]; };
+    const nor = (i, j) => { const a = TAU * j / seg, r = R[i], t = V.sub(ort(i + 1, j), ort(i - 1, j)), u = [-Math.sin(a) * Math.max(.001, r[1]), Math.cos(a) * Math.max(.001, r[2]), 0]; return r[1] < .002 ? [0, 0, i ? 1 : -1] : V.norm(V.cross(u, t)); };
+    for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < seg; j++) { const f = farbe(j, (R[i][0] + R[i + 1][0]) / 2), P = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(q => [ort(...q), nor(...q)]); m.tri(P[0][0], P[1][0], P[2][0], P[0][1], P[1][1], P[2][1], f); m.tri(P[0][0], P[2][0], P[3][0], P[0][1], P[2][1], P[3][1], f); }
+  };
+  const auge = (m, p, aus, r) => { const Y = V.norm(aus), X = V.tangent([0, 1, 0], Y), Z = V.cross(X, Y); m.push(p, X, Y, Z).lathe([[r, 0], [r * .8, r * .38], [0, r * .6]], 12, C.dark, MAT.METAL); m.push([r * .3, r * .53, r * .22], ...AX).lathe([[r * .3, 0], [0, r * .08]], 8, tone(C.white, .74), MAT.LAMP).pop().pop(); };
+  const teil = (m, n, bau, w) => { const von = m.v.length; bau(); for (let i = von; i < m.v.length; i += 13) { m.v[i + 11] = n; m.v[i + 10] = w ? Math.round(255 * clamp(w(m.v[i], m.v[i + 1], m.v[i + 2]))) : 0; } };
+  const rad = (m, x, y, z, s) => m.push([x, y, z], [0, 0, 1], [s, 0, 0], [0, s, 0]).lathe([[0, -.016], [.046, -.016], [.052, -.009], [.052, .009], [.045, .016], [.034, .016]], 16, C.dark).lathe([[.034, .016], [.03, .012], [.013, .012]], 16, C.cream).lathe([[.013, .012], [.011, .021], [0, .023]], 10, C.gold).pop();
+  SM.FEIN = {
+    duck(m) {
+      const w = C.white, gelb = hex('#f7b34d');
+      rumpf(m, [[-.172, 0, 0, .122], [-.145, .02, .014, .108], [-.1, .056, .042, .066], [-.03, .082, .062, .042], [.04, .08, .064, .038], [.095, .052, .046, .046], [.118, 0, 0, .05]], 14, () => w);
+      for (const s of [-1, 1]) m.push([s * .074, .06, -.025], [.97, s * .22, 0], [-s * .22, .95, .22], [0, -.22, .97]).ball([0, 0, 0], .045, tone(w, .93), 0, { seg: 9, rings: 5, sx: .32, sy: .72, sz: 1.45 }).pop();
+      teil(m, TEIL.ENTENKOPF, () => {
+        m.rod([0, .06, .065], [0, .125, .082], .044, .036, w, 0, 10, false); m.ball([0, .146, .086], .05, w, 0, { seg: 14, rings: 8, sy: .96 });
+        m.push([0, .139, .133], ...AX).ball([0, 0, 0], .021, gelb, 0, { seg: 10, rings: 5, sy: .42, sz: 1.5 }).pop(); m.ball([0, .132, .131], .017, tone(gelb, .86), 0, { seg: 8, rings: 4, sy: .4, sz: 1.3 });
+        for (const s of [-1, 1]) { auge(m, [s * .0365, .157, .116], [s * .72, .16, .66], .0095); m.push([s * .0385, .139, .1145], [.66, 0, -s * .75], [s * .75, 0, .66], [0, -1, 0]).lathe([[.0085, 0], [0, .0018]], 8, C.pink).pop(); }
+      });
+    },
+    whale(m) { // Mondwal
+      const b = hex('#6f86c9'), c = C.cream, K = [[-1.04, .035, .03, .235], [-.9, .07, .06, .19], [-.7, .14, .12, .1], [-.45, .25, .21, .03], [-.15, .365, .3, 0], [.15, .42, .345, -.01], [.4, .395, .33, -.01], [.58, .3, .255, -.02], [.69, .17, .15, -.03], [.73, 0, 0, -.035]];
+      teil(m, TEIL.WALSCHWANZ, () => {
+        rumpf(m, K, 24, (j, z) => j >= 13 && j <= 22 && z > -.6 ? tone(c, j % 2 ? 1 : .93) : b);
+        for (const s of [-1, 1]) {
+          m.push([0, .235, -1.0], [s * .86, .12, -.5], [-s * .12, .99, .03], [.5, 0, s * .86]).ball([.17, 0, 0], .19, b, 0, { sy: .16, sz: .5, seg: 12, rings: 6 }).pop();
+          m.push([s * .36, -.14, .2], [s * .8, -.52, -.3], [s * .5, .85, 0], [0, 0, s]).ball([.14, 0, 0], .18, tone(b, .94), 0, { sy: .16, sz: .52, seg: 12, rings: 6 }).pop();
+          auge(m, [s * .352, .045, .475], [s * .82, .12, .5], .036); m.push([s * .345, -.045, .5], [.6, 0, -s * .8], [s * .8, -.1, .6], [0, -1, 0]).lathe([[.034, -.004], [.026, .004], [0, .007]], 12, C.pink, 0, { sz: .6 }).pop();
+        }
+        for (const [x, y, z] of [[.12, .284, -.12], [-.13, .311, .22], [-.1, .27, -.27], [.17, .29, .27], [.03, .215, -.43]]) m.ball([x, y, z], .035, C.cyan, MAT.GLOW, { sy: .35, seg: 10, rings: 4 }); m.push([0, .337, .12], ...AX).torus(.026, .009, tone(b, .75), 0, 12, 5).pop();
+      }, (x, y, z) => (-z - .1) / 1.1);
+    },
+    tram(m) { // Mondbahn
+      tint(m, () => { m.box([0, .185, 0], [.24, .19, .4], C.white, 0, .035); m.box([0, .115, .205], [.2, .075, .09], C.white, 0, .025); });
+      m.box([0, .099, 0], [.246, .024, .37], C.cream, 0, .008); m.box([0, .222, 0], [.247, .084, .31], C.dark, 0, .01);
+      m.box([0, .29, 0], [.262, .022, .43], C.cream, 0, .011); m.box([0, .31, 0], [.2, .028, .36], C.cream, 0, .014);
+      m.tag = 9; for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) m.push([s * .124, .222, i * .1], [0, 0, -s], [0, 1, 0], [s, 0, 0]).plate(pillShape(.078, .066, 0, 12), 0, .002, C.warm, MAT.WINDOW).pop();
+      for (const s of [-1, 1]) m.push([0, .225, s * .1995], [s, 0, 0], [0, 1, 0], [0, 0, s]).plate(pillShape(.15, .07, 0, 12), 0, .003, C.warm, MAT.WINDOW).pop(); m.tag = 128;
+      m.push([0, .315, .13], ...AX).lathe([[.034, 0], [.03, .05], [.036, .08], [.05, .1], [.044, .108], [.034, .1], [0, .09]], 14, C.dark).pop();
+      m.push([0, .125, .25], AX[0], AX[2], [0, -1, 0]).lathe([[.036, -.01], [.04, .004], [.034, .01], [.03, .008]], 14, C.gold, MAT.METAL).lathe([[.03, .007], [.02, .016], [0, .02]], 14, C.warm, MAT.LAMP).pop();
+      m.box([0, .068, .235], [.19, .022, .03], C.dark, 0, .008); m.rod([0, .07, -.19], [0, .07, -.27], .009, .009, C.dark, 0, 7);
+      for (const s of [-1, 1]) for (const z of [-.12, .12]) rad(m, s * .1, .057, z, s);
+    },
+    wagon(m) {
+      tint(m, () => { m.box([0, .135, 0], [.23, .1, .34], C.white, 0, .02); }); m.box([0, .185, 0], [.25, .02, .36], C.cream, 0, .009); m.box([0, .189, 0], [.2, .02, .31], C.soil, 0, .004); m.box([0, .087, 0], [.2, .02, .36], C.dark, 0, .008);
+      for (const s of [-1, 1]) { for (const z of [-.1, 0, .1]) m.box([s * .116, .135, z], [.008, .085, .018], C.cream, 0, .003); for (const z of [-.1, .1]) rad(m, s * .1, .057, z, s); m.rod([0, .07, s * .17], [0, .07, s * .245], .009, .009, C.dark, 0, 7); }
+      [[-.05, .08, C.gold], [.05, .06, C.green], [0, -.02, C.red], [-.055, -.09, C.cyan], [.055, -.095, C.gold], [.06, -.015, C.pink], [-.06, .0, C.red]].forEach(([x, z, c], i) => { const y = .212 + (i % 3) * .008; m.ball([x, y, z], .044, c, 0, { seg: 10, rings: 6, sy: .92 }); m.rod([x, y + .036, z], [x + .006, y + .055, z], .0045, .003, C.green2, 0, 5, false); });
+    },
+  };
+}
 SM.props.aster = SM.props.rock; // treibt im Ring um den Mond
 SM.PROP_NAMES = Object.keys(SM.props);

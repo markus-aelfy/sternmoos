@@ -130,7 +130,11 @@ p.y+=.0022*atem*smoothstep(.05,.13,p.y);p=leib(p);n=leibR(n);}
 `;
     const INST = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;layout(location=3) in vec4 aM;
 layout(location=4) in vec3 iP;layout(location=5) in vec3 iU;layout(location=6) in vec3 iF;layout(location=7) in vec3 iS;layout(location=8) in vec3 iC;` + OUT + FIGUR + `
-void main(){vec3 a=aP,b=aN;float z=aM.z;if(z>229.5){figur(a,b,int(z+.5),aM.y/255.);z=0.;}
+void main(){vec3 a=aP,b=aN;float z=aM.z;if(z>229.5){float w=aM.y/255.,r=dot(iP,vec3(.7,1.3,.9));
+ if(z<243.5)figur(a,b,int(z+.5),w);
+ else if(z<244.5){float d=.45*sin(uTime*.55+r)*smoothstep(-.2,.5,sin(uTime*.37+r*2.));a.z-=.08;a.zx=dr(d)*a.zx;b.zx=dr(d)*b.zx;a.z+=.08+.011*sin(uTime*3.1+r);a.y+=.004*sin(uTime*6.2+r);} /* Entenkopf nickt und schaut */
+ else{float d=.42*sin(uTime*3.+r)*w;a.z+=.1;a.yz=dr(d)*a.yz;b.yz=dr(d*1.6)*b.yz;a.z-=.1;} /* Walschwanz schlägt */
+ z=0.;}
 float t=uTime-iS.y,g=t<=0.?0.:(t>2.?1.:1.-exp(-5.5*t)*cos(9.*t));vec3 X=cross(iU,iF),o=iP;float s=iS.x*g;
 if(aM.x==8.){float f=fract(uTime*.13+iS.z);o+=iU*f*1.5+X*sin(f*5.+iS.z*9.)*.13*f+iF*f*.3;s*=sin(f*3.1416)*(1.+f*1.6);}
 vec3 q=X*a.x+iU*a.y+iF*a.z;float w=z/255.*.2*aP.y;q+=X*sin(uTime*1.25+iP.x*1.3+iP.y+iP.z*.7)*w+iF*cos(uTime*.9+iP.z*1.7)*w*.6;
@@ -240,7 +244,7 @@ void main(){vec3 c=dec(texture(uT,uv).rgb);float a=texture(uAO,uv).r;c*=mix(vec3
   buildProps() {
     const gl = this.gl;
     for (const n of SM.PROP_NAMES) {
-      const m = new Mesh(); SM.props[n](m); const o = this.dynamicMesh(); this.upload(o, m); o.ibuf = gl.createBuffer(); o.n = 0; o.cap = 0; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf);
+      const m = new Mesh(); (SM.FEIN[n] || SM.props[n])(m); const o = this.dynamicMesh(); this.upload(o, m); o.ibuf = gl.createBuffer(); o.n = 0; o.cap = 0; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf);
       for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(4 + i); gl.vertexAttribPointer(4 + i, 3, gl.FLOAT, false, 76, i * 12); gl.vertexAttribDivisor(4 + i, 1); }
       gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 4, gl.FLOAT, false, 76, 60); gl.vertexAttribDivisor(9, 1); gl.bindVertexArray(null); this.inst[n] = o;
     }
