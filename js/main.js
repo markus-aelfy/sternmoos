@@ -13,14 +13,14 @@
   /* ---------- Welt laden und verändern ---------- */
   /* Während des Flugs entsteht der Zielmond in kleinen Happen, damit der Wechsel nicht ruckelt */
   let vorrat = null; function voraus(ms) {
-    const m = K.folge, s = m?.schiff; if (!s || m.wo !== 'schiff' || s.fern || s.t < 17) return; const slot = G.life.zielwelt(m), C = K.welt(slot); if (!C || C === G.colony) return; if (vorrat?.C !== C) { vorrat = { C, netze: [] }; C.changed(); C.p.vorab = C.p.makeTerrain(); return; }
+    const m = K.folge, s = m?.schiff; if (!s || m.wo !== 'schiff' || s.fern || s.t < 10) return; const slot = G.life.zielwelt(m), C = K.welt(slot); if (!C || C === G.colony) return; if (vorrat?.C !== C) { vorrat = { C, netze: [], stufe: 0 }; return; } if (vorrat.stufe < 2) { vorrat.stufe++ ? C.p.vorab = C.p.makeTerrain() : C.changed(); return; }
     const t = performance.now(); while (vorrat.netze.length < C.p.N && performance.now() - t < ms) vorrat.netze.push(C.buildCell(vorrat.netze.length));
   }
   function load(colony, slot) {
     if (G.folge && !K.springt) G.folge.stop(true); if (G.life) G.life.tot = true; if (G.life?.raum) G.life.raumZu(); K.betritt(slot, colony); G.colony = colony; G.slot = slot; G.undo = []; G.redo = []; G.births.clear(); R.setPlanet(colony.p); G.life = new SM.Life(colony, slot, K, R); R.ghost.count = 0; hover = null;
     late.clear(); colony.changed(); { const v = vorrat?.C === colony ? vorrat.netze : []; vorrat = null; for (let c = 0; c < colony.p.N; c++) R.setCell(c, v[c] || colony.buildCell(c)); } G.life.survey();
     colony.p.cells.forEach((_, c) => { R.cellData.set([colony.life[c], colony.warm[c], soil(colony, c), colony.p.cells[c].pond], c * 4); }); G.settled = false;
-    environment(false); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); audio.rausch(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); };
+    environment(false); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); audio.rausch(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); }; G.life.beiWal = () => entdeckt('sternenwal');
     window.onresize?.(); dawn();
   }
   /** Wie stark der Boden festgetreten oder umgegraben ist */
@@ -29,7 +29,7 @@
     const C = G.colony, by = {}; for (const n of SM.PROP_NAMES) if (!SM.MOVING.includes(n)) by[n] = [];
     const seen = new Set(); for (const d of C.decor()) { if (!G.births.has(d.key)) G.births.set(d.key, animate ? SM.now + .1 + Math.random() * .9 : -99); d.birth = G.births.get(d.key); d.rnd ??= hash(d.cell, d.key.length, 6); seen.add(d.key); by[d.type].push(d); }
     for (const k of G.births.keys()) if (!seen.has(k)) G.births.delete(k);
-    for (const n in by) R.setInstances(n, by[n]); G.life.baenke = by.bench || []; G.life.merkeHindernisse(by);
+    for (const n in by) R.setInstances(n, by[n]); G.life.baenke = by.bench || []; G.life.merkeHindernisse(by); G.life.herde(by.sheep || []);
     let sum = 0; const ff = []; C.p.cells.forEach((o, c) => { sum += C.life[c]; if (C.life[c] > .5 && !C.gf(c)) for (let i = 0; i < 2; i++) ff.push(...C.p.at(c, hash(c, i) * TAU, .5, .15), .95, 1, .45, 1, 5, hash(c, i, 3), 1); }); R.setFireflies(ff); G.life.air = sum / C.p.N; G.settled = false;
     if (G.life.air > .25 && G.playing) C.note('wolken', 0);
   }
@@ -83,7 +83,7 @@
   function camera() {
     if (G.blick) { // freie Kamera: { eye, at, up, fov, near, far, ao, lamp, dist }
       const b = G.blick, proj = M4.persp(b.fov || .9, innerWidth / innerHeight, b.near || .02, b.far || 1500), vp = M4.mul(proj, M4.look(b.eye, b.at, b.up));
-      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp, warp: b.warp, up: b.up, near: b.near || .02, far: b.far || 1500 }; ueberblenden(); return;
+      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp, warp: b.warp, up: b.up, near: b.near || .02, far: b.far || 1500, figur: b.figur }; ueberblenden(); return;
     }
     const P = G.colony.p, asp = innerWidth / innerHeight, z = cam.zoom, s = smooth(.5, 1, z), fit = (P.R + 3.5) / Math.sin(FOV / 2) / Math.min(1, asp * (asp < 1 ? .95 : 1)), dist = 12.5 * Math.pow(fit / 12.5, z), tilt = cam.pitch ??= autoPitch(z), rf = mix(P.R + 1, 0, s) + cam.high;
     const lift = document.body.classList.contains('intro') ? -P.R * .30 : 0, fc = V.mad(V.mul(cam.f, rf), cam.u, lift), back = V.add(V.mul(cam.f, Math.cos(tilt)), V.mul(cam.u, -Math.sin(tilt))), eye0 = V.mad(fc, back, dist), eye = V.mad(eye0, V.norm(eye0), cam.bump), proj = M4.persp(FOV, asp, .5, 260), vm = M4.look(eye, fc, V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), vp = M4.mul(proj, vm);
@@ -183,7 +183,7 @@
   const ptr = new Map(); let gest = null;
   const mid = () => { const [a, b] = [...ptr.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(a.y - b.y, a.x - b.x) }; };
   canvas.addEventListener('pointerdown', e => {
-    if (!G.playing) return; canvas.focus({ preventScroll: true }); audio.start(); try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); mouse.type = e.pointerType; if (e.pointerType !== 'mouse') device('touch'); halt(); clearTimeout(gest?.hold);
+    if (!G.playing) return; begleitung.ruheT = 0; canvas.focus({ preventScroll: true }); audio.start(); try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); mouse.type = e.pointerType; if (e.pointerType !== 'mouse') device('touch'); halt(); clearTimeout(gest?.hold);
     if (G.folge) { gest = { mode: 'folge' }; return; }
     if (ptr.size === 2) { endStroke(); const m = mid(); gest = { mode: 'two', from: m, last: m }; return; } if (ptr.size > 2) { gest = { mode: 'done' }; return; }
     const btn = e.button, x = e.clientX, y = e.clientY; gest = { mode: 'tap', btn, x, y, drag: btn || e.altKey ? 'gaze' : 'move' };
@@ -198,7 +198,7 @@
     cam.zoomT = clamp(g.z + Math.log(g.d / m.d) / view.span); twist(turned(L)); camera(); if (cam.anchor) { cam.anchor.x = m.x; cam.anchor.y = m.y; } else turn(m.x - L.x, m.y - L.y);
   }
   addEventListener('pointermove', e => {
-    mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
+    begleitung.ruheT = 0; mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
     if (gest?.mode === 'folge') { if (ptr.size === 1) G.folge?.zieh(dx, dy); return; }
     if (ptr.size === 2) { if (gest.last) twoFingers(); return; }
     if (gest.mode === 'tap' && Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 5 : 10)) { clearTimeout(gest.hold); gest.mode = gest.drag; canvas.classList.add('drag'); R.ghost.count = 0; hover = null; }
@@ -228,7 +228,7 @@
   let pinch = null; for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, e => { e.preventDefault(); if (!G.playing || ptr.size || G.folge || mouse.type === 'touch') return; if (t === 'gesturestart') { device('pad'); pinch = { s: e.scale, a: e.rotation }; } else if (pinch && t === 'gesturechange') { zoomBy(-Math.log(e.scale / pinch.s) / view.span, e.clientX, e.clientY); twist((e.rotation - pinch.a) / 180 * Math.PI); pinch = { s: e.scale, a: e.rotation }; } }, { passive: false });
   const keys = new Set(), mod = { shift: false }, mods = e => { mod.shift = e.shiftKey; }; addEventListener('keydown', e => {
     mods(e); if (e.target.type === 'range' && /^(Arrow|Page|Home|End)/.test(e.key)) return;
-    if (!G.playing || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey)) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
+    if (!G.playing || document.querySelector('dialog[open]')) return; begleitung.ruheT = 0; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey)) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
     if (G.folge) { if (e.target.closest?.('#ziele') && k === 'enter') return; if (!e.repeat || k === ' ') G.folge.taste(k); G.folge?.keys.add(k); if (k.startsWith('arrow') || k === ' ' || k === 'enter') e.preventDefault(); return; }
     keys.add(k); if (k >= '1' && k <= '8') { setColor(+k); setTool('build'); } else if (k === 'l') setTool('land'); else if (k === 'g') setTool('special'); else if (k === 'r') setTool('dice'); else if (k === 'b') setTool('build'); else if (k === 'p') setTool('path'); else if (k === 'x') setTool('erase'); else if (k === 'z') undo(); else if (k === 'y') redo(); else if (k === 'f') photo(); else if (k === 't') actions.time(); else if (k === 'c') { if (panel.hidden) more(true); look(); } else if (k === '0') resetLook(); else if (k === 'm') actions.leute(); else if (k === 'escape') look(false);
     if (k.startsWith('arrow')) e.preventDefault();
