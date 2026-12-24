@@ -187,7 +187,7 @@ SM.Colony = class {
     if (l === b0) { this.strip(m, O(d - .06, -.4), O(d - .06, .12), tone(plinth, .8), plinth, 0, open); this.strip(m, O(d - .06, .12), O(d, .14), plinth, plinth, 0, open); }
     else if (!below) this.strip(m, O(d - .04, 0), O(d - .04, .1), plinth, plinth);
     const y0 = base ? .1 : 0;
-    { const band = mst & 1 && l === b0 ? mate.wall : null; this.strip(m, O(d, y0), O(d, .4), band ? tone(band, .9) : lo, band || wall, mt, open); } this.strip(m, O(d, .4), O(d, H - .1), wall, wall, mt, open);
+    { const band = mst & 1 && l === b0 ? mate.wall : null; this.strip(m, O(d, y0), O(d, .4), band ? tone(band, .9) : lo, band || wall, mt, open); if (band) { this.strip(m, O(d, .385), O(d - .02, .4), trim, trim, 0, open); this.strip(m, O(d - .02, .4), O(d, .418), trim, trim, 0, open); } } this.strip(m, O(d, .4), O(d, H - .1), wall, wall, mt, open);
     this.strip(m, O(d, H - .1), O(d - .045, H - .085), trim, trim); this.strip(m, O(d - .045, H - .085), O(d - .045, H), trim, trim);
     if (above) this.strip(m, O(d - .045, H), O(d + .02, H), trim, trim);
     const cap = this.roofType(c, l), hidden = cap && cap !== 'garden'; // unter einem Dach dunkel, damit durch feinste Ritzen nichts blitzt
@@ -195,6 +195,7 @@ SM.Colony = class {
     if (!below) { this.fan(m, O(d - .04, 0), V.mul(up, r), V.mul(up, -1), tone(plinth, .8)); this.underside(m, c, l, col); }
     if (l === b0 && o.pond) this.note('see', c); if (fac.key) this.note(fac.key, c);
 
+    this.fallrohr(m, c, l, col);
     // Wände
     const doors = l === b0 ? this.doors(c) : [], S = this.outline(c, l, d, r);
     for (let k = 0; k < o.n; k++) {
@@ -205,7 +206,7 @@ SM.Colony = class {
       if (fac.beams) this.timber(m, F.W, q2, l);
       if (shut) { m.pop(); g.pop(); continue; }
       const high = !this.get(n, l - 1) && !this.get(n, l + 1) && l > this.base(n);
-      if (doors.includes(k)) this.door(m, col, trim, q);
+      if (doors.includes(k)) { this.door(m, col, trim, q); this.tuerzeug(m, c, F, col, trim, this.hue(c, l)); }
       else if (l === b0 && this.way(n) || l === b0 && fac.shops && q2 < .7) { this.shop(m, col, trim, q2); if (this.way(n)) this.note('laden', c); }
       else if (l === b0 && this.arc[c]) this.arcade(m, F, trim);
       else if (l > b0 && this.bridgeAt(c, k, l)) this.hatch(m, trim);
@@ -220,6 +221,13 @@ SM.Colony = class {
     if (type) { this.roof(m, g, c, l, type, col, trim, mst & 4 ? mate.roof : null, wall); if (type === 'hip' || type === 'glass') for (const k of this.gableEdges(c, l)) this.gablePlate(m, this.wall(c, l, k), this.gable[c] % 4, V.lerp(wall, C.white, .15), trim, col.roof, this.rnd(c, k, 94)); }
   }
 
+  /** Regenrohr an einer freien Hausecke, von der Dachrinne bis zum Boden */
+  fallrohr(m, c, l, col) {
+    const o = this.p.cells[c], T = this.topOf(c); if (this.kindAt(c, T) !== HAUS || !this.roofed(c, T) || this.way(c)) return; const fr = (k, i) => !!this.get(c, i) && !this.joined(c, o.nb[k], i) && !this.joined(c, o.nb[(k + o.n - 1) % o.n], i) && this.kindAt(c, i) === HAUS, ks = []; for (let k = 0; k < o.n; k++) if (fr(k, T)) ks.push(k);
+    if (!ks.length) return; const k = ks[Math.floor(hash(c, 211) * ks.length)]; for (let i = T; i >= l; i--) if (!fr(k, i)) return;
+    const r = this.p.levelR(l), pt = (ins, y) => { const O = this.outline(c, l, ins, r + y); return O.pts[O.first[k] + 2]; }, cc = tone(col.roof, .82), a = .035, unten = l === o.alt; let A = pt(INSET - a, unten ? -.02 : 0), B = pt(INSET - a, .86);
+    m.rod(A, l === T ? B : pt(INSET - a, 1), .021, .021, cc, 0, 7, false); if (l === T) m.rod(B, pt(INSET - .085, .99), .021, .024, cc, 0, 7, false); if (unten) { const f = pt(INSET - .13, -.1); m.rod(V.mad(A, o.dir, .012), f, .021, .025, cc, 0, 7, false); } const S = pt(INSET - a, .3), up = V.norm(S); m.push(S, V.tangent(o.ax, up), up, V.cross(V.tangent(o.ax, up), up)).lathe([[.021, -.018], [.029, -.014], [.029, .014], [.021, .018]], 8, tone(col.roof, .66)).pop();
+  }
   /* ---------- Wandelemente ---------- */
   pane(m, shape, rnd) { const t = m.tag; m.tag = Math.floor(rnd * 250); m.plate(shape, 0, .014, C.warm, MAT.WINDOW); m.tag = t; }
   window(m, col, trim, q, q2, l) {
@@ -227,7 +235,7 @@ SM.Colony = class {
       m.frame(circ(.205, 20, 0, .54), circ(.15, 20, 0, .54), 0, .055, trim); this.pane(m, circ(.16, 20, 0, .54), q2);
       m.box([0, .54, .018], [.02, .3, .015], trim, 0, .003);
     } else if (q < .46) { // Doppelauge
-      for (const s of [-1, 1]) { m.frame(circ(.125, 14, s * .15, .54), circ(.085, 14, s * .15, .54), 0, .045, trim); this.pane(m, circ(.09, 14, s * .15, .54), (q2 + s * .13 + 1) % 1); }
+      for (const s of [-1, 1]) { m.frame(circ(.125, 18, s * .15, .54), circ(.085, 18, s * .15, .54), 0, .045, trim); this.pane(m, circ(.09, 18, s * .15, .54), (q2 + s * .13 + 1) % 1); }
     } else if (q < .72) { // Bogenfenster, manchmal mit Blumenkasten
       m.frame(archShape(.4, .56, .26), archShape(.29, .46, .31), 0, .05, trim); this.pane(m, archShape(.3, .47, .305), q2);
       m.box([0, .52, .018], [.02, .42, .018], trim, 0, .003); m.box([0, .5, .018], [.28, .02, .018], trim, 0, .003);
@@ -243,11 +251,54 @@ SM.Colony = class {
     }
   }
   door(m, col, trim, q) {
-    m.frame(archShape(.46, .74, -.2), archShape(.34, .67, -.2), 0, .095, trim); m.plate(archShape(.35, .67, -.2), 0, .035, col.roof);
-    m.frame(circ(.085, 14, 0, .34), circ(.06, 14, 0, .34), .03, .05, C.gold, MAT.METAL); m.tag = 5; m.plate(circ(.065, 14, 0, .34), 0, .042, C.warm, MAT.WINDOW); m.tag = 128;
-    m.ball([.11, .2, .05], .018, C.gold, MAT.METAL, { seg: 6, rings: 4 }); m.box([0, -.04, .17], [.44, .12, .22], tone(trim, .85));
-    if (q < .5) { m.rod([0, .68, .02], [0, .72, .15], .012, .012, C.dark, 0, 5); m.ball([0, .7, .17], .045, C.warm, MAT.LAMP, { seg: 8, rings: 5 }); }
-    else for (let i = 0; i < 6; i++) { const x = -.25 + i * .1, cc = i % 2 ? C.cream : col.roof; m.quad([x - .05, .78, .02], [x + .05, .78, .02], [x + .05, .66, .25], [x - .05, .66, .25], V.norm([0, .9, .45]), cc); m.quad([x - .05, .78, .02], [x + .05, .78, .02], [x + .05, .66, .25], [x - .05, .66, .25], V.norm([0, -.9, -.45]), tone(cc, .7)); }
+    const blatt = tone(col.roof, .96), fuge = tone(col.roof, .72), Z = [0, 0, 1];
+    m.frame(archShape(.46, .74, -.2, 12), archShape(.34, .67, -.2, 12), 0, .095, trim); m.plate(archShape(.35, .67, -.2, 12), 0, .035, blatt);
+    for (const x of [-.115, .115]) m.quad([x - .004, .02, .0365], [x + .004, .02, .0365], [x + .004, .4, .0365], [x - .004, .4, .0365], Z, fuge);
+    m.box([0, .1, .037], [.2, .11, .012], tone(col.roof, 1.1), 0, .005); m.box([0, .0325, .038], [.31, .03, .006], C.gold, MAT.METAL, .002);
+    m.frame(circ(.085, 18, 0, .34), circ(.06, 18, 0, .34), .03, .052, C.gold, MAT.METAL); m.tag = 5; m.plate(circ(.065, 18, 0, .34), 0, .042, C.warm, MAT.WINDOW); m.tag = 128;
+    m.box([.115, .2, .038], [.028, .07, .008], C.gold, MAT.METAL, .003); m.rod([.115, .205, .04], [.115, .205, .058], .006, .006, C.gold, MAT.METAL, 6, false); m.ball([.115, .205, .064], .0155, C.gold, MAT.METAL, { seg: 9, rings: 5 });
+    m.box([0, -.075, .165], [.46, .19, .21], tone(trim, .85), 0, .018); m.box([0, .0225, .18], [.25, .011, .115], hex('#a8705a'), 0, .004); // Stufe und Fußmatte
+    if (q < .5) { m.rod([0, .68, .02], [0, .72, .15], .01, .01, C.dark, 0, 6); m.push([0, .7, .165], [1, 0, 0], [0, 1, 0], [0, 0, 1]); m.ball([0, -.02, 0], .037, C.warm, MAT.LAMP, { seg: 10, rings: 6 }); m.lathe([[.055, .003], [.05, .014], [.014, .035], [0, .04]], 10, C.dark).lathe([[0, .002], [.055, .003]], 10, C.dark).pop(); }
+    else {
+      for (let i = 0; i < 6; i++) { const x = -.25 + i * .1, cc = i % 2 ? C.cream : col.roof, n = V.norm([0, .9, .45]), a = [x - .05, .78, .02], b = [x + .05, .78, .02], c = [x + .05, .66, .25], d = [x - .05, .66, .25]; m.quad(a, b, c, d, n, cc); m.quad(a, b, c, d, V.mul(n, -1), tone(cc, .7)); m.quad(d, c, [x + .05, .615, .254], [x - .05, .615, .254], Z, cc); m.quad(d, c, [x + .05, .615, .254], [x - .05, .615, .254], [0, 0, -1], tone(cc, .7)); }
+      for (const s of [-1, 1]) m.rod([s * .27, .57, .01], [s * .27, .655, .24], .007, .007, C.dark, 0, 5, false);
+    }
+  }
+  /** Bodenhöhe an einer Stelle vor der Wand F, gemessen vom Fuß der Wand */
+  grund(F, c, x, z) { const p = V.add(F.o, V.add(V.mul(F.X, x), V.mul(F.Z, z))), d = V.norm(p); return this.p.height(d, c) + this.p.R - V.len(p); }
+  /** Hausnummer: Ziffern aus kleinen Balken */
+  ziffern(m, nr, x, y, z, h, col) {
+    const T = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], w = h * .52, d = h * .15, S = { a: [0, h, 1], g: [0, h / 2, 1], d: [0, 0, 1], b: [w / 2, h * .75], c: [w / 2, h * .25], e: [-w / 2, h * .25], f: [-w / 2, h * .75] }, L = String(nr);
+    [...L].forEach((q, i) => { const X = x + (i - (L.length - 1) / 2) * w * 1.75; for (const k of T[q]) { const [u, v, quer] = S[k], a = quer ? w / 2 + d / 2 : d / 2, b = quer ? d / 2 : h / 4; m.quad([X + u - a, y + v - b, z], [X + u + a, y + v - b, z], [X + u + a, y + v + b, z], [X + u - a, y + v + b, z], [0, 0, 1], col); } });
+  }
+  /** Was neben einer Haustür hängt und steht: Nummer, Klingel, Briefkasten und Alltag passend zum Haustyp. Der Platz vor der Tür bleibt frei. */
+  tuerzeug(m, c, F, col, trim, typ) {
+    const q = i => hash(c * 7 + 3, i, 207), s = q(1) < .5 ? -1 : 1, I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], nr = String(c + 1), b = .035 + nr.length * .026, w = F.W / 2;
+    m.push([s * .31, .43, 0], ...I); m.box([0, 0, .012], [b + .016, .078, .02], col.roof, 0, .006); m.box([0, 0, .02], [b, .062, .012], C.cream, 0, .003); this.ziffern(m, nr, 0, -.019, .0275, .038, C.dark); m.pop();
+    m.push([s * .29, .3, .0], [1, 0, 0], [0, 0, 1], [0, -1, 0]).lathe([[.022, 0], [.022, .01], [.012, .014], [.01, .02], [0, .022]], 9, [C.dark, C.dark, C.gold, C.gold], MAT.METAL).pop();
+    if (w > .46 && q(2) < .75) { m.push([-s * .345, .27, 0], ...I); m.box([0, 0, .045], [.12, .15, .08], q(3) < .5 ? C.red : col.roof, 0, .012); m.box([0, .079, .052], [.13, .014, .1], tone(trim, .95), 0, .005); m.box([0, .035, .086], [.08, .012, .006], C.dark, 0, .002); if (q(4) < .5) { m.push([.01, .075, .09], [1, 0, 0], [0, .95, .3], [0, -.3, .95]).box([0, 0, 0], [.07, .05, .006], C.white, 0, .002).pop(); } m.pop(); }
+    if (q(5) < .22) return; const x = s * Math.min(w - .02, .47), z = .2, y = this.grund(F, c, x, z) - .012; if (y > .12 || y < -.35) return;
+    m.push([x, y, z], [Math.cos(s * .25), 0, -Math.sin(s * .25)], [0, 1, 0], [Math.sin(s * .25), 0, Math.cos(s * .25)]); this.alltag(m, typ, q, col, trim); m.pop();
+    if (q(6) < .16) { const y2 = this.grund(F, c, -x, z + .02) - .01; if (Math.abs(y2) < .14) { m.push([-x, y2, z + .02], [Math.cos(q(7) * 6), 0, Math.sin(q(7) * 6)], [0, 1, 0], [-Math.sin(q(7) * 6), 0, Math.cos(q(7) * 6)]); this.schlafkatze(m, q(8)); m.pop(); } }
+  }
+  /** Kleine Dinge vor dem Haus, je Haustyp andere; höchstens .1 breit */
+  alltag(m, typ, q, col, trim) {
+    const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], topf = (x, z, r, h, cc) => m.push([x, 0, z], ...I).lathe([[0, 0], [r * .7, 0], [r * .92, h * .8], [r * 1.05, h * .82], [r * 1.05, h], [r * .85, h], [r * .82, h * .88]], 11, cc).lathe([[r * .84, h * .88], [0, h * .9]], 9, C.soil).pop(), ton = hex('#cf7a58');
+    if (typ === 0) { m.lathe([[.05, 0], [.055, .012], [.012, .024], [.01, .15]], 10, C.dark); m.push([0, .2, 0], ...I); m.ball([0, 0, 0], .06, hex('#fff0c4'), MAT.GLOW, { seg: 12, rings: 7 }); m.torus(.066, .005, C.gold, MAT.METAL, 14, 4).pop(); }
+    else if (typ === 1) for (let i = 0; i < 6; i++) { const r = i < 3 ? 0 : i < 5 ? 1 : 2, X = (i < 3 ? i - 1 : i < 5 ? i - 3.5 : 0) * .062, Y = .031 + r * .054; m.push([X, Y, -.07], [1, 0, 0], [0, 0, 1], [0, -1, 0]).lathe([[.031, 0], [.031, .15]], 8, tone(C.bark, .9 + i * .05)).lathe([[.031, .15], [.012, .151], [0, .151]], 8, [hex('#e2bd98'), C.plank]).pop(); }
+    else if (typ === 2) { topf(-.035, .01, .05, .09, ton); topf(.055, .045, .035, .06, hex('#e29a72')); m.push([.045, 0, -.05], ...I).lathe([[0, 0], [.03, 0], [.05, .05], [.045, .1], [.02, .13], [.026, .15], [.018, .15]], 11, hex('#b9644a')).pop(); }
+    else if (typ === 3) { topf(0, 0, .055, .085, C.blue); m.rod([0, .07, 0], [.012, .33, .01], .008, .006, C.green2, 0, 5, false); for (const [y, a] of [[.15, 1], [.21, 3.6]]) { const d = [Math.cos(a), 0, Math.sin(a)], S = [-d[2] * .025, 0, d[0] * .025], k = [d[0] * .045, y + .015, d[2] * .045]; m.blatt([0, y, 0], V.add(k, S), V.sub(k, S), [0, 1, 0], [0, 1, 0], [0, 1, 0], C.green2); m.blatt(V.add(k, S), [d[0] * .095, y, d[2] * .095], V.sub(k, S), [0, 1, 0], [0, 1, 0], [0, 1, 0], C.green); } m.push([.012, .345, .015], [1, 0, 0], [0, .45, .89], [0, -.89, .45]); blueten(m, 10, .02, .072, .015, 0, .006, C.gold); m.ball([0, .002, 0], .027, hex('#7a4a35'), 0, { seg: 10, rings: 3, from: 0, sy: .5 }).pop(); }
+    else if (typ === 4) { topf(-.03, -.02, .05, .075, ton); m.krone([[-.03, .125, -.02, .055], [.005, .11, .0, .035]], C.green, { seg: 10, rings: 6 }); m.push([.06, 0, .045], ...I); const g = hex('#7fb7c9'); m.lathe([[0, 0], [.035, 0], [.032, .06], [.026, .065], [0, .06]], 10, g, MAT.METAL); m.rod([.03, .015, 0], [.075, .075, 0], .008, .006, g, MAT.METAL, 6); m.ball([.077, .078, 0], .012, g, MAT.METAL, { seg: 7, rings: 4 }); m.push([-.02, .05, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0]).torus(.028, .005, g, MAT.METAL, 9, 4, Math.PI * .5, Math.PI * 1.6).pop(); m.pop(); }
+    else if (typ === 5) { for (const X of [-.045, .012]) { m.push([X, 0, 0], ...I); m.lathe([[.021, .02], [.019, .06], [.024, .1], [.02, .1], [.016, .07]], 9, hex('#f2c14e')); m.ball([0, .017, .016], .024, hex('#f2c14e'), 0, { seg: 9, rings: 5, sz: 1.5, sy: .75 }); m.box([0, .004, .014], [.046, .009, .07], C.dark, 0, .003); m.pop(); } m.push([.082, 0, -.02], ...I).lathe([[0, 0], [.032, 0], [.042, .07], [.045, .075], [.038, .075], [.034, .05]], 11, C.blue).lathe([[.036, .055], [0, .056]], 9, C.cyan, MAT.METAL).pop(); }
+    else if (typ === 6) { m.lathe([[0, 0], [.06, 0], [.064, .012], [.06, .02], [.06, .085], [.064, .09], [.064, .1], [.058, .104], [0, .105]], 14, [C.dark, C.gold, C.gold, C.red, C.gold, C.gold, C.cream, C.cream]); for (let i = 0; i < 8; i++) { const a = i * TAU / 8, e = (i + 1) * TAU / 8, u = i % 2 ? .022 : .086, v = i % 2 ? .086 : .022; m.rod([Math.cos(a) * .061, u, Math.sin(a) * .061], [Math.cos(e) * .061, v, Math.sin(e) * .061], .003, .003, C.cream, 0, 3, false); } for (const s of [-1, 1]) m.rod([s * .01, .112, -.05], [s * .035, .112, .055], .005, .005, C.plank, 0, 5); }
+    else if (typ === 8) for (const [X, Y, Z, a] of [[-.055, 0, 0, 0], [.055, 0, -.01, 1], [0, .09, -.005, 2]]) m.push([X, Y, Z], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]).lathe([[0, 0], [.05, .002], [.062, .03], [.058, .075], [.022, .105], [.03, .125], [.012, .118]], 9, hex('#e9d9b8'), 0, { sz: .85 }).lathe([[.026, .098], [.026, .108]], 7, C.red).pop();
+    else { m.lathe([[0, 0], [.045, 0], [.045, .012], [.04, .016]], 6, C.dark, 0, { flat: true }); m.lathe([[.036, .014], [.044, .1]], 6, hex('#b79bff'), MAT.GLOW, { flat: true }); for (let i = 0; i < 6; i++) { const a = i * TAU / 6; m.rod([Math.cos(a) * .039, .012, Math.sin(a) * .039], [Math.cos(a) * .047, .104, Math.sin(a) * .047], .005, .005, C.dark, 0, 4, false); } m.lathe([[0, .1], [.056, .1], [.05, .112], [.018, .14], [.0, .145]], 6, C.dark, 0, { flat: true }); m.push([0, .155, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0]).torus(.017, .004, C.dark, 0, 9, 4).pop(); }
+  }
+  /** Ein Mondkätzchen, das sich in der Sonne zusammengerollt hat */
+  schlafkatze(m, q) {
+    const f = [hex('#8d86b8'), hex('#e8a868'), hex('#4a4368'), C.cream][q * 4 | 0], d = tone(f, .8); m.krone([[0, .035, 0, .055], [.035, .033, .015, .042], [-.03, .034, -.02, .042]], f, { seg: 11, rings: 6, sy: .75, tief: .7 });
+    for (let i = 0; i < 6; i++) { const a = 2.6 + i * .42; m.ball([Math.cos(a) * .068, .016, Math.sin(a) * .068], .017 - i * .0012, i > 4 ? C.cream : d, 0, { seg: 6, rings: 4 }); }
+    m.push([.052, .042, .045], [.8, 0, -.6], [0, 1, 0], [.6, 0, .8]); m.ball([0, 0, 0], .034, f, 0, { seg: 10, rings: 6, sy: .85 }); for (const s of [-1, 1]) { m.push([s * .018, .022, 0], [1, 0, 0], [s * .2, .98, 0], [0, 0, 1]).lathe([[.013, 0], [0, .024]], 4, d).pop(); m.box([s * .013, .002, .031], [.012, .003, .004], C.dark, 0, .001); } m.ball([0, -.007, .033], .005, C.pink, 0, { seg: 5, rings: 3 }); m.pop();
   }
   hatch(m, trim) { m.frame(circ(.36, 20, 0, .43), circ(.27, 20, 0, .43), 0, .06, trim); m.tag = 3; m.plate(circ(.28, 20, 0, .43), 0, .01, C.warm, MAT.WINDOW); m.tag = 128; }
   balcony(m, col, trim, q) {
