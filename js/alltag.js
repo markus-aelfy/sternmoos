@@ -117,7 +117,7 @@ Object.assign(SM.Life.prototype, {
   weiter(m) {
     if (m.phase === 'zurueck' && m.heim === this.slot) this.phase(m, this.r() < .65 ? 'bummel' : 'heim'); if (m.phase === 'bummel' && m.rest <= 0) this.phase(m, 'heim'); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'hin');
     const z = this.ziel(m); if (z) {
-      if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { const i = this.folk.filter(x => x.wartet && x.wartet.c === z.c).length; this.spur(m, [a, z.tor, z.warten[i % z.warten.length]], () => { m.wartet = z; m.platzNr = i; }); } else { this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.spur.tuer = true; } m.to = m.from; m.t = 1; return; }
+      if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { this.anstellen(m, z, [a, z.tor]); } else { this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.spur.tuer = true; } m.to = m.from; m.t = 1; return; }
       if (!m.weg || m.weg.nach !== z.out) { const w = this.route(m.from, z.out); m.weg = w && { nach: z.out, w }; } const n = m.weg?.w.shift(); if (n !== undefined && this.ok(n) && this.c.canStep(m.from, n)) { m.to = n; return; } m.weg = null; if (m.rest <= 0) { delete m.orte[this.slot + 'job']; delete m.orte[this.slot + 'heim']; m.rest = 6; }
     }
     if (m.pos && (this.begegnung(m) || this.hinsetzen(m))) { m.t = 1; m.to = m.from; return; }
@@ -126,6 +126,8 @@ Object.assign(SM.Life.prototype, {
   },
   /** Größe an Haustür und Fähre: Wer hineingeht, verschwindet nicht schlagartig */
   anDerTuer(m, dt) { const s = m.spur, zu = s && (s.tuer || m.einstieg) ? smooth(0, .16, s.len[s.len.length - 1] - s.s) : 1; if (m.tuerS !== undefined && m.tuerS < 1 && !(s && s.s < 0)) m.tuerS = Math.min(1, m.tuerS + dt * 2.6); return Math.max(.01, smooth(0, 1, m.tuerS ?? 1) * zu); },
+  /** Sucht sich den ersten freien Wartepunkt am Bahnsteig */
+  anstellen(m, h, weg) { const da = new Set(this.folk.filter(x => x !== m && (x.wartet?.c === h.c || x.spur?.hafen === h.c)).map(x => x.platzNr)); let i = 0; while (da.has(i)) i++; m.platzNr = i; this.spur(m, [...weg, h.warten[i % h.warten.length]], () => { m.wartet = h; }); m.spur.hafen = h.c; },
   hinein(m, c) { Object.assign(m, { wo: 'drin', c, spur: null, r: null, joy: 0, lauf: null, sanft: null, haltung: null, mit: null }); if (!m.frei) this.phase(m, c === m.orte[this.slot + 'heim'] && m.phase !== 'hin' ? 'abend' : 'arbeit'); if (m === this.K.folge) this.raumAuf(c, this.artVon(m)); },
   heraus(m) { const t = this.tuer(m.c); if (!t) { this.stranden(m); return; } const p = this.tuerPunkt(t); Object.assign(m, { wo: 'draussen', from: t.out, to: t.out, last: t.out, t: 1, wait: 0, r: null, frei: null, pos: p, f: null, lauf: null, sanft: null, tuerS: 0, birth: -99 }); if (m === this.K.folge) this.raumZu(); this.spur(m, [p, this.punkt(m, t.out)], () => { }); },
   /** Wohnung oder Arbeitsraum? */
@@ -233,7 +235,7 @@ Object.assign(SM.Life.prototype, {
   /** Ein Satz darüber, was jemand gerade tut */
   tut(m) {
     const K = this.K, nach = () => K.name(this.zielwelt(m));
-    if (m.wo === 'schiff') return m.schiff.t < 8 ? `im Anflug auf ${K.name(this.slot)}` : m.schiff.t < 17 ? 'sitzt in der Fähre und wartet auf den Start' : `fliegt nach ${nach()}`;
+    if (m.wo === 'schiff') return m.schiff.t < 8 ? `im Anflug auf ${K.name(this.slot)}` : m.schiff.t < 17 ? 'wartet in der Fähre auf den Start' : `fliegt nach ${nach()}`;
     if (m.wartet) return `wartet auf die Fähre nach ${nach()}`; if (m.einstieg) return `steigt in die Fähre nach ${nach()}`;
     if (m.wo === 'drin') { const r = m.r; if (this.raum && r?.tu && r.p) return r.p.id === 'bett' ? (m.phase === 'schlaf' || r.liegt ? 'schläft' : 'streckt sich') : r.p.text; if (this.raum && r && m === K.folge) return m.phase === 'arbeit' ? 'geht ans nächste Werk' : 'tapst durchs Zimmer'; return { schlaf: 'schläft', morgen: 'frühstückt zu Hause', abend: 'macht es sich zu Hause gemütlich', arbeit: `arbeitet: ${SM.beruf(this.c, m.c).ort}` }[m.phase] || 'ist drinnen'; }
     if (m.phase === 'hin') return m.job === this.slot ? `geht zur Arbeit` : `geht zum Raumhafen, zur Arbeit auf ${K.name(m.job)}`; if (m.phase === 'reise') return 'geht zum Raumhafen'; if (m.phase === 'bummel') return m.sitzt ? 'sitzt auf einer Bank' : m.mit ? `plaudert mit ${m.mit.name}` : 'geht spazieren'; if (m.heim !== this.slot) return `geht zum Raumhafen, nach Hause auf ${K.name(m.heim)}`; return 'geht nach Hause';

@@ -17,7 +17,7 @@ SM.Begleitung = class {
     if (m.wo === 'drin') { m.r = { x: 0, z: 0, f: [0, 1], q: null, sofort: true }; L.raumAuf(m.c, L.artVon(m)); if (!L.raum) m.r = null; } if (this.L.raum || m.wo === 'schiff') this.blende = 1; else this.G.fahrt(2); document.body.classList.add('folgt'); this.box.hidden = false; this.zeichneBild(); this.knoepfe(); this.api.entdeckt('begleiter');
   }
   loslassen(weiter) { const m = this.m, L = this.L; if (!m) return; if (this.steuern) this.uebernehmen(false); m.versteckt = false; if (m.wo === 'drin') { m.r = null; if (!m.rest || m.rest < 1) m.rest = 5; } L.kabine = null; L.raumZu(); if (!weiter) L.K.folge = null; this.m = null; }
-  stop(still) { const m = this.m; if (!m) return; const p = m.wo === 'schiff' ? m.schiff.h.mitte : m.pos || this.L.p.cells[m.from].dir, v = this.v, dunkel = m.wo !== 'draussen'; if (!still) { if (dunkel) this.blende = 1; else this.G.fahrt(1.9); } this.zu = 0; this.loslassen(); this.G.folge = null; this.G.blick = null; document.body.classList.remove('folgt', 'steuert', 'ruhig'); this.still = false; this.box.hidden = true; this.$('#lid').style.opacity = 0; this.$('#ziele').hidden = true; if (!still) this.api.zurueck(p, v); else { this.blende = 0; this.$('#schnitt').style.opacity = 0; } }
+  stop(still) { const m = this.m; if (!m) return; const p = m.wo === 'schiff' ? m.schiff.h.mitte : m.pos || this.L.p.cells[m.from].dir, v = this.v, dunkel = m.wo !== 'draussen'; if (!still) { if (dunkel) this.blende = 1; else this.G.fahrt(1.9); } this.zu = 0; this.loslassen(); this.G.folge = null; this.G.blick = null; document.body.classList.remove('folgt', 'steuert'); this.box.hidden = true; this.$('#lid').style.opacity = 0; this.$('#ziele').hidden = true; if (!still) this.api.zurueck(p, v); else { this.blende = 0; this.$('#schnitt').style.opacity = 0; } }
   naechster(d) { const F = this.L.folk.filter(m => m.wo !== 'weg').sort((a, b) => a.id - b.id), i = F.indexOf(this.m); if (F.length > 1) this.start(F[(i + d + F.length) % F.length]); }
   blickwechsel() { this.sicht = this.sicht === 'ich' ? 'hinter' : 'ich'; this.yaw = this.pitch = 0; this.ort = ''; this.G.fahrt(.8); this.knoepfe(); }
   schneller() { this.tempo = this.tempo === 1 ? 3 : 1; this.knoepfe(); }
@@ -73,7 +73,7 @@ SM.Begleitung = class {
   }
   tu() { const a = this.aktion(); if (a) a.tu(); }
   reiseziele(h) {
-    const L = this.L, box = this.$('#ziele'), K = L.K; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { box.hidden = true; const m = this.m; if (!m.frei) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); const i = L.folk.filter(x => x.wartet?.c === h.c).length % h.warten.length; Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.spur(m, [m.pos, h.warten[i]], () => { m.wartet = h; m.platzNr = i; }); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
+    const L = this.L, box = this.$('#ziele'), K = L.K; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { box.hidden = true; const m = this.m; if (!m.frei) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.anstellen(m, h, [m.pos]); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
   }
 
   /* ---------- Kamera ---------- */
@@ -87,7 +87,7 @@ SM.Begleitung = class {
       if (C.kindAt(c, C.base(c)) === HAFEN) continue; if (C.get(c, l) || (top >= 0 && l === top + 1 && C.kindAt(c, top) !== MARKT)) { gut = Math.max(.12, (i - 2.2) / n); break; }
     }
     /* Der Kameraarm zieht zügig ein und fährt gemächlich wieder aus */
-    const soll = gut * voll, alt = this.arm && this.armT === SM.now - this.dt ? this.arm : null; if (!alt || !this.dt) this.arm = { p: [soll], v: [0] }; else SM.feder(alt, [soll], soll < alt.p[0] ? 14 : 3.2, this.dt); this.armT = SM.now; return V.mad(a, V.mul(V.sub(b, a), 1 / (voll || 1)), Math.min(voll, this.arm.p[0]));
+    const soll = gut * voll, alt = this.arm && this.armT === SM.now - this.dt && this.armArt === !!terminal ? this.arm : null; this.armArt = !!terminal; if (!alt || !this.dt) this.arm = { p: [soll], v: [0] }; else SM.feder(alt, [soll], soll < alt.p[0] ? 14 : 3.2, this.dt); this.armT = SM.now; return V.mad(a, V.mul(V.sub(b, a), 1 / (voll || 1)), Math.min(voll, this.arm.p[0]));
   }
   /** Liegt ein Hang zwischen Kamera und Figur, steigt die Kamera darüber */
   ueberHang(a, b, u) {
@@ -97,7 +97,7 @@ SM.Begleitung = class {
   /** Am Terminal steht die Kamera seitlich vor dem Tor: so sieht man die Fähre kommen und abheben */
   terminal(h, p) { const E = V.tangent(V.sub(h.tor, h.mitte), h.up), a = V.rot(E, h.up, .72 + this.yaw), g = V.mad(h.mitte, h.up, .3); return { eye: this.frei(g, V.add(V.mad(h.mitte, a, 1.35 + this.weit * .62), V.mul(h.up, .85 - this.pitch)), true), at: V.mad(V.lerp(p, h.mitte, .4), h.up, .3) }; }
   nach(dt) {
-    const m = this.m, L = this.L, G = this.G, P = L.p, ich = this.sicht === 'ich', Q = m.wo === 'drin' ? L.raum : null, ort = (Q ? 'r' + Q.c + '/' + L.slot : m.wo === 'drin' ? 'tuer' : ich ? m.wo : 'offen') + this.sicht, schnitt = ort !== this.ort, neuerMond = this.mond !== L; this.mond = L; this.dt = dt; this.ruhe += dt; { /* Schaut jemand nur zu, tritt die Leiste zurück */ this.ruheT = (this.ruheT || 0) + dt; const still = this.ruheT > 5 && !this.steuern && this.$('#ziele').hidden; if (still !== this.still) { this.still = still; document.body.classList.toggle('ruhig', still); } } if (!this.steuern && this.ruhe > 2.5) { this.yaw *= Math.exp(-dt * 1.5); this.pitch *= Math.exp(-dt * 1.5); }
+    const m = this.m, L = this.L, G = this.G, P = L.p, ich = this.sicht === 'ich', Q = m.wo === 'drin' ? L.raum : null, ort = (Q ? 'r' + Q.c + '/' + L.slot : m.wo === 'drin' ? 'tuer' : ich ? m.wo : 'offen') + this.sicht, schnitt = ort !== this.ort, neuerMond = this.mond !== L; this.mond = L; this.dt = dt; this.ruhe += dt; if (!this.steuern && this.ruhe > 2.5) { this.yaw *= Math.exp(-dt * 1.5); this.pitch *= Math.exp(-dt * 1.5); }
     if (schnitt) { if (this.ort) this.blende = 1; this.ort = Q && !(m.haltung && m.r) ? 'gleich' : ort; this.eckZ = null; this.arm = null; this.hang = null; this.yaw = 0; this.pitch = 0; }
     const dreh = (f, u, y, p) => { const a = V.norm(V.rot(f, u, y)), s = V.cross(a, u); return V.norm(V.rot(a, V.norm(s), p)); }, /* k: wie eng die Kamera folgt. Federn für Ort, Blickpunkt und Hochachse: kein Anrucken, wenn sich das Ziel sprunghaft ändert */
       weich = (b, k, mit) => { const um = mit || [0, 0, 0]; /* mit: Bezugspunkt. Neben der fliegenden Fähre wird relativ zu ihr geglättet, sonst hinkte die Kamera hinterher */

@@ -183,7 +183,7 @@
   const ptr = new Map(); let gest = null;
   const mid = () => { const [a, b] = [...ptr.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(a.y - b.y, a.x - b.x) }; };
   canvas.addEventListener('pointerdown', e => {
-    if (!G.playing) return; begleitung.ruheT = 0; canvas.focus({ preventScroll: true }); audio.start(); try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); mouse.type = e.pointerType; if (e.pointerType !== 'mouse') device('touch'); halt(); clearTimeout(gest?.hold);
+    if (!G.playing) return; canvas.focus({ preventScroll: true }); audio.start(); try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); mouse.type = e.pointerType; if (e.pointerType !== 'mouse') device('touch'); halt(); clearTimeout(gest?.hold);
     if (G.folge) { gest = { mode: 'folge' }; return; }
     if (ptr.size === 2) { endStroke(); const m = mid(); gest = { mode: 'two', from: m, last: m }; return; } if (ptr.size > 2) { gest = { mode: 'done' }; return; }
     const btn = e.button, x = e.clientX, y = e.clientY; gest = { mode: 'tap', btn, x, y, drag: btn || e.altKey ? 'gaze' : 'move' };
@@ -198,7 +198,7 @@
     cam.zoomT = clamp(g.z + Math.log(g.d / m.d) / view.span); twist(turned(L)); camera(); if (cam.anchor) { cam.anchor.x = m.x; cam.anchor.y = m.y; } else turn(m.x - L.x, m.y - L.y);
   }
   addEventListener('pointermove', e => {
-    begleitung.ruheT = 0; mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
     if (gest?.mode === 'folge') { if (ptr.size === 1) G.folge?.zieh(dx, dy); return; }
     if (ptr.size === 2) { if (gest.last) twoFingers(); return; }
     if (gest.mode === 'tap' && Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 5 : 10)) { clearTimeout(gest.hold); gest.mode = gest.drag; canvas.classList.add('drag'); R.ghost.count = 0; hover = null; }
@@ -228,7 +228,7 @@
   let pinch = null; for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, e => { e.preventDefault(); if (!G.playing || ptr.size || G.folge || mouse.type === 'touch') return; if (t === 'gesturestart') { device('pad'); pinch = { s: e.scale, a: e.rotation }; } else if (pinch && t === 'gesturechange') { zoomBy(-Math.log(e.scale / pinch.s) / view.span, e.clientX, e.clientY); twist((e.rotation - pinch.a) / 180 * Math.PI); pinch = { s: e.scale, a: e.rotation }; } }, { passive: false });
   const keys = new Set(), mod = { shift: false }, mods = e => { mod.shift = e.shiftKey; }; addEventListener('keydown', e => {
     mods(e); if (e.target.type === 'range' && /^(Arrow|Page|Home|End)/.test(e.key)) return;
-    if (!G.playing || document.querySelector('dialog[open]')) return; begleitung.ruheT = 0; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey)) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
+    if (!G.playing || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey)) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
     if (G.folge) { if (e.target.closest?.('#ziele') && k === 'enter') return; if (!e.repeat || k === ' ') G.folge.taste(k); G.folge?.keys.add(k); if (k.startsWith('arrow') || k === ' ' || k === 'enter') e.preventDefault(); return; }
     keys.add(k); if (k >= '1' && k <= '8') { setColor(+k); setTool('build'); } else if (k === 'l') setTool('land'); else if (k === 'g') setTool('special'); else if (k === 'r') setTool('dice'); else if (k === 'b') setTool('build'); else if (k === 'p') setTool('path'); else if (k === 'x') setTool('erase'); else if (k === 'z') undo(); else if (k === 'y') redo(); else if (k === 'f') photo(); else if (k === 't') actions.time(); else if (k === 'c') { if (panel.hidden) more(true); look(); } else if (k === '0') resetLook(); else if (k === 'm') actions.leute(); else if (k === 'escape') look(false);
     if (k.startsWith('arrow')) e.preventDefault();

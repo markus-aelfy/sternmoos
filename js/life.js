@@ -54,7 +54,7 @@ SM.Life = class {
       if (m.frei && !m.frei.d) m.frei = null; let up, p, want = null, w = 12, geste = 0;
       if (m.frei) { up = m.frei.d; p = m.frei.p; want = m.frei.f; }
       else if (m.sitzt) { const b = m.sitzt; p = m.sitzplatz; up = b.up; want = b.f; geste = 3; w = 9; }
-      else if (m.spur) { const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); w = 14; }
+      else if (m.spur) { const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); w = 14; if (s.s > 0 && !s.tuer) { const nah = smooth(0, .35, s.len[s.len.length - 1] - x); if (nah > 0) p = V.lerp(p, this.beiseite(m, p, up), nah); } }
       else if (m.wartet) { p = m.wartet.warten[m.platzNr % m.wartet.warten.length]; up = V.norm(p); want = V.tangent(V.sub(m.wartet.mitte, p), up); }
       else { const A = this.spot(m, m.from), B = this.spot(m, m.to), t = m.from === m.to ? 1 : m.t; up = V.norm(V.lerp(A, B, t));
         if (t < 1 && this.c.path[m.from] && this.c.path[m.to]) up = V.norm(V.mad(up, V.cross(V.tangent(V.sub(B, A), up), up), .055 / this.p.R)); /* auf Wegen geht man rechts */
