@@ -105,9 +105,9 @@ Object.assign(SM.Life.prototype, {
         if (o.k < 0 && !halt && (geht ? u >= stand && u < stand + (1 - stand) * .6 || ab > .13 : (ab > .012 || schief) && andere.k < 0)) { o.k = 0; o.von = o.p; o.fv = o.f; o.weit = ab; }
         if (o.k >= 0) {
           const kp = geht ? u >= stand ? (u - stand) / (1 - stand) : o.k > .35 ? 1 : 0 : 0; o.k = Math.min(1, Math.max(o.k + dt / (geht ? .5 : .24), kp));
-          const k = o.k, e = k * k * (3 - 2 * k); let q = V.mad(V.mad(R, z, geht ? hin : 0), z, geht ? rest * (1 - k) : 0), b = boden?.(q); if (b) q = V.mad(q, up, clamp(V.dot(V.sub(b, q), up), -.1 * s, .1 * s));
+          const k = o.k, e = k * k * (3 - 2 * k); let q = V.mad(V.mad(R, z, geht ? hin : 0), z, geht ? rest * (1 - k) : 0), b = boden?.(q); if (b) q = V.mad(q, up, clamp(V.dot(V.sub(b, q), up), -.1 * s, .085 * s));
           const a = o.von, hv = V.dot(V.sub(q, a), up), hk = hv > 0 ? smooth(0, .6, k) : smooth(.35, 1, k); o.p = V.mad(V.add(a, V.mul(V.mad(V.sub(q, a), up, -hv), e)), up, hv * hk); o.f = V.tangent(V.lerp(o.fv, f, e), up); if (!isFinite(o.f[0])) o.f = f;
-          o.y = Math.sin(Math.PI * k) * (geht ? .02 + .02 * g + Math.min(.03, Math.abs(hv) * .5) : .009 + .1 * Math.min(.1, o.weit)); if (k >= 1) { o.k = -1; o.y = 0; }
+          o.y = Math.sin(Math.PI * k) * (geht ? .02 + .02 * g + Math.min(.016, Math.abs(hv) * .3) : .009 + .1 * Math.min(.1, o.weit)); if (k >= 1) { o.k = -1; o.y = 0; }
         }
         const zab = !geht ? 0 : o.k < 0 ? .6 * smooth(.68 * stand, stand, u) - .38 * smooth(.22 * stand, 0, u) : mix(.6, -.38, smooth(.1, .95, o.k)); o.ab += (zab * g - o.ab) * (1 - Math.exp(-dt * 30));
       });
