@@ -248,7 +248,7 @@
     for (const m of mit) { const i = alt.folk.indexOf(m); if (i >= 0) alt.folk.splice(i, 1); } const da = mit.filter(m => alt.zielwelt(m) === slot || m === K.folge); for (const m of mit) if (!da.includes(m)) K.unterwegs.push({ m: alt.fremd(m), welt: alt.slot, dort: alt.zielwelt(m), an: SM.now + 60 }); s.who = [];
     K.springt = true; try { load(C, slot); } finally { K.springt = false; } G.life.ankunft(da, s); setTimeout(() => { if (G.slot === slot && G.folge) show(K.name(slot), `${G.folge.m.name} ist im Anflug`); }, 3500);
   };
-  let ladT; function einladen(m) { const b = $('#einladung'); b.hidden = false; b.lastElementChild.textContent = `${m.name} begleiten`; b.firstElementChild.innerHTML = SM.moosBild(m.col); b.onclick = () => begleite(m); clearTimeout(ladT); ladT = setTimeout(() => { b.hidden = true; }, 7000); }
+  let ladT; function einladen(m) { const b = $('#einladung'); b.hidden = false; b.lastElementChild.textContent = `${m.name} begleiten`; b.firstElementChild.innerHTML = SM.moosBild(m.col, m, G.life.kleid(m)); b.onclick = () => begleite(m); clearTimeout(ladT); ladT = setTimeout(() => { b.hidden = true; }, 7000); }
 
   /* ---------- Oberfläche ---------- */
   function setTool(t) { G.tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); document.body.dataset.tool = t; choices(); mouse.dirty = true; }
@@ -280,7 +280,7 @@
     leute() {
       const L = G.life, ul = $('#leute ul'), F = [...L.folk].sort((a, b) => a.name.localeCompare(b.name)); $('#leute p').textContent = F.length ? 'Such dir jemanden aus und begleite ihn durch seinen Tag.' : 'Hier wohnt noch niemand. Bau ein paar Häuser, dann ziehen die ersten Mooslinge ein.';
       $('#leute footer').hidden = !!L.ports.length || !F.length;
-      ul.replaceChildren(...F.map(m => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('div'); b.innerHTML = SM.moosBild(m.col); const zeile = (tag, s) => t.append(Object.assign(document.createElement(tag), { textContent: s })); zeile('b', m.name); zeile('span', L.tut(m)); if (m.job !== m.heim) zeile('small', `wohnt auf ${K.name(m.heim)}, arbeitet auf ${K.name(m.job)}`); b.append(t); b.onclick = () => { $('#leute').close(); begleite(m); }; li.append(b); return li; })); $('#leute').showModal();
+      ul.replaceChildren(...F.map(m => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('div'); b.innerHTML = SM.moosBild(m.col, m, G.life.kleid(m)); const zeile = (tag, s) => t.append(Object.assign(document.createElement(tag), { textContent: s })); zeile('b', m.name); zeile('span', L.tut(m)); if (m.job !== m.heim) zeile('small', `wohnt auf ${K.name(m.heim)}, arbeitet auf ${K.name(m.job)}`); b.append(t); b.onclick = () => { $('#leute').close(); begleite(m); }; li.append(b); return li; })); $('#leute').showModal();
     },
     time() { G.time = { auto: 'day', day: 'night', night: 'auto' }[G.time]; $('[data-act=time] use').setAttribute('href', '#i-' + G.time); if (G.time === 'day') { G.sky.s0 = ray(innerWidth * .26, innerHeight * .15)[1]; G.sunA = 0; } show({ auto: 'Die Sonne wandert', day: 'Immer Tag', night: 'Immer Nacht' }[G.time]); },
     sound() { store.set('sound', (snd() + 1) % 3); applySound(); show(['Musik und Klänge an', 'Nur Klänge', 'Alles stumm'][snd()]); },
