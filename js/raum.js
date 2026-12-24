@@ -15,10 +15,16 @@
 
   /** Netz mit kurzen Wegen: Ein Raum hat gut 50 000 Eckpunkte und muss an der Haustür ohne Ruckeln entstehen */
   const KREIS = new Map(), kreis = (seg, a0, a1) => { const k = seg + '/' + a0 + '/' + a1; let t = KREIS.get(k); if (!t) { t = []; for (let j = 0; j <= seg; j++) { const a = a0 + (a1 - a0) * j / seg; t.push(Math.cos(a), Math.sin(a)); } KREIS.set(k, t); } return t; };
+  let LAGER = new Float32Array(13 * 100000); // ein Puffer für alle Räume, fertig() schneidet den benutzten Teil heraus
   class Raumnetz extends Mesh {
+    constructor() { super(); this.v = LAGER; this.zahl = 0; }
+    fertig() { this.v = LAGER.slice(0, this.zahl * 13); return this; }
+    vert(p, n, c, mat) { let i = this.platz(); const v = LAGER; v[i++] = p[0]; v[i++] = p[1]; v[i++] = p[2]; v[i++] = n[0]; v[i++] = n[1]; v[i++] = n[2]; v[i++] = c[0]; v[i++] = c[1]; v[i++] = c[2]; v[i++] = mat; v[i++] = this.level; v[i++] = this.sway; v[i] = this.tag; }
+    platz() { const i = this.zahl++ * 13; if (i + 13 > LAGER.length) { const alt = LAGER; LAGER = new Float32Array(alt.length * 2); LAGER.set(alt); this.v = LAGER; } return i; }
     ecke(p, n, c, mat) {
       const { o, X, Y, Z } = this, s = this.s, x = p[0] * s, y = p[1] * s, z = p[2] * s, a = n[0], b = n[1], d = n[2];
-      this.v.push(o[0] + X[0] * x + Y[0] * y + Z[0] * z, o[1] + X[1] * x + Y[1] * y + Z[1] * z, o[2] + X[2] * x + Y[2] * y + Z[2] * z, X[0] * a + Y[0] * b + Z[0] * d, X[1] * a + Y[1] * b + Z[1] * d, X[2] * a + Y[2] * b + Z[2] * d, c[0], c[1], c[2], mat, this.level, this.sway, this.tag);
+      let i = this.platz(); const v = LAGER; v[i++] = o[0] + X[0] * x + Y[0] * y + Z[0] * z; v[i++] = o[1] + X[1] * x + Y[1] * y + Z[1] * z; v[i++] = o[2] + X[2] * x + Y[2] * y + Z[2] * z;
+      v[i++] = X[0] * a + Y[0] * b + Z[0] * d; v[i++] = X[1] * a + Y[1] * b + Z[1] * d; v[i++] = X[2] * a + Y[2] * b + Z[2] * d; v[i++] = c[0]; v[i++] = c[1]; v[i++] = c[2]; v[i++] = mat; v[i++] = this.level; v[i++] = this.sway; v[i] = this.tag;
     }
     tri(a, b, c, na, nb, nc, col, mat = 0) { this.triC(a, b, c, na, nb, nc, col, col, col, mat); }
     triC(a, b, c, na, nb, nc, ca, cb, cc, mat = 0) {
@@ -62,7 +68,7 @@
   const wand = f => { const c = Math.cos(K.neig), s = Math.sin(K.neig); m.push([0, 0, 0], [1, 0, 0], [0, c, -s], [0, s, c]); f(); m.pop(); };
   const ring = (x, y, z, R, r, col, mat = 0, sa = 14) => { m.push([x, y, z], [1, 0, 0], [0, 0, 1], [0, -1, 0]); m.torus(R, r, col, mat, sa, 5); m.pop(); }; // steht aufrecht
   const reif = (x, y, z, R, r, col, mat = 0, sa = 14) => { m.push([x, y, z], ...EIN); m.torus(R, r, col, mat, sa, 5); m.pop(); }; // liegt
-  const prop = (n, x, y, z, s, a = 0, col = F.weiss) => at(x, y, z, () => { const v0 = m.v.length; SM.props[n](m); for (let i = v0; i < m.v.length; i += 13) { m.v[i + 11] = 0; if (m.v[i + 12] === 255) { for (let j = 0; j < 3; j++) m.v[i + 6 + j] *= col[j]; m.v[i + 12] = 128; } } }, a, s);
+  const prop = (n, x, y, z, s, a = 0, col = F.weiss) => at(x, y, z, () => { const v0 = m.zahl * 13; SM.props[n](m); for (let i = v0; i < m.zahl * 13; i += 13) { m.v[i + 11] = 0; if (m.v[i + 12] === 255) { for (let j = 0; j < 3; j++) m.v[i + 6 + j] *= col[j]; m.v[i + 12] = 128; } } }, a, s);
 
   /* ---------- Kleinkram ---------- */
   const tasse = (x, y, z, col = F.creme, r = .018) => { dreh(x, y, z, [[r * .7, 0], [r, r * 1.5], [r * .8, r * 1.5], [r * .75, r * 1.1], [0, r * 1.1]], [col, col, col, F.kruste], 8); m.push([x + r * 1.05, y + r * .8, z], [1, 0, 0], [0, 0, 1], [0, -1, 0]); m.torus(r * .5, r * .17, col, 0, 5, 3, -Math.PI / 2, Math.PI / 2); m.pop(); };
@@ -129,7 +135,7 @@
     else if (k === 6) { F2([[-a, -b], [a, -b], [a, -b * .55], [-a, -b * .45]], .004, F.blatt); for (const [u, t] of [[-.15, 1], [.5, .6]]) { F2([[u * a - b * .1 * t, -b * .55], [u * a + b * .1 * t, -b * .55], [u * a + b * .08 * t, b * .1 * t], [u * a - b * .08 * t, b * .1 * t]], .005, F.creme); F2(circ(b * .42 * t, 14, 0, 0).map(p => [p[0] + u * a, Math.max(0, p[1]) + b * .02 * t]), .006, F.rot); for (const [c1, d] of [[-.18, .16], [.14, .24], [.02, .08]]) F2(circ(b * .06 * t, 6, u * a + c1 * b * t, (d + .02) * b * t), .0066, F.creme); } }
     else if (k === 7) { F2([[-a, -b], [a, -b], [a, -b * .5], [-a, -b * .35]], .004, F.lila); F2([[-b * .34, -b * .5], [b * .34, -b * .5], [b * .34, b * .1], [-b * .34, b * .1]], .005, F.creme); F2([[-b * .46, b * .08], [b * .46, b * .08], [0, b * .6]], .0056, F.rot); F2(archShape(b * .2, b * .34, -b * .5), .006, F.nuss); F2(circ(b * .08, 8, b * .2, -b * .1), .006, F.warm); F2(circ(b * .16, 10, -a * .7, b * .55), .005, F.gelb); }
     else if (k === 8) { for (let i = 0; i < 6; i++) F2(circ(.003, 4, (hash(i, 15) - .5) * a * 1.8, (hash(i, 16) - .5) * b * 1.7), .004, F.gelb); m.push([x, y, 0], [.9, .42, 0], [-.42, .9, 0], [0, 0, 1]); m.plate(pillShape(b * 1.05, b * .52), .005, .005, F.creme); m.plate(pillShape(b * .3, b * .22, b * .06).map(p => [p[0] + b * .28, p[1]]), .0056, .0056, F.himmel); m.plate([[-b * .4, b * .16], [-b * .62, b * .5], [-b * .22, b * .24]], .0056, .0056, F.rot); for (let i = 0; i < 3; i++) m.plate(circ(b * (.1 - i * .024), 7, -b * (.68 + i * .2), 0), .005, .005, F.glut); m.pop(); }
-    else if (k === 9) { for (const [u, c1, t] of [[-.42, F.tuerkis, 1], [.05, F.rosa, 1.15], [.46, F.gelb, .7]]) { F2(archShape(b * .52 * t, b * .95 * t, -b * .7).map(p => [p[0] + u * a, p[1]]), .005, c1); for (const e of [-1, 1]) F2(circ(b * .045, 5, u * a + e * b * .1 * t, -b * .7 + b * .62 * t), .006, F.schwarz); F2([[u * a - .0015, -b * .7 + b * .93 * t], [u * a + .0015, -b * .7 + b * .93 * t], [u * a + b * .14, -b * .7 + b * 1.12 * t], [u * a + b * .04, -b * .7 + b * 1.16 * t]], .005, F.blatt); } } // Familienbild
+    else if (k === 9) { [[-.42, F.tuerkis, 1], [.05, F.rosa, 1.15], [.46, F.gelb, .7]].forEach(([u, c1, t], i) => { const dz = i * .0012; F2(archShape(b * .52 * t, b * .95 * t, -b * .7).map(p => [p[0] + u * a, p[1]]), .005 + dz, c1); for (const e of [-1, 1]) F2(circ(b * .045, 5, u * a + e * b * .1 * t, -b * .7 + b * .62 * t), .006 + dz, F.schwarz); F2([[u * a - .0015, -b * .7 + b * .93 * t], [u * a + .0015, -b * .7 + b * .93 * t], [u * a + b * .14, -b * .7 + b * 1.12 * t], [u * a + b * .04, -b * .7 + b * 1.16 * t]], .005 + dz, F.blatt); }); } // Familienbild
     else { F2([[-a, -b], [a, -b], [a, -b * .3], [-a, -b * .3]], .004, F.blau); F2([[-a * .4, -b * .35], [a * .4, -b * .35], [a * .55, -b * .05], [-a * .55, -b * .05]], .005, F.nuss); F2([[0, 0], [a * .45, 0], [0, b * .8]], .005, F.creme); }
   };
   const wimpel = (x0, x1, y, z, n = 7, drop = .05) => { const P = t => [mix(x0, x1, t), y - Math.sin(t * Math.PI) * drop, z]; for (let i = 0; i < n; i++) { const a = P(i / n), b = P((i + 1) / n), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - .045, z], A = V.lerp(a, b, .1), E = V.lerp(a, b, .9), col = BUNT[(i * 3 + 1) % 8]; stab(a, b, .0022, F.creme, 0, .0022, 3); for (const s of [-1, 1]) m.tri(A, E, c, [0, 0, s], [0, 0, s], [0, 0, s], col); } };
@@ -171,7 +177,7 @@
       schrank(c, .092, w, .165, .138, K.holz, w > .3 ? 3 : 2); B(c, .138, .095, w + .012, .016, .184, F.hell, 0, .005); at(c, .154, .1, () => { B(-w * .2, 0, .02, .085, .007, .055, F.nuss); brot(-w * .2, .007, .02, .9, .3); teller(w * .22, 0, .03); for (let i = 0; i < 3; i++) kug(w * .22 + Math.cos(i * 2.1) * .012, .014, .03 + Math.sin(i * 2.1) * .012, .011, [F.rot, F.gelb, F.rot][i]); glas(-w * .36, 0, -.055, .05, F.gelb); glas(-w * .2, 0, -.055, .042, F.rosa); krug(w * .36, 0, -.05, .06, K.wand); for (let i = 0; i < 3; i++) stab([w * .36, .05, -.05], [w * .36 + (i - 1) * .02, .1, -.05 + i * .006], .003, F.hell, 0, .006); });
       wand(() => { bord(c, .36, w, .075, K.holz, y => { const n = Math.floor(w / .045); for (let i = 0; i < n; i++) { const X = c - w / 2 + (i + .5) * w / n; if (i % 3 < 2) tasse(X, y, .036, BUNT[(i * 3 + 1) % 8], .016); else glas(X, y, .036, .05, BUNT[i % 8], .016); } }); for (let i = 0; i < 3; i++) if (i * .055 < w - .06) haken(c - w / 2 + .035 + i * .055, .325, [F.rot, F.creme, F.gelb][i], i === 1 ? 0 : 2); bord(c, .5, w * .8, .07, K.holz, y => { stapelTeller(c - w * .2, y); krug(c + w * .05, y, .036, .055, F.ton); blumen(c + w * .27, y, .036, .8, 2, K.dach); }); pfanne(x + .055, .33, .032, F.kupfer); }); } },
     tisch: { w: .46, max: .62, d: .26, pl: (s, b) => [{ id: 'tisch', x: -s * (b > .58 ? .21 : .155), z: .145, y: .072, f: [s, 0], pose: 'sitzen', text: eins(['frühstückt', 'trinkt Kakao', 'isst Honigbrot'], 33), ding: z01(33) < .5 ? 'brot' : 'becher' }], bau(b, s) {
-      const x = b > .58 ? 0 : s * .062, z = .145; dreh(x, 0, z, [[.05, 0], [.045, .01], [.014, .02], [.012, .1]], F.nuss, 10); dreh(x, .1, z, [[0, 0], [.098, 0], [.104, .008], [.1, .018], [0, .018]], K.holz, 20); dreh(x, .1184, z, [[.078, 0], [.076, .0012], [0, .0012]], F.creme, 8); dreh(x, .1196, z, [[.055, 0], [0, .0004]], K.dach, 8);
+      const x = b > .58 ? 0 : s * .062, z = .145; dreh(x, 0, z, [[.05, 0], [.045, .01], [.014, .02], [.012, .1]], F.nuss, 10); dreh(x, .1, z, [[0, 0], [.098, 0], [.104, .008], [.1, .018], [0, .018]], K.holz, 20); dreh(x, .1184, z, [[.078, 0], [.076, .0012], [0, .0012]], F.creme, 8); dreh(x, .1201, z, [[.055, 0], [0, .0001]], K.dach, 8);
       teller(x - s * .05, .1202, z + .015, .026); brot(x - s * .05, .124, z + .015, .62, .5); kanne(x + .012, .12, z - .045, V.lerp(K.wand, F.weiss, .2), .95, 1); tasse(x + s * .05, .1195, z + .03, F.gelb, .015); tasse(x - s * .01, .1195, z + .058, F.tuerkis, .015); if (z01(34) < .6) blumen(x + s * .055, .1195, z - .035, .65, 3, F.creme); else kerze(x + s * .055, .1195, z - .03);
       hocker(-s * (b > .58 ? .21 : .155), .145, .07); if (b > .58) hocker(s * .2, .145, .07); } },
     lesen: { w: .36, max: .52, d: .29, pl: (s, b) => [{ id: 'lesen', x: b > .46 ? -s * .06 : 0, z: .185, y: .08, f: [0, 1], pose: 'sitzen', text: eins(['liest Mondsagen', 'schmökert', 'liest ein Abenteuer'], 35), ding: 'buch' }], bau(b, s) {
@@ -373,10 +379,10 @@
   /** must: Pflichtmöbel (die letzten dürfen in winzigen Zellen fehlen), gern: Zugaben, kd: Türwand */
   function packen(W, must, gern, kd, zufall) {
     const irgend = W.some(w => w.fen), rect = (k, x, w, d, it) => ({ k, x, w, d, it });
-    const eck = r => { const f = W[r.k], a = r.x - r.w / 2, b = r.x + r.w / 2, P = (x, z) => [f.o[0] + f.X[0] * x + f.Z[0] * z, f.o[1] + f.X[1] * x + f.Z[1] * z]; return [P(a, 0), P(b, 0), P(b, r.d), P(a, r.d)]; };
+    const eck = r => { const f = W[r.k], a = r.x - r.w / 2, b = r.x + r.w / 2, P = (x, z) => [f.o[0] + f.X[0] * x + f.Z[0] * z, f.o[1] + f.X[1] * x + f.Z[1] * z]; const m = P(r.x, r.d / 2); r.mx = m[0]; r.my = m[1]; r.um = Math.hypot(r.w, r.d) / 2; return [P(a, 0), P(b, 0), P(b, r.d), P(a, r.d)]; }; // mx, my, um: Umkreis für schnelle Absagen
     const abstand = (r, px, pz) => { const f = W[r.k], u = px - f.o[0], v = pz - f.o[1], x = u * f.X[0] + v * f.X[1] - r.x, z = u * f.Z[0] + v * f.Z[1], dx = Math.abs(x) - r.w / 2, dz = z > r.d ? z - r.d : -z; return dx > 0 ? dz > 0 ? Math.hypot(dx, dz) : dx : dz > 0 ? dz : 0; }, dist = (r, p) => abstand(r, p[0], p[1]);
     const tief = (a, b) => { // wie weit zwei Möbel ineinanderstehen
-      let o = 9; for (const f of [W[a.k], W[b.k]]) for (const n of [f.X, f.Z]) { let a0 = 9, a1 = -9, b0 = 9, b1 = -9; for (const p of a.e) { const t = p[0] * n[0] + p[1] * n[1]; if (t < a0) a0 = t; if (t > a1) a1 = t; } for (const p of b.e) { const t = p[0] * n[0] + p[1] * n[1]; if (t < b0) b0 = t; if (t > b1) b1 = t; } o = Math.min(o, a1 - b0, b1 - a0); if (o <= 0) return 0; } return o; };
+      if ((a.mx - b.mx) ** 2 + (a.my - b.my) ** 2 > (a.um + b.um) ** 2) return 0; let o = 9; for (const f of [W[a.k], W[b.k]]) for (const n of [f.X, f.Z]) { let a0 = 9, a1 = -9, b0 = 9, b1 = -9; for (const p of a.e) { const t = p[0] * n[0] + p[1] * n[1]; if (t < a0) a0 = t; if (t > a1) a1 = t; } for (const p of b.e) { const t = p[0] * n[0] + p[1] * n[1]; if (t < b0) b0 = t; if (t > b1) b1 = t; } o = Math.min(o, a1 - b0, b1 - a0); if (o <= 0) return 0; } return o; };
     /** Abstand zur nächsten Wand, negativ heißt draußen */
     const wandab = p => { let o = 9; for (const f of W) o = Math.min(o, (p[0] - f.o[0]) * f.Z[0] + (p[1] - f.o[1]) * f.Z[1]); return o; }, raus = p => Math.max(0, -wandab(p));
     const ort = (r, q) => { const f = W[r.k], x = r.x + q.x * r.s, z = q.z !== undefined ? q.z * r.s : r.d + .125; return [f.o[0] + f.X[0] * x + f.Z[0] * z, f.o[1] + f.X[1] * x + f.Z[1] * z]; };
@@ -386,13 +392,17 @@
     /** Mängel eines Standplatzes: zu nah an fremden Möbeln, an der Wand, an anderen, oder der Weg von der Mitte streift etwas */
     const platzmangel = (q, R, plz) => {
       let p = 0; const L = Math.hypot(...q.p), eigen = sitzt(q), b = eigen && q.pose !== 'liegen' ? ruecken(q) : null, w = wandab(q.p); if (q.pose !== 'liegen' && w < .12) p += 1 + (.12 - w) * 40;
-      for (const r of R) { if (r !== q.r) { const t = dist(r, q.p); if (t < .118) p += 1.2 + (.118 - t) * 40; if (b) { const u = dist(r, b); if (u < .055) p += 1 + (.055 - u) * 30; } } if (r !== q.r || !eigen) for (let t = .2; t < L - .1; t += .11) { const u = abstand(r, q.p[0] * t / L, q.p[1] * t / L); if (u < .098) p += .8 + (.098 - u) * 25; } }
+      for (const r of R) {
+        const t0 = L ? clamp((r.mx * q.p[0] + r.my * q.p[1]) / (L * L)) : 0; if ((r.mx - q.p[0] * t0) ** 2 + (r.my - q.p[1] * t0) ** 2 > (r.um + .23) ** 2) continue; // weit weg von Weg, Platz und Rücken
+        if (r !== q.r) { const t = dist(r, q.p); if (t < .118) p += 1.2 + (.118 - t) * 40; if (b) { const u = dist(r, b); if (u < .055) p += 1 + (.055 - u) * 30; } } if (r !== q.r || !eigen) for (let t = .2; t < L - .1; t += .11) { const u = abstand(r, q.p[0] * t / L, q.p[1] * t / L); if (u < .098) p += .8 + (.098 - u) * 25; }
+      }
       for (const o of plz) if (o !== q) {
         const t = Math.hypot(o.p[0] - q.p[0], o.p[1] - q.p[1]); if (t < .22 && o.r !== q.r) p += .5 + (.22 - t) * 12;
         if (o.p[0] * q.p[0] + o.p[1] * q.p[1] > .8 * L * Math.hypot(...o.p)) for (const e of [.3, .5, .7]) for (const r of R) if (!(r === q.r && eigen) && !(r === o.r && sitzt(o))) { const u = abstand(r, mix(q.p[0], o.p[0], e), mix(q.p[1], o.p[1], e)); if (u < .085) p += .2 + (.085 - u) * 12; } // Nachbarn gehen direkt, nicht über die Mitte
       } return p;
     };
-    const lege = (wahl, gr) => { // Breiten bis zum Höchstmaß wachsen lassen, Rest als Lücken
+    const PL = new Map(), plaetzeVon = r => { const k = r.it + r.seite + Math.round(r.w / r.s * 60); let l = PL.get(k); if (!l) PL.set(k, l = MOEBEL[r.it].pl(r.seite, r.w / r.s)); return l; };
+    const lege = (wahl, gr, soll = -1e9) => { // Breiten bis zum Höchstmaß wachsen lassen, Rest als Lücken. Was soll nicht mehr erreichen kann, wird früh verworfen (null)
       const R = [], plz = []; let glas = 0, m = 0, ri = 9;
       for (let k = 0; k < wahl.length; k++) {
         const l = wahl[k]; if (!l.length) { if (W[k].fen) glas++; continue; } const g1 = q => q.n === 'tuer' ? 1 : gr, w = l.map(q => MOEBEL[q.n].w * g1(q)); let sum = 0; for (const x of w) sum += x; let frei = W[k].W - sum;
@@ -400,13 +410,13 @@
         const g = Math.max(0, W[k].W - sum) / l.length; let x = -(sum + g * l.length) / 2 + g / 2; if (sum > W[k].W + .02) m += 2 + (sum - W[k].W) * 40;
         l.forEach((q, i) => { const it = MOEBEL[q.n], r = rect(k, x + w[i] / 2, w[i], it.d * g1(q), q.n); r.s = g1(q); r.seite = q.s; r.e = eck(r); R.push(r); x += w[i] + g; if (it.fen && irgend && !W[k].fen) m += 6; if (it.hoch && W[k].fen && q.n !== 'tuer') glas -= .3; }); if (W[k].fen && l.some(q => !MOEBEL[q.n].hoch)) glas++;
       }
-      for (const r of R) if (MOEBEL[r.it].pl) for (const q of MOEBEL[r.it].pl(r.seite, r.w / r.s)) plz.push({ ...q, r, p: ort(r, q) });
       for (let i = 0; i < R.length; i++) { const a = R[i]; for (let j = i + 1; j < R.length; j++) if (a.k !== R[j].k) { const t = tief(a, R[j]); if (t > .004) m += 2 + t * 60; } for (const q of a.e) { const t = raus(q); if (t > .012) m += 1 + t * 60; } if (a.it !== 'tuer') ri = Math.min(ri, abstand(a, 0, 0) - (MOEBEL[a.it].hoch ? .06 : 0)); }
-      for (const q of plz) m += platzmangel(q, R, plz); if (ri < .24) m += (.24 - ri) * 20;
-      return { R, plz, gr, m, p: Math.min(.5, ri - .08) * 7 + Math.min(glas, 3) * .5 + R.length * .4 - m * 3 };
+      if (ri < .24) m += (.24 - ri) * 20; const gut = Math.min(.5, ri - .08) * 7 + Math.min(glas, 3) * .5 + R.length * .4; if (gut - m * 3 < soll) return null;
+      for (const r of R) if (MOEBEL[r.it].pl) for (const q of plaetzeVon(r)) plz.push({ ...q, r, p: ort(r, q) });
+      for (const q of plz) { m += platzmangel(q, R, plz); if (gut - m * 3 < soll) return null; } return { R, plz, gr, m, p: gut - m * 3 };
     };
     let best = null; const pflicht = must.filter(n => n !== 'fenster' || irgend), los = (l, ohne) => l.slice(0, Math.max(3, l.length - ohne));
-    for (const [gr, ohne, dazu, runden] of [[1, 0, 9, 90], [1, 0, 1, 60], [.94, 0, 0, 90], [.88, 0, 0, 70], [.88, 1, 0, 70], [.82, 1, 0, 60], [.82, 2, 0, 60], [.76, 2, 0, 60]]) {
+    for (const [gr, ohne, dazu, runden] of [[1, 0, 9, 80], [1, 0, 1, 50], [.94, 0, 0, 60], [.88, 0, 0, 50], [.88, 1, 0, 50], [.82, 2, 0, 50], [.76, 2, 0, 50]]) {
       const liste = [...los(pflicht, ohne), ...gern.slice(0, dazu)]; let hier = null;
       for (let v = 0; v < 2; v++) {
         /* Anfang: Breites zuerst, jeweils an die Wand mit dem meisten Platz */
@@ -421,7 +431,7 @@
           const neu = wahl.map(l => l.slice()), z = zufall(), k = Math.floor(zufall() * W.length), a = neu[k]; if (!a.length) continue; const j = Math.floor(zufall() * a.length), q = a[j];
           if (z < .25) a[j] = { n: q.n, s: -q.s }; else if (z < .7) { if (q.n === 'tuer') continue; a.splice(j, 1); const t = Math.floor(zufall() * W.length); neu[t].splice(Math.floor(zufall() * (neu[t].length + 1)), 0, q); }
           else { const t = Math.floor(zufall() * W.length), b = neu[t], u = Math.floor(zufall() * b.length); if (!b.length || (t !== k && (q.n === 'tuer' || b[u].n === 'tuer'))) continue; a[j] = b[u]; b[u] = q; }
-          const n = lege(neu, gr); if (n.p >= ist.p) { ist = n; wahl = neu; }
+          const n = lege(neu, gr, ist.p); if (n) { ist = n; wahl = neu; }
         }
         if (!hier || ist.p > hier.p) hier = ist; if (hier.m === 0) break;
       }
@@ -450,7 +460,7 @@
       if (-X[1] * Z[0] + X[0] * Z[1] < 0) { X = [-X[0], -X[1]];[li, re, tl, tr] = [re, li, tr, tl]; } const aus = -((t[0] - o[0]) * Z[0] + (t[1] - o[1]) * Z[1]), neig = Math.atan2(aus, HOCH);
       return { k, s, o, X, Z, W: w, ab: -(o[0] * Z[0] + o[1] * Z[1]), neig, li, re, tl, tr, pres: A0.pres[k], fen: k !== tuer && !A0.pres[k] && !C.blocked(c, k, l) };
     });
-    const z = rng(Math.floor(C.rnd(c, 71, T.length) * 1e9)), stil = STIL[C.hue(c, l) & 7], zug = z01(60) < .5 ? 0 : 1, gern = T === 'wohnung' ? [stil.hobby[zug], stil.ruhe[z01(61) < .5 ? 0 : 1]] : D.gern || [], pk = packen(W, D.must, gern, tuer, z), { R, plz } = pk;
+    const z = rng(Math.floor(C.rnd(c, 71, T.length) * 1e9)), stil = STIL[C.hue(c, l) & 7], zug = z01(60) < .5 ? 0 : 1, gern = T === 'wohnung' ? [stil.hobby[zug], stil.ruhe[z01(61) < .5 ? 0 : 1]].sort(() => z01(64) - .5) : D.gern || [], pk = packen(W, D.must, gern, tuer, z), { R, plz } = pk;
     /* Türplatz und Wände für Fenster: X läuft bei allen Rahmen gegen den Umlauf, das ist hier gleichgültig */
     const mitte = Math.min(...R.filter(q => q.it !== 'tuer').map(q => pk.dist(q, [0, 0]))), lage = new Map(), zahl = f => lage.get(f) ?? lage.set(f, C.rnd(c, 31 + f.length, f.charCodeAt(1) + f.charCodeAt(2) * 7)).get(f);
     const passt = q => {
@@ -485,7 +495,7 @@
     }
 
     /** moebel: welche Eckpunkte des Netzes zu welchem Stück gehören */
-    const moebel = [], stueck = (it, f) => { const von = m.v.length / 13; f(); moebel.push({ it, von, bis: m.v.length / 13 }); };
+    const moebel = [], stueck = (it, f) => { const von = m.zahl; f(); moebel.push({ it, von, bis: m.zahl }); };
     /* Wände: innen hell, außen als Schattenwerfer */
     const wf = y => tone(K.wand, .9 + .1 * smooth(0, .5, y)), af = () => pal.wall, sockel = D.glas ? F.stein : V.lerp(K.leiste, K.holz, .25), SH = D.glas ? .1 : .13;
     const seg = (pu, po, yu, yo, s, sig, cu, co, mat = 0) => { // glatte Eckstücke
@@ -558,7 +568,7 @@
     }
 
     /* Möbel */
-    for (const q of R) { const w = W[q.k], it = MOEBEL[q.it]; if (q.extra && !it.pl && m.v.length > 13 * 46000) continue; stueck(q.it, () => rahmen(w, () => { m.push([q.x, 0, .004], ...EIN, q.s); it.bau(q.w / q.s, q.seite); m.pop(); })); }
+    for (const q of R) { const w = W[q.k], it = MOEBEL[q.it]; if (q.extra && !it.pl && m.zahl > 46000) continue; stueck(q.it, () => rahmen(w, () => { m.push([q.x, 0, .004], ...EIN, q.s); it.bau(q.w / q.s, q.seite); m.pop(); })); }
 
     /* Fenster, Gardinen, Bilder */
     const gf = eins([F.creme, V.lerp(K.dach, F.creme, .45), V.lerp(F.rosa, F.creme, .3), V.lerp(F.gelb, F.creme, .3)], 7), nf = { n: 0 };
@@ -571,13 +581,15 @@
           else { const col = [F.tuerkis, F.rosa, F.gelb][i % 3]; dreh(bx, yb, .008, [[.011, 0], [.0135, .01], [.011, .024], [0, .031]], col, 8); for (const e of [-1, 1]) { kug(bx + e * .0045, yb + .021, .0185, .0022, F.schwarz); kug(bx + e * .005, yb + .036, .008, .0055, F.blatt, 0, { sy: .5 }); } } } // Mooslingfigürchen
         if (D.gardine) { const top = q.y + q.h + .035, half = q.w / 2 + .035, W1 = .055; stab([mx - half - .03, top, .028], [mx + half + .03, top, .028], .004, F.messing, M.METAL); for (const s of [-1, 1]) { kug(mx + s * (half + .032), top, .028, .008, F.messing, M.METAL); const x0 = mx + s * (half + .022), NN = 7, L = top - q.y + .012, pt = (t, y) => { const e = y < .62 ? .5 + .5 * (1 - y / .62) ** 1.6 : .5 + .22 * ((y - .62) / .38); return [x0 - s * W1 * 1.5 * t * e, top - L * y, .026 + Math.sin(t * 22) * .006]; }; for (let j = 0; j < NN; j++) for (const [y0, y1] of [[0, .3], [.3, .62], [.62, 1]]) { const a = pt(j / NN, y0), b = pt((j + 1) / NN, y0), d = pt((j + 1) / NN, y1), e = pt(j / NN, y1), v = V.norm([-(b[2] - a[2]) * Math.sign(b[0] - a[0]), 0, Math.abs(b[0] - a[0])]), col = tone(gf, .94 + (j % 2) * .06); m.quad(a, b, d, e, v, col); } const h = pt(.5, .62); m.box([h[0], h[1], .028], [W1 * .85, .012, .02], F.messing, 0, .004); } }
       }
-      for (const [a, b] of w.leer) { const len = b - a, x = (a + b) / 2, v = Math.floor(C.rnd(c, w.k, 77) * 10); if (len < .12) continue; if (len > .34) { bild(x - len * .22, .45, .14, .15, v); bild(x + len * .05, .5, .09, .09, v + 3); if (v % 2) uhr(x + len * .3, .46, .05); else bord(x + len * .3, .42, .1, .055, K.holz, y => { blumen(x + len * .3 - .022, y, .028, .6, v); tasse(x + len * .3 + .026, y, .028, F.gelb, .013); }); } else if (v === 0) uhr(x, .47, Math.min(.055, len * .3)); else bild(x, .47, Math.min(.12, len * .65), .13, v); }
+      for (const [a, b] of w.leer) { const len = b - a, x = (a + b) / 2, v = Math.floor(C.rnd(c, w.k, 77) * 10); if (len < .12) continue; if (len > .34) { // Bilder und Bord nebeneinander, nie übereinander
+          const breit = len > .48, g = (len - (breit ? .33 : .24)) / (breit ? 4 : 3), x1 = a + g + .07, x2 = x1 + .07 + g + .045, x3 = b - g - .05; bild(x1, .45, .14, .15, v); if (breit) bild(x2, .5, .09, .09, v + 3);
+          if (v % 2) uhr(x3, .46, .05); else bord(x3, .42, .1, .055, K.holz, y => { blumen(x3 - .022, y, .028, .6, v); tasse(x3 + .026, y, .028, F.gelb, .013); }); } else if (v === 0) uhr(x, .47, Math.min(.055, len * .3)); else bild(x, .47, Math.min(.12, len * .65), .13, v); }
       const h = R.find(q => q.k === w.k && q.it === 'tuer'); if (h) { const pl = [[-1, h.x - .2 + w.W / 2], [1, w.W / 2 - h.x - .2]].filter(([s, f]) => f > .055 && !R.some(o => o !== h && o.k === w.k && Math.abs(o.x - h.x - s * .25) < o.w / 2 + .03)); for (const [s, f] of pl) for (let i = 0; i < Math.min(2, Math.floor(f / .055)); i++) haken(h.x + s * (.225 + i * .055), .3, [K.dach, F.gelb, F.rot, F.tuerkis][(i + s + 1) % 4], (i + (s > 0 ? 1 : 0)) % 2); if (z01(8) < .5) { bild(h.x, .64, .12, .08, 3); } else { m.push([h.x, .6, .008], ...EIN); m.push([0, 0, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0]); m.torus(.035, .009, F.blatt2, 0, 14, 5); m.pop(); for (let i = 0; i < 7; i++) kug(Math.cos(i * .9) * .035, Math.sin(i * .9) * .035, .008, .007, i % 2 ? F.rot : F.creme, 0, { seg: 5, rings: 3 }); m.pop(); } }
-      if (D.wimpel) wimpel(-w.W / 2 - .02, w.W / 2 + .02, .83, .012, Math.max(4, Math.round(w.W / .085)));
+      if (D.wimpel) wimpel(-w.W / 2 - .02, w.W / 2 + .02, .83, .016, Math.max(4, Math.round(w.W / .085)));
       if (D.sterne) for (let i = 0; i < 9; i++) { const x = (hash(i, w.k, 5) - .5) * w.W, y = .66 + hash(i, w.k, 6) * .16; m.push([x, y, .003], ...EIN); m.plate(Array.from({ length: 10 }, (_, j) => { const a = Math.PI / 2 + j * Math.PI / 5, q = (j % 2 ? .45 : 1) * (.007 + hash(i, 9) * .008); return [Math.cos(a) * q, Math.sin(a) * q]; }), 0, .001, F.gelb, M.GLOW); m.pop(); }
     })));
     /* Ecken */
-    if (D.ecke) for (let k = 0; k < n; k++) { if (m.v.length > 13 * 66000) break; const i = A0.first[k] + (A0.free[k] ? 2 : 0), p = I0[i], L = Math.hypot(...p), d = [-p[0] / L, -p[1] / L], x = [p[0] + d[0] * .085, p[1] + d[1] * .085]; if (R.some(q => pk.dist(q, x) < .062) || plz.some(q => Math.hypot(q.p[0] - x[0], q.p[1] - x[1]) < .165)) continue; K.neig = 0; m.push([x[0], BODEN, x[1]], [d[1], 0, -d[0]], up, [d[0], 0, d[1]]); const e1 = D.ecke[(k + Math.floor(z01(9) * 4)) % D.ecke.length]; stueck('ecke ' + e1, ECKE[e1]); m.pop(); if (D.ampeln || (T === 'wohnung' && k % 3 === 0)) stueck('ampel', () => ampel(p[0] + d[0] * .12, DECKE, p[1] + d[1] * .12, k)); }
+    if (D.ecke) for (let k = 0; k < n; k++) { if (m.zahl > 66000) break; const i = A0.first[k] + (A0.free[k] ? 2 : 0), p = I0[i], L = Math.hypot(...p), d = [-p[0] / L, -p[1] / L], x = [p[0] + d[0] * .085, p[1] + d[1] * .085]; if (R.some(q => pk.dist(q, x) < .062) || plz.some(q => Math.hypot(q.p[0] - x[0], q.p[1] - x[1]) < .165)) continue; K.neig = 0; m.push([x[0], BODEN, x[1]], [d[1], 0, -d[0]], up, [d[0], 0, d[1]]); const e1 = D.ecke[(k + Math.floor(z01(9) * 4)) % D.ecke.length]; stueck('ecke ' + e1, ECKE[e1]); m.pop(); if (D.ampeln || (T === 'wohnung' && k % 3 === 0)) stueck('ampel', () => ampel(p[0] + d[0] * .12, DECKE, p[1] + d[1] * .12, k)); }
 
     /* Hängelampe, dazu Lichterkette oder Lampions */
     const ly = .7; stab([0, ly + .05, 0], [0, offenOben ? .975 : DECKE, 0], .003, F.schwarz, 0, .003, 5); const la = Math.floor(z01(10) * 5); m.ball([0, ly, 0], .026, F.warm, M.LAMP, { seg: 10, rings: 7 });
@@ -592,6 +604,6 @@
     const wo = q => { const w = W[q.r.k], f = q.f || [0, -1]; return { x: q.p[0], z: q.p[1], f: q.blick || [w.X[0] * f[0] + w.Z[0] * f[1], w.X[1] * f[0] + w.Z[1] * f[1]] }; }, plaetze = [], T0 = plz.find(q => q.id === 'tuer');
     for (const q of plz) if (q !== T0) { const e = wo(q); plaetze.push({ id: q.id, it: q.r.it, x: e.x, y: BODEN + (q.y || 0) * q.r.s, z: e.z, f: e.f, pose: q.pose, text: q.text, ding: inHand(q.ding), sek: q.sek || 7 + Math.floor(hash(c, q.id.length, q.id.charCodeAt(0)) * 7) }); }
     if (T === 'wohnung' && !plaetze.some(q => q.id === 'pflanze')) { const f = plaetze.find(q => q.id === 'fenster'); if (f) plaetze.push({ ...f, id: 'pflanze', pose: 'arbeiten', text: f.text === 'betrachtet die Bilder' ? 'gießt den Blumentopf' : 'gießt die Fensterblumen', ding: 'kanne', sek: 8 }); }
-    const erg = { mesh: m, ri: r1, boden: BODEN, lampe: [0, ly, 0], tuer: wo(T0), plaetze, art: T, wert: pk.wert, mass: pk.gr, umriss: I0, moebel }; m = K = null; return erg;
+    const erg = { mesh: m.fertig(), ri: r1, boden: BODEN, lampe: [0, ly, 0], tuer: wo(T0), plaetze, art: T, wert: pk.wert, mass: pk.gr, umriss: I0, moebel }; m = K = null; return erg;
   };
 })();
