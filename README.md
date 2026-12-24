@@ -69,6 +69,7 @@ Jeder Push auf `main` wird automatisch geprüft und danach über GitHub Pages ve
 | `js/kombi.js` | Haustypen, Wuchs, Mischungen und Nachbarschaft |
 | `js/renderer.js` | WebGL-2-Renderer und Shader |
 | `js/life.js` | Bewegung der Mooslinge, Mondbahn, Tiere, Wolken, Funken |
+| `js/bewegung.js` | Federn für weiche Bewegung, Begegnungen, Bänke |
 | `js/alltag.js` | Tagesablauf, Wegfindung, Fährverkehr, Buchhaltung über alle Monde |
 | `js/begleiten.js` | Begleitkamera, Selbststeuern, Anzeige |
 | `js/hafen.js` | Raumhafen, Fähre, Kabine, Handdinge |
