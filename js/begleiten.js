@@ -46,7 +46,7 @@ SM.Begleitung = class {
   zieh(dx, dy) { this.ruhe = 0; if (this.steuern && this.m.frei && this.m.wo === 'draussen') this.v = V.rot(this.v, V.norm(this.m.frei.d), -dx * .005); else this.yaw -= dx * .005; this.pitch = clamp(this.pitch - dy * .004, -1.1, 1.1); if (this.sicht === 'ich' && !this.steuern) this.yaw = clamp(this.yaw, -2.7, 2.7); }
   zoom(d) { if (this.sicht === 'ich') { if (d > 8) this.blickwechsel(); return; } this.weit = clamp(this.weit * Math.exp(d * .0016), .6, 4.5); if (this.kino) { this.ruhe = 0; this.kino.weit = this.weit; } }
   taste(k) {
-    if (k === 'escape') { if (!this.$('#ziele').hidden) this.$('#ziele').hidden = true; else this.stop(); } else if (k === 'v') this.blickwechsel(); else if (k === 'enter' || k === 'f') this.uebernehmen(!this.steuern); else if (k === 't') this.schneller(); else if (k === 'k') this.kinoAn(!this.kino); else if (k === 'n') this.naechster(1); else if (k === 'e') this.tu(); else if (k === ' ' && this.steuern) this.huepf(); else if (k === 'm') this.api.leute(); else return false; return true;
+    if (k === 'escape') { if (!this.$('#ziele').hidden) this.zieleZu(); else this.stop(); } else if (k === 'v') this.blickwechsel(); else if (k === 'enter' || k === 'f') this.uebernehmen(!this.steuern); else if (k === 't') this.schneller(); else if (k === 'k') this.kinoAn(!this.kino); else if (k === 'n') this.naechster(1); else if (k === 'e') this.tu(); else if (k === ' ' && this.steuern) this.huepf(); else if (k === 'm') this.api.leute(); else return false; return true;
   }
   huepf() { const m = this.m; if (m.wo === 'drin' && m.r) { if (!m.r.hoch) { m.r.hoch = .001; m.r.vy = .85; } } else if (m.frei && !m.frei.luft) { m.frei.luft = .001; m.frei.vy = 1.5; } }
   richtung() { const k = (a, b) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0); let x = k('d', 'arrowright') - k('a', 'arrowleft') + this.stick[0], y = k('w', 'arrowup') - k('s', 'arrowdown') + this.stick[1]; const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
@@ -56,7 +56,7 @@ SM.Begleitung = class {
     const m = this.m, L = this.L; if (an === this.steuern) return; this.steuern = an; this.yaw = 0; if (an) { this.kinoAn(false); this.api.entdeckt('steuern'); this.greifZu(); } else if (m.frei) {
       const f = m.frei; m.frei = null; const h = m.h; if (m.wo === 'drin') { const zuhaus = m.c === m.orte[L.slot + 'heim']; m.phase = !zuhaus ? 'arbeit' : h >= 22.5 || h < 6 ? 'schlaf' : h > 14 ? 'abend' : 'morgen'; m.tp = 0; if (m.r) Object.assign(m.r, { q: null, tu: false, neu: false, hoch: 0, liegt: false, innen: 0 }); }
       else { const c = L.ok(f.c) ? f.c : [...L.p.cells[f.c].nb].find(q => L.ok(q)); if (c === undefined) L.stranden(m); else { Object.assign(m, { from: c, to: c, last: c, t: 1, wait: 0 }); L.phase(m, h > 6 && h < 16 ? 'hin' : h < 19 && h >= 16 ? 'zurueck' : 'heim'); L.spur(m, [m.pos, L.punkt(m, c)], () => { }); } }
-    } this.$('#ziele').hidden = true; this.knoepfe();
+    } this.zieleZu(); this.knoepfe();
   }
   /** Übernimmt, sobald es geht: nicht mitten in der Tür oder im Flug */
   greifZu() {
@@ -97,9 +97,11 @@ SM.Begleitung = class {
     if (t) { const C = L.c, wer = L.folk.find(x => x !== m && x.orte[L.slot + 'heim'] === t.c), eigen = m.orte[L.slot + 'heim'] === t.c, arbeit = m.orte[L.slot + 'job'] === t.c, haus = C.kindAt(t.c, C.base(t.c)) === HAUS; return { text: eigen ? 'Nach Hause gehen' : arbeit || !haus ? `${SM.beruf(C, t.c).ort} betreten` : wer ? `Bei ${wer.name} vorbeischauen` : 'Haus betreten', tu: () => { m.frei = null; L.spur(m, [m.pos, L.tuerPunkt(t)], () => { L.phase(m, arbeit || !haus ? 'arbeit' : eigen ? 'heim' : 'bummel'); m.wo = 'drin'; m.c = t.c; m.r = null; L.raumAuf(t.c, haus && !arbeit ? 'wohnung' : SM.beruf(C, t.c).id); if (!L.raum) { L.heraus(m); return; } m.r = { x: L.raum.tuer.x, z: L.raum.tuer.z, f: [...L.raum.tuer.f], tu: false, t: 0, i: 0, q: null }; m.frei = { innen: true }; }); m.spur.haus = t.c; } }; }
     const g = L.folk.find(x => x !== m && x.wo === 'draussen' && x.pos && nah(x.pos) < .55); return g ? { text: `${g.name} grüßen`, tu: () => { L.greet(g); this.G.audio.squeak(); this.api.sag(g); } } : null;
   }
+  /** Schließt die Reiseziele; der Fokus geht nicht verloren */
+  zieleZu() { const z = this.$('#ziele'); if (z.hidden) return; if (z.contains(document.activeElement)) this.$('#view').focus({ preventScroll: true }); z.hidden = true; }
   tu() { const a = this.aktion(); if (a) a.tu(); }
   reiseziele(h) {
-    const L = this.L, box = this.$('#ziele'), K = L.K; this.zielHafen = h.c; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { box.hidden = true; const m = this.m, h = this.L.ports.find(x => x.c === this.zielHafen); if (!m?.frei?.d || !h) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.anstellen(m, h, [m.pos]); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
+    const L = this.L, box = this.$('#ziele'), K = L.K; this.zielHafen = h.c; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { this.zieleZu(); const m = this.m, h = this.L.ports.find(x => x.c === this.zielHafen); if (!m?.frei?.d || !h) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.anstellen(m, h, [m.pos]); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
   }
 
   /* ---------- Kamera ---------- */
@@ -198,7 +200,7 @@ SM.Begleitung = class {
   }
   anzeige() {
     const m = this.m, L = this.L, s = (id, t) => { if (this.text[id] !== t) { this.text[id] = t; this.$(id).textContent = t; } }, min = Math.floor(m.h * 12) * 5; s('#pov-uhr', `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`);
-    const a = this.aktion(); s('#pov-tut', this.steuern ? m.frei ? 'hört auf dich' : m.wo === 'schiff' || m.wartet || m.phase === 'reise' ? L.tut(m) : 'gleich übernimmst du' : L.tut(m)); s('#pov-tun-text', a?.text || ''); const b = this.$('#pov-tun'); if (b.hidden === !!a) b.hidden = !a; { const z = this.$('#ziele'); if (!z.hidden && a?.hafen !== this.zielHafen) z.hidden = true; }
+    const a = this.aktion(); s('#pov-tut', this.steuern ? m.frei ? 'hört auf dich' : m.wo === 'schiff' || m.wartet || m.phase === 'reise' ? L.tut(m) : 'gleich übernimmst du' : L.tut(m)); s('#pov-tun-text', a?.text || ''); const b = this.$('#pov-tun'); if (b.hidden === !!a) b.hidden = !a; if (a?.hafen !== this.zielHafen) this.zieleZu();
     if (m.wo === 'drin' && L.raum && L.raum.art === 'wohnung' && !this.warZuhause) { this.warZuhause = true; this.api.entdeckt('zuhause'); } if (m.phase === 'schlaf' && m.r?.tu && !this.warSchlaf) { this.warSchlaf = true; this.api.entdeckt('feierabend'); }
   }
 };
