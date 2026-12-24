@@ -321,7 +321,7 @@
   }
   /** Geht in einem Bild etwas schief, läuft das Spiel trotzdem weiter. Beim ersten Mal nur melden, bei Wiederholung das Begleiten beenden und den Mond frisch laden. */
   let fehler = 0; function retten(e) {
-    console.error(e); if (++fehler !== 3) return; K.springt = false; try { begleitung.stop(true); } catch (x) { console.error(x); begleitung.m = null; G.folge = G.blick = K.folge = null; document.body.classList.remove('folgt', 'steuert', 'ruhig'); $('#pov').hidden = true; }
+    console.error(e); if (++fehler !== 3 && !G.life?.tot) return; /* scheitert ein Mondwechsel, steht der alte Mond schon still: sofort neu laden */ K.springt = false; try { begleitung.stop(true); } catch (x) { console.error(x); begleitung.m = null; G.folge = G.blick = K.folge = null; document.body.classList.remove('folgt', 'steuert', 'ruhig'); $('#pov').hidden = true; }
     try { load(G.colony, G.slot); show('Kurz gestolpert', 'Es geht weiter'); } catch (x) { console.error(x); }
   }
   /** Nachbarplaneten; nach dem Begleiten gleiten sie an ihren Platz */
