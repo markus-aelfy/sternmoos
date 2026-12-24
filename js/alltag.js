@@ -240,5 +240,5 @@ Object.assign(SM.Life.prototype, {
   },
 });
 
-SM.DISCOVERIES.push(['Reisen', [['hafen', 'Raumhafen', 'Bau ein Terminal für die Fähren.'], ['hafensee', 'Wasserhafen', 'Ein Raumhafen auf dem See.'], ['pendler', 'Pendler', 'Jemand fliegt zur Arbeit auf einen anderen Mond.'], ['begleiter', 'Wegbegleiter', 'Begleite einen Moosling durch seinen Tag.'], ['flug', 'Guten Flug', 'Flieg in der Fähre mit.'], ['zuhause', 'Zu Gast', 'Sieh dir eine Wohnung von innen an.'], ['feierabend', 'Ein ganzer Tag', 'Bleib dabei, bis jemand einschläft.'], ['steuern', 'In kleinen Schuhen', 'Übernimm selbst die Steuerung.']]]);
+SM.DISCOVERIES.push(['Reisen', [['hafen', 'Raumhafen', 'Bau ein Terminal für die Fähren.'], ['hafensee', 'Wasserhafen', 'Ein Raumhafen auf dem See.'], ['pendler', 'Pendler', 'Jemand fliegt zur Arbeit auf einen anderen Mond.'], ['begleiter', 'Wegbegleiter', 'Begleite einen Moosling durch seinen Tag.'], ['flug', 'Guten Flug', 'Flieg in der Fähre mit.'], ['sternenwal', 'Sternenwal', 'Begegne unterwegs zwischen den Monden einem Wal.'], ['zuhause', 'Zu Gast', 'Sieh dir eine Wohnung von innen an.'], ['feierabend', 'Ein ganzer Tag', 'Bleib dabei, bis jemand einschläft.'], ['steuern', 'In kleinen Schuhen', 'Übernimm selbst die Steuerung.']]]);
 SM.ALL_FINDS = SM.DISCOVERIES.flatMap(g => g[1]);

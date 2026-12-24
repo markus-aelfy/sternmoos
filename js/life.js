@@ -41,7 +41,7 @@ SM.Life = class {
     }
     for (const d of this.ducks || []) { const a = d.a + time * d.v, o = this.p.cells[d.c], n = this.p.dirAt(d.c, a, d.r), t = this.p.dirAt(d.c, a + .1, d.r); by.duck.push({ p: V.mul(n, this.p.levelR(o.alt) + SM.WATER + Math.sin(time * 2 + d.a) * .012), up: n, f: V.tangent(V.sub(t, n), n), s: d.s }); }
     if (this.whale) { const w = this.whale; w.t += dt; const T = 17, q = w.t % T, o = this.p.cells[w.c], up = o.dir, base = this.p.levelR(o.alt) + SM.WATER; if (q < 5) { const x = q / 5, y = Math.sin(x * Math.PI), f0 = V.rot(o.ax, up, Math.floor(w.t / T) * 2.1), f = V.norm(V.mad(f0, up, Math.cos(x * Math.PI) * .75)); by.whale.push({ p: V.mad(V.mul(up, base - .75 + y * 1.05), f0, (x - .5) * 1.1), up: V.tangent(up, f), f, s: .95 * smooth(0, .12, Math.min(x, 1 - x)) }); if (q > 1.6 && q < 2.8 && Math.random() < .5) this.burst(V.mad(V.mul(up, base + .55), f0, (x - .5) * 1.1), [hex('#e6fbff'), hex('#a9dcf5')], 2, 1.3); if (Math.abs(q - 4.3) < dt) this.burst(V.mul(up, base), [hex('#e6fbff')], 16, 1.6); } }
-    for (const k in by) R.setInstances(k, by[k]);
+    this.weiden(dt, time); this.sternenwal(by.whale); for (const k in by) R.setInstances(k, by[k]);
   }
   burst(p, cols, n = 14, sp = 1.6) { const up = V.norm(p); for (let i = 0; i < n; i++) this.sparks.push({ p: [...p], v: V.add(V.mul(up, sp * (.5 + Math.random())), [(Math.random() - .5) * sp * 1.6, (Math.random() - .5) * sp * 1.6, (Math.random() - .5) * sp * 1.6]), t: 0, d: .5 + Math.random() * .6, col: cols[i % cols.length], s: .6 + Math.random() * 1.3 }); }
   greet(m, R) { m.joy = 1.6; m.wait = Math.max(m.wait, 1.6); this.sparks.push({ heart: true, p: V.mad(m.pos, V.norm(m.pos), .42), v: V.mul(V.norm(m.pos), .45), t: 0, d: 1.7, s: 1.5 }); }

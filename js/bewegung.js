@@ -82,4 +82,22 @@ Object.assign(SM.Life.prototype, {
     this.spur(m, [m.pos, V.mul(V.norm(vor), h)], () => { m.zurBank = null; m.sitzt = b; m.sitzplatz = sitz; m.ruhe = 9 + this.r() * 12; }, .5); return true;
   },
   aufstehen(m) { const b = m.sitzt; if (!b) return; m.sitzt = null; const v = V.norm(V.mad(b.p, b.f, .2 * b.s)); this.spur(m, [V.mul(v, this.foot(v, b.cell, b.cell)), this.punkt(m, m.from)], () => { }, .5); },
+
+  /* ================= Tiere ================= */
+  /** Schafe grasen: ein paar Schritte, stehen, umschauen */
+  herde(L) { const alt = new Map((this.schafe || []).map(s => [s.d.key, s])); this.schafe = L.map(d => { const s = alt.get(d.key); if (s) { s.d = d; return s; } return { d, a: hash(d.cell, 3) * TAU, z: null, wait: hash(d.cell, 4) * 6, w: hash(d.cell, 5) * TAU, o: null }; }); },
+  weiden(dt, time) {
+    if (!this.schafe) return; this.R.setInstances('sheep', this.schafe.map(s => {
+      const d = s.d, up = d.up, X = V.tangent(d.f, up), Y = V.cross(up, X), R = .17; s.o ||= { p: [0, 0], v: [0, 0], d: 0 }; s.f ||= X; s.wait -= dt; if (s.wait < 0) { s.a += 1.6 + Math.random() * 3; s.z = [Math.cos(s.a) * R * Math.random(), Math.sin(s.a) * R * Math.random()]; s.wait = 4 + Math.random() * 9; }
+      const v0 = Math.hypot(...s.o.v); if (s.z) SM.feder(s.o, s.z, 1.5, dt); const v = Math.hypot(...s.o.v), q = V.mad(V.mad(d.p, X, s.o.p[0]), Y, s.o.p[1]), n = V.norm(q); if (v > .02) s.f = SM.drehe(s.o, s.f, V.add(V.mul(X, s.o.v[0]), V.mul(Y, s.o.v[1])), up, 4, dt, 3); s.w += v * dt * 60;
+      const geh = smooth(.01, .06, v), nick = (1 - geh) * smooth(.2, .8, Math.sin(time * .5 + d.cell)) * (.13 + .03 * Math.sin(time * 5 + d.cell)); const S = V.cross(up, s.f); let U = V.norm(V.add(V.mad(up, S, Math.sin(s.w) * .07 * geh), V.mul(s.f, nick)));
+      return { ...d, p: V.mad(V.mul(n, V.dot(d.p, n)), up, Math.abs(Math.sin(s.w)) * .02 * geh), up: U, f: V.tangent(s.f, U) };
+    }));
+  },
+  /** Manchmal schwimmt draußen ein Sternenwal neben der Fähre her */
+  sternenwal(W) {
+    const m = this.K.folge, s = m?.schiff; if (!s || m.wo !== 'schiff' || !s.pose || s.t < 22 || s.fern) return; s.wal ??= Math.random() < .7 ? 1 : 0; if (!s.wal) return; const q = s.pose, u = (s.t - 22.5) / 9; if (u < 0 || u > 1) return;
+    /* Er holt auf der Seite auf, zu der die Kamera gerade schaut */
+    const S = V.mul(V.cross(q.lot, q.f), s === this.kabine ? 1 : -1), w = u * 8; if (u > .45 && !s.walGesehen) { s.walGesehen = true; this.beiWal?.(); } const p = V.add(V.mad(q.p, q.f, mix(-13, 6, smooth(-.15, 1.1, u))), V.add(V.mul(S, 4.4 - 1.5 * Math.sin(u * Math.PI)), V.mul(q.lot, .5 + Math.sin(w) * .45))), f = V.norm(V.mad(q.f, q.lot, Math.cos(w) * .24)); W.push({ p, up: V.tangent(q.lot, f), f, s: 1.9 * smooth(0, .1, u) * smooth(1, .9, u) });
+  },
 });
