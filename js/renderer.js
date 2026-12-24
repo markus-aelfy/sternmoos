@@ -342,11 +342,22 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
   }
   buildProps() {
-    const gl = this.gl;
-    for (const n of SM.PROP_NAMES) {
-      const m = new Mesh(); (SM.FEIN[n] || SM.props[n])(m); const o = this.dynamicMesh(); this.upload(o, m); o.ibuf = gl.createBuffer(); o.n = 0; o.cap = 0; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf);
+    const gl = this.gl, netz = f => {
+      const m = new Mesh(); f(m); const o = this.dynamicMesh(); this.upload(o, m); o.ibuf = gl.createBuffer(); o.n = 0; o.cap = 0; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf);
       for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(4 + i); gl.vertexAttribPointer(4 + i, 3, gl.FLOAT, false, 92, i * 12); gl.vertexAttribDivisor(4 + i, 1); }
-      for (const i of [9, 10]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 92, 60 + (i - 9) * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); this.inst[n] = o;
+      for (const i of [9, 10]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 92, 60 + (i - 9) * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); return o;
+    };
+    for (const n of SM.PROP_NAMES) { const o = this.inst[n] = netz(SM.FEIN[n] || SM.props[n]); if (SM.NAH?.[n]) o.nah = netz(SM.NAH[n]); }
+  }
+  /** Teilt Bäume und Steine nach Abstand zur Kamera in feine und sparsame Fassung. Neu geteilt wird nur, wenn sich die Umgebung ändert oder die Kamera ein Stück weiter ist. */
+  teileNah(eye) {
+    const Z = 23, fern = this.spar > 1, weit = !this.nahOrt || (eye[0] - this.nahOrt[0]) ** 2 + (eye[1] - this.nahOrt[1]) ** 2 + (eye[2] - this.nahOrt[2]) ** 2 > .06 || this.nahFern !== fern; if (weit) { this.nahOrt = [...eye]; this.nahFern = fern; }
+    for (const n in SM.NAH) {
+      const o = this.inst[n]; if (!o) continue; let anders = o.frisch; if (o.frisch) { o.frisch = false; const alt = o.alle; o.alle = o.feld; o.zahl = o.n; o.feld = alt && alt.length >= o.alle.length ? alt : new Float32Array(o.alle.length); o.nah.feld = new Float32Array(o.alle.length); o.wahl = new Uint8Array(o.zahl); } else if (!weit || !o.zahl) continue;
+      const a = o.alle, W = o.wahl, c = o.zahl; let nah = 0;
+      for (let i = 0, k = 0; i < c; i++, k += Z) { const d = (a[k] - eye[0]) ** 2 + (a[k + 1] - eye[1]) ** 2 + (a[k + 2] - eye[2]) ** 2, w = !fern && d < (W[i] ? 34 : 30) ? 1 : 0; if (w !== W[i]) { W[i] = w; anders = true; } nah += w; }
+      if (!anders) continue; let f = 0, m = 0; for (let i = 0; i < c; i++) { const s = a.subarray(i * Z, i * Z + Z); if (W[i]) o.nah.feld.set(s, Z * m++); else o.feld.set(s, Z * f++); }
+      o.n = f; o.neu = f * Z; o.nah.n = m; o.nah.neu = m * Z;
     }
   }
   /** rows: {p,up,f,s,birth,rnd,col,a,b}; a und b sind iA und iB des Mooslings, siehe FIGUR. static = Umgebung, dynamic = bewegte Dinge */
@@ -357,12 +368,14 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       a[k + 9] = r.s; a[k + 10] = r.birth ?? -99; a[k + 11] = r.rnd ?? 0; a[k + 12] = c[0]; a[k + 13] = c[1]; a[k + 14] = c[2]; if (b) { a[k + 15] = b[0]; a[k + 16] = b[1]; a[k + 17] = b[2]; a[k + 18] = b[3]; } else a[k + 15] = a[k + 16] = a[k + 17] = a[k + 18] = 0;
       if (d) { a[k + 19] = d[0]; a[k + 20] = d[1]; a[k + 21] = d[2]; a[k + 22] = d[3]; } else a[k + 19] = a[k + 20] = a[k + 21] = a[k + 22] = 0;
     }
-    o.n = rows.length; o.neu = n;
+    o.n = rows.length; o.neu = n; o.frisch = !!o.nah;
   }
   /** Lädt geänderte Instanzen einmal je Bild hoch, in Puffer mit Reserve: Ständig neu angelegte Puffer bringen manche Grafiktreiber zum Absturz */
-  ladeInstanzen() {
-    const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n], z = o.neu; if (!z) continue; o.neu = 0; gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf); if (z > o.cap) { o.cap = o.feld.length; gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.feld, 0, z); }
+  ladeInstanzen(eye) {
+    this.teileNah(eye);
+    for (const n of SM.PROP_NAMES) { const o = this.inst[n]; this.ladeInst(o); if (o.nah) this.ladeInst(o.nah); }
   }
+  ladeInst(o) { const gl = this.gl, z = o.neu; if (!z) return; o.neu = 0; gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf); if (z > o.cap) { o.cap = o.feld.length; gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.feld, 0, z); }
   spriteLayout(o) { const gl = this.gl; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); [[0, 3, 0], [1, 4, 12], [2, 3, 28]].forEach(([i, n, f]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, f); }); gl.bindVertexArray(null); }
   buildStars() {
     const gl = this.gl, r = rng(4), a = [], o = this.stars = { vao: gl.createVertexArray(), buf: gl.createBuffer(), n: 4200 }, M = V.norm([.4, .8, .3]);
@@ -481,7 +494,8 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       if (!karte) gl.uniform3fv(u.uDir, cells[c].dir); if (pop || o.pop[1]) { if (karte) gl.uniform3fv(u.uDir, cells[c].dir); gl.uniform2f(u.uPop, o.pop[0], o.pop[1]); pop = o.pop[1]; } gl.bindVertexArray(o[key].vao); gl.drawArrays(gl.TRIANGLES, 0, o[key].count);
     }
   }
-  drawInst(shadow, drin, bleibt) { const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n]; if (!o.n || (shadow && (n === 'spark' || n === 'puff' || n === 'heart' || n === 'spray' || this.spar > 1 && SM.KLEINKRAM.has(n)))) continue; if (drin !== undefined && drin !== SM.DRIN.has(n) || bleibt !== undefined && bleibt !== (n === 'kabine' || SM.DRIN.has(n))) continue; gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, o.count, o.n); } }
+  drawInst(shadow, drin, bleibt) { const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n]; if (!(o.n || o.nah?.n) || (shadow && (n === 'spark' || n === 'puff' || n === 'heart' || n === 'spray' || this.spar > 1 && SM.KLEINKRAM.has(n)))) continue; if (drin !== undefined && drin !== SM.DRIN.has(n) || bleibt !== undefined && bleibt !== (n === 'kabine' || SM.DRIN.has(n))) continue; this.malInst(o); if (o.nah) this.malInst(o.nah); } }
+  malInst(o) { if (!o.n) return; const gl = this.gl; gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, o.count, o.n); }
   /** Vollbild-Durchgang; src bestimmt, bis wohin gelesen werden darf */
   full(name, dst, src, setup) {
     const gl = this.gl, u = this.use(name), kx = this.w / this.W, ky = this.h / this.H; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.b : null);
@@ -513,7 +527,7 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
   }
 
   render(s) {
-    const gl = this.gl, P = this.planet, N = this.nebel; if (this.verloren) return; this.aoK = clamp(this.aoK + (this.spar ? -.02 : .02)); this.resize(); this.ladeInstanzen(); const F = this.fbo;
+    const gl = this.gl, P = this.planet, N = this.nebel; if (this.verloren) return; this.aoK = clamp(this.aoK + (this.spar ? -.02 : .02)); this.resize(); this.ladeInstanzen(s.eye); const F = this.fbo;
     this.aufraeumen(); if (N.seite < 6) { this.nebelSeite(N.neu, N.seite++, N.farben, N.seed); N.ab = null; } else if (N.mix > 0) N.mix = 1 - smooth(0, 1.6, s.time - (N.ab ??= s.time));
     s.dunst = s.lamp ? 0 : .5 * (1 - smooth(P.R + 3, P.R + 8, V.len(s.eye))); this.schatten(s); this.sichtbar(s); let u;
     /* Hauptbild */
