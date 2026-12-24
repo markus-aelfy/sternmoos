@@ -14,6 +14,11 @@ SM.drehe = (o, f, soll, up, w, dt, max = 9) => {
   const ziel = Math.abs(a) > 2.6 && o.d && Math.sign(o.d) !== Math.sign(a) ? a + Math.sign(o.d) * TAU : a, q = { p: [-ziel], v: [o.d || 0] }; SM.feder(q, [0], w, dt);
   let s = q.p[0] + ziel; const grenze = max * dt; if (Math.abs(s) > grenze) { s = Math.sign(s) * grenze; q.v[0] = Math.sign(s) * max; } o.d = q.v[0]; return V.tangent(V.rot(f, up, s), up);
 };
+/** Glieder in Ruhe: Füße unter der Hüfte, Hände frei */
+SM.GLIEDER = new Float32Array([-.041, 0, 0, 0, .041, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+/** Wie Mooslinge Dinge halten: p Griffpunkt im Körperrahmen (x nach links, y hoch, z nach vorn), halb: halber Abstand beider Hände, 0 = nur die rechte, mund: Lage beim Trinken und Beißen, neig: nach vorn gekippt */
+SM.GRIFF = { becher: { p: [0, .088, .128], halb: .038, mund: [0, .15, .132] }, brot: { p: [0, .09, .13], halb: .044, mund: [0, .158, .136] }, buch: { p: [0, .094, .14], halb: .054 }, kanne: { p: [-.05, .112, .132], neig: .35 }, koffer: { p: [0, .12, .122], halb: .03 } };
+for (const k of ['werkzeug', 'hammer', 'loeffel', 'pinsel', 'feder', 'schere']) SM.GRIFF[k] = { p: [-.05, .098, .13] };
 /** So dick sind Dinge auf Bodenhöhe, um die Mooslinge herumgehen */
 SM.DICK = { tree: .06, pine: .09, shroom: .1, bush: .15, rock: .2, crystal: .18, lantern: .03, bench: .14, laundry: .16, scope: .1, capsule: .56, parasol: .16, hive: .12, fountain: .46, statue: .2, maypole: .16, signpost: .03, geode: .5, topiary: .1, bigtree: .26, dragon: .4, sheep: .15, scare: .06, stump: .1, veg: .1, vogelhaus: .03 };
 
@@ -58,13 +63,70 @@ Object.assign(SM.Life.prototype, {
     let x = 0, y = 0, z = 0; if (m.spur) m.seite = null; else if (m.from !== m.to) { /* Bogen um Hindernisse: die Seite steht für die ganze Strecke fest, damit niemand hin und her springt */
       const A = this.spot(m, m.from), B = this.spot(m, m.to), dir = V.tangent(V.sub(B, A), up), S = V.cross(dir, up), da = Math.max(1, V.len(p)); for (const o of this.umher(m.from)) { const q = V.sub(o.p, p), l = V.dot(q, dir), R = o.r + .11, nah = R + .32; if (Math.abs(l) > nah) continue; const quer = V.dot(V.sub(o.p, V.mul(A, da)), S), alt = m.seite?.get(o), b = Math.abs(quer) < .08 && alt ? alt * .001 : quer; if (Math.abs(b) >= R) continue; const s = b >= 0 ? -1 : 1; (m.seite ||= new Map()).set(o, -s); const k = s * (R - Math.abs(b)) * smooth(nah, R * .35, Math.abs(l)); x += S[0] * k; y += S[1] * k; z += S[2] * k; }
     } else m.seite = null;
-    for (const n of this.folk) { if (n === m || n.wo !== 'draussen' || !n.lauf || n.sitzt) continue; const q = n.lauf.p, a = p[0] - q[0], b = p[1] - q[1], c = p[2] - q[2], l = Math.hypot(a, b, c); if (l > .3 || l < 1e-4) continue; const k = (1 - l / .3) * .16 / l; x += a * k; y += b * k; z += c * k; }
+    const w = this.weiche(m, p, up); x += w[0]; y += w[1]; z += w[2];
     const h = x * up[0] + y * up[1] + z * up[2]; x -= up[0] * h; y -= up[1] * h; z -= up[2] * h; const l = Math.hypot(x, y, z), g = l > .55 ? .55 / l : 1; return [p[0] + x * g, p[1] + y * g, p[2] + z * g];
+  },
+  /** Vorausschauend ausweichen: Wo kommen sich zwei in der nächsten guten Sekunde am nächsten? Beide rücken davon je zur Hälfte ab, wer steht, lässt den anderen herumgehen */
+  weiche(m, p, up) {
+    const dt = this.dt || 0, S = m.soll ||= { p, v: [0, 0, 0], t: -9, aus: { p: [0, 0, 0], v: [0, 0, 0] } }, frisch = SM.now - S.t < .2; if (dt > 0) { const v = frisch ? V.mul(V.sub(p, S.p), 1 / dt) : [0, 0, 0]; S.v = V.lerp(S.v, V.len(v) < 2 ? v : [0, 0, 0], frisch ? 1 - Math.exp(-dt * 9) : 1); S.p = p; S.t = SM.now; S.ist = V.sub(m.lauf?.p || p, S.aus.p); /* wo er ohne Ausweichen gerade wäre */ }
+    S.rechts = m.rechts || [0, 0, 0]; let [x, y, z] = S.rechts, eng = 1; const p0 = V.add(S.ist || p, S.rechts), vm = V.len(S.v); for (const n of this.folk) {
+      if (n === m || n.wo !== 'draussen' || !n.lauf || n.sitzt) continue; const N = n.soll && SM.now - n.soll.t < .2 ? n.soll : n.lauf, a = V.sub(p0, N.rechts && N.ist ? V.add(N.ist, N.rechts) : N.p); if (Math.abs(a[0]) > 2.4 || Math.abs(a[1]) > 2.4 || Math.abs(a[2]) > 2.4) continue;
+      const rv = V.sub(S.v, N.v), r = V.len(rv), l = V.len(a), R = .155 * (m.s + n.s), vn = V.len(N.v), teil = vm + vn < .05 ? .5 : (vm + .03) / (vm + vn + .06), nah = smooth(.08, .3, r);
+      if (nah < 1 && l < R && l > 1e-3) { const k = (R - l) * teil * (1 - nah) / l; x += a[0] * k; y += a[1] * k; z += a[2] * k; } if (!(nah > 0)) continue;
+      /* Im Vorbeigehen nur zur Seite; auf welcher, bleibt für die ganze Begegnung fest und ist für beide dieselbe */
+      const Q = V.mul(V.cross(rv, up), 1 / r), quer = V.dot(a, Q), zeit = -V.dot(a, rv) / (r * r), w = zeit > 0 ? smooth(2, .9, zeit) : smooth(-.4, -.12, zeit); if (!(w > 0) || Math.abs(quer) > R) { S.seite?.delete(n); continue; }
+      /* gemessen wird, wo beide wirklich sind; biegt einer ab, wird neu entschieden */
+      const ist = n.pos && m.pos ? V.dot(V.sub(m.pos, n.pos), Q) : quer, M = S.seite ||= new Map(), alt = M.get(n); if (!alt || V.dot(alt.Q, Q) < .8) M.set(n, { Q, e: (alt || Math.abs(ist) > .1 ? ist : quer) > -.02 ? 1 : -1 }); const e = M.get(n).e; if (zeit > -.05 && zeit < .75) eng = Math.min(eng, mix(.25, 1, smooth(0, .19, e * ist))); const k = e * (R - e * quer) * teil * nah * w; x += Q[0] * k; y += Q[1] * k; z += Q[2] * k;
+    }
+    if (dt > 0) S.eng = mix(S.eng ?? 1, eng, 1 - Math.exp(-dt * 9)); /* wo es eng wird, geht man langsamer */ const l = Math.hypot(x, y, z), g = l > .24 ? .24 / l : 1; if (dt > 0) SM.feder(S.aus, [x * g, y * g, z * g], 7.5, dt); return S.aus.p;
   },
   /** Haltung für das Modell: iA in renderer.js. Wechselt ohne Umweg von einer Geste in die nächste; ohne: ohne Rucksack */
   geste(m, nr, dt, ohne) {
+    /* Abends muss mancher gähnen */
+    if (nr === 0 && !(m.gang > .1) && m.zug?.mi.p[0] > .2) { m.gaehn = (m.gaehn ?? 2 + Math.random() * 6) - dt; if (m.gaehn < 0) { nr = 10; if (m.gaehn < -2.3) m.gaehn = 9 + Math.random() * 14; } }
     const g = m.g ||= { nr, vor: nr, s: 1 }; if (g.nr !== nr && g.s < 1 && g.vor === nr) { g.vor = g.nr; g.nr = nr; g.s = 1 - g.s; } /* zurück auf halbem Weg */
-    if (g.nr !== nr && g.s >= 1) { g.vor = g.nr; g.nr = nr; g.s = 0; } g.s = Math.min(1, g.s + dt * (g.nr === nr ? 2.8 : 6)); return [m.gangphase || 0, m.gang || 0, g.nr + (ohne ? 10 : 0) + 20 * g.vor, smooth(0, 1, g.s)];
+    if (g.nr !== nr && g.s >= 1) { g.vor = g.nr; g.nr = nr; g.s = 0; } g.s = Math.min(1, g.s + dt * (g.nr === nr ? 2.5 : 6)); return [m.gangphase || 0, m.gang || 0, g.nr + 32 * g.vor + (ohne ? 1024 : 0), smooth(0, 1, g.s)];
+  },
+
+  /* ================= Füße und Hände ================= */
+  /** Setzt die Füße: Wer steht, dessen Sohle bleibt fest auf ihrem Fleck, bis sie dran ist und im Bogen nach vorn schwingt. Beim Gehen gibt die Gangphase den Takt,
+      im Stand und beim Drehen ein Nachstellschritt. p: Körper am Boden, boden(q): Punkt auf dem Boden oder null, halt: Füße bleiben liegen (Sitzen) */
+  fuesse(m, p, up, f, dt, boden, halt) {
+    const s = m.s, X = V.cross(up, f), w = SM.wesen(m), br = mix(.92, 1.1, w.breit / 7), ho = mix(.95, 1.06, w.hoch / 7); let F = m.fuss; if (F && V.dist(F.p, p) > .5 * s) F = null;
+    const ruhe = e => V.mad(p, X, e * .041 * br * s);
+    if (!F) F = m.fuss = { p: [...p], v: [0, 0, 0], steig: 0, r: Math.hypot(...p), L: [-1, 1].map(e => ({ e, p: ruhe(e), f, k: -1, ab: 0, y: 0 })) };
+    if (dt > 0) {
+      let v = V.mul(V.sub(p, F.p), 1 / dt); const auf = V.dot(v, up); v = V.mad(v, up, -auf); const t = V.len(v), z = V.mul(v, t > .02 ? 1 / t : 0); F.p = [...p]; if (t > 3) v = [0, 0, 0];
+      const g = m.gang || 0, geht = t > .05 && g > .08 && !halt, stand = .6 - .24 * g, hin = .075 * g * (2 - g) * s, ph = (m.gangphase || 0) / TAU, rest = (1 - stand) * SM.umlauf(Math.max(g, .22)) * s;
+      F.steig += ((geht ? clamp(auf / Math.max(t, .1), -1, 1) : 0) - F.steig) * (1 - Math.exp(-dt * 7));
+      F.L.forEach((o, i) => {
+        const u = ((ph + i * .5) % 1 + 1) % 1, R = ruhe(o.e), d = V.sub(o.p, R), h = V.dot(d, up), ab = Math.hypot(...V.mad(d, up, -h)) / s, andere = F.L[1 - i], schief = V.dot(o.f, f) < .955;
+        if (ab > .3 || halt === 'luft') { o.p = R; o.f = f; o.k = -1; o.y = 0; }
+        if (o.k < 0 && !halt && (geht ? u >= stand && u < stand + (1 - stand) * .6 || ab > .13 : (ab > .012 || schief) && andere.k < 0)) { o.k = 0; o.von = o.p; o.fv = o.f; o.weit = ab; }
+        if (o.k >= 0) {
+          const kp = geht ? u >= stand ? (u - stand) / (1 - stand) : o.k > .35 ? 1 : 0 : 0; o.k = Math.min(1, Math.max(o.k + dt / (geht ? .5 : .24), kp));
+          const k = o.k, e = k * k * (3 - 2 * k); let q = V.mad(V.mad(R, z, geht ? hin : 0), z, geht ? rest * (1 - k) : 0), b = boden?.(q); if (b) q = V.mad(q, up, clamp(V.dot(V.sub(b, q), up), -.1 * s, .1 * s));
+          const a = o.von, hv = V.dot(V.sub(q, a), up), hk = hv > 0 ? smooth(0, .6, k) : smooth(.35, 1, k); o.p = V.mad(V.add(a, V.mul(V.mad(V.sub(q, a), up, -hv), e)), up, hv * hk); o.f = V.tangent(V.lerp(o.fv, f, e), up); if (!isFinite(o.f[0])) o.f = f;
+          o.y = Math.sin(Math.PI * k) * (geht ? .02 + .02 * g + Math.min(.03, Math.abs(hv) * .5) : .009 + .1 * Math.min(.1, o.weit)); if (k >= 1) { o.k = -1; o.y = 0; }
+        }
+        const zab = !geht ? 0 : o.k < 0 ? .6 * smooth(.68 * stand, stand, u) - .38 * smooth(.22 * stand, 0, u) : mix(.6, -.38, smooth(.1, .95, o.k)); o.ab += (zab * g - o.ab) * (1 - Math.exp(-dt * 30));
+      });
+    }
+    const G = m.glied ||= new Float32Array(16); F.L.forEach((o, i) => { const d = V.sub(o.p, p), k = i * 4; G[k] = V.dot(d, X) / s; G[k + 1] = V.dot(d, up) / s + o.y; G[k + 2] = V.dot(d, f) / s; G[k + 3] = o.ab; G[12 + i] = Math.atan2(V.dot(o.f, X), V.dot(o.f, f)); }); G[14] = F.steig; return G;
+  },
+  /** Wo ein Ding im Zimmer gehalten wird: q.dp Griffpunkt, q.dup und q.df Lage. Die Ruhelage steht in SM.GRIFF, getrunken und gebissen wird ab und zu */
+  halten(m, q, r, time) {
+    const g = SM.GRIFF[q.ding]; if (!g) return; const arbeit = r.p?.pose === 'arbeiten', z = Math.sin(time * (arbeit ? 5 : .9) + m.oa), k = g.mund ? smooth(.35, .92, z) : 0, [a, b, c] = g.mund ? V.lerp(g.p, g.mund, k) : g.p, s = m.s, w = arbeit && !g.mund ? z * .012 : 0;
+    q.dp = V.add(V.mad(q.p, q.up, (b + w) * s), V.add(V.mul(q.S, a * s), V.mul(q.f, c * s))); const n = g.mund ? -.75 * k : g.neig ? g.neig + .1 * z : 0; if (n) { q.dup = V.rot(q.up, q.S, n); q.df = V.rot(q.f, q.S, n); }
+  },
+  /** Führt die Hände an ein Ding. ort: Griffpunkt in der Welt; halb: halber Abstand beider Hände, 0 = nur eine; r, l: wie fest rechts und links zugreifen */
+  greife(m, p, up, f, ort, halb, r, l) {
+    const G = m.glied ||= new Float32Array(SM.GLIEDER), H = m.halt ||= { t: null, h: 0, r: { p: [0], v: [0] }, l: { p: [0], v: [0] } }, dt = this.dt || 0;
+    if (ort) { const d = V.sub(ort, p), X = V.cross(up, f); H.t = [V.dot(d, X) / m.s, V.dot(d, up) / m.s, V.dot(d, f) / m.s]; H.h = halb; }
+    else if (m.g?.nr === 10) { H.t = [-.024, .158, .117]; H.h = 0; r = 1; l = 0; } /* Hand vor den Mund */
+    else if (m.g?.nr === 6 && m.id % 3 === 0) { H.t = [0, .125, .135]; H.h = .021 + .035 * Math.abs(Math.sin(SM.now * 8.5)); r = l = 1; } /* klatschen */
+    else r = l = 0;
+    if (dt > 0) { SM.feder(H.r, [r], 13, dt); SM.feder(H.l, [l], 13, dt); } const a = Math.round(clamp(H.r.p[0]) * 1000), b = clamp(H.l.p[0]) * .999; G[11] = H.t && (a > 2 || b > .002) ? a + (b > .002 ? b : 0) : 0; if (H.t) G.set(H.t, 8); G[15] = H.h; return G;
   },
   /** Nummer der Arbeitskleidung: nur auf dem Weg zur Arbeit und dort. Bis der Arbeitsplatz feststeht, entscheidet die Nummer der Figur. */
   kleid(m) {
@@ -74,7 +136,7 @@ Object.assign(SM.Life.prototype, {
   /** Wohin schaut er? Gesprächspartner, Nachbarn, wer ihm winkt, sonst mal hierhin, mal dorthin. Liefert [drehen, nicken] relativ zum Körper */
   schaut(m, dt, f, up, nr) {
     const S = m.schau ||= { t: 0, y: 0, n: 0, wer: null }, zu = q => { const d = V.sub(q, m.pos), h = V.dot(d, up), l = Math.hypot(V.dot(d, f), V.dot(d, V.cross(up, f))); return [Math.atan2(V.dot(V.cross(f, d), up), V.dot(f, d)), Math.atan2(h, l)]; };
-    if (nr === 4) return [0, 0]; if (m.mit?.pos) return zu(V.mad(m.mit.pos, up, .2 * (m.mit.s - m.s))); if (m.joy > 0 && this.auge) return zu(V.mad(this.auge, up, -.2)); if (nr === 5 || nr === 2 || nr === 7) return [Math.sin(SM.now * .7 + m.oa) * .12, -.3];
+    if (nr === 4) return [0, 0]; if (m.mit?.pos) { /* Blickkontakt, mit kurzen Blicken zur Seite; wer zuhört, nickt */ const z = zu(V.mad(m.mit.pos, up, .2 * (m.mit.s - m.s))), t = SM.now, weg = Math.sin(t * .83 + m.oa * 3) > .94 ? .45 : 0; return [z[0] + weg, z[1] + (nr === 0 && Math.sin(t * .9 + m.oa) > .35 ? .17 * Math.sin(t * 7.5) : 0)]; } if (m.joy > 0 && this.auge) return zu(V.mad(this.auge, up, -.2)); if (m.hand?.art === 'buch' && nr) { /* Zeile für Zeile, manchmal ein Blick darüber hinweg */ const t = SM.now * .8 + m.oa; return Math.sin(t * .37) > .93 ? [.1, .05] : [.13 * (1 - 2 * (t % 1)), -.36 - .06 * Math.sin(t * .4)]; } if (nr === 5 || nr === 2 || nr === 7) return [Math.sin(SM.now * .7 + m.oa) * .12, -.3];
     S.t -= dt; if (S.t <= 0) { const u = Math.random(), geht = m.gang > .2; S.t = geht ? 1.2 + Math.random() * 3 : 1.4 + Math.random() * 3.6; S.y = u < .4 ? 0 : (Math.random() - .5) * (geht ? .9 : 1.7); S.n = u < .4 ? 0 : (Math.random() - .35) * .5; S.wer = u > .55 && m.wo === 'draussen' ? this.folk.find(x => x !== m && x.pos && x.wo === 'draussen' && V.dist(x.pos, m.pos) < 1.5) : null; }
     if (S.wer?.pos && S.wer.wo === 'draussen') { const z = zu(S.wer.pos); if (Math.abs(z[0]) < 1.5 && V.dist(S.wer.pos, m.pos) < 2) return z; S.wer = null; } return [S.y, S.n];
   },
@@ -92,7 +154,7 @@ Object.assign(SM.Life.prototype, {
     return [SM.wesenZahl(SM.wesen(m), this.kleid(m)), z(o.kopf.p[0] / 1.2, o.kopf.p[1]), Math.max(1, e(weich(o.L) / 2 + .5, weich(o.Q) / 2 + .5, o.aug.p[0] / 2 + .5)), e(...o.mi.p)];
   },
   /** Dinge in der Hand wachsen weich hinein und wieder heraus. Liefert [Art, Größe] oder null */
-  inHand(m, art, dt) { const h = m.hand ||= { art: null, s: 0 }; if (h.art !== art) { h.s -= dt * 5; if (h.s <= 0) { h.s = 0; h.art = art; } } else if (art) h.s = Math.min(1, h.s + dt * 4); return h.art && h.s > .02 ? [h.art, smooth(0, 1, h.s)] : null; },
+  inHand(m, art, dt) { const h = m.hand ||= { art: null, s: 0 }; if (h.art !== art) { h.s -= dt * 4; if (h.s <= 0) { h.s = 0; h.art = art; } } else if (art) h.s = Math.min(1, h.s + dt * 3); return h.art && h.s > .02 ? [h.art, smooth(.15, 1, h.s), smooth(0, .6, h.s)] : null; },
 
   /* ================= Begegnungen ================= */
   /** Beim Spazieren bleibt man gern stehen und plaudert */

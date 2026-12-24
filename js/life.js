@@ -13,7 +13,7 @@ SM.Life = class {
   spot(m, q) {
     /* Gilt bis zur nächsten Änderung am Mond; gefragt wird mehrmals je Bild und Figur */
     const N = this.nahbei, M = m.spots; if (N && M?.N === N) { const alt = M.q.indexOf(q); if (alt >= 0) return M.d[alt]; }
-    let d = this.p.dirAt(q, m.oa, this.c.path[q] ? this.c.stufen?.has(q) ? .05 : .12 : .3); const R = this.p.R; for (const o of this.hindernisse?.get(q) || []) { // nie mitten in Brunnen oder Baum stehen
+    let d = this.p.dirAt(q, m.oa, this.c.path[q] ? this.c.stufen?.has(q) ? .05 : .06 : .3); const R = this.p.R; for (const o of this.hindernisse?.get(q) || []) { // nie mitten in Brunnen oder Baum stehen
       const e = V.norm(o.p), l = V.dist(d, e) * R, soll = o.r + .13; if (l >= soll) continue; const w = V.tangent(l > .02 ? V.sub(d, e) : V.rot(this.p.cells[q].ax, e, m.oa), e); d = V.norm(V.mad(e, w, soll / R)); }
     if (N) { const S = M?.N === N ? M : m.spots = { N, q: [-1, -1], d: [null, null], i: 0 }; S.q[S.i] = q; S.d[S.i] = d; S.i ^= 1; } return d;
   }
@@ -54,24 +54,26 @@ SM.Life = class {
   update(dt, time, eye, R) {
     const folk = [], K = this.K, dinge = {}; for (const k of SM.DINGE) dinge[k] = []; dinge.kabine = []; this.schiffe(dt, time); if (this.tot) return;
     this.dt = dt; this.auge = eye; for (const m of [...this.folk]) {
-      m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; m.lauf = null; this.sitz(m, folk, time); continue; }
+      m.joy = Math.max(0, m.joy - dt); this.uhr(m, dt); if (m.wo === 'schiff') { m.tp += dt; m.lauf = null; this.sitz(m, folk, time, dinge); continue; }
       if (m.wo === 'drin') { this.drinnen(m, dt); if (m.wo === 'drin') { this.imRaum(m, folk, dinge, time); continue; } }
-      if (!m.frei) { this.gehe(m, dt); if (m.wo !== 'draussen') { if (m.wo === 'drin') this.imRaum(m, folk, dinge, time); else this.sitz(m, folk, time); continue; } }
+      if (!m.frei) { this.gehe(m, dt); if (m.wo !== 'draussen') { if (m.wo === 'drin') this.imRaum(m, folk, dinge, time); else this.sitz(m, folk, time, dinge); continue; } }
       if (m.frei && !m.frei.d) m.frei = null; let up, p, want = null, w = 12, geste = 0;
       if (m.frei) { up = m.frei.d; p = m.frei.p; want = m.frei.f; }
-      else if (m.sitzt) { const b = m.sitzt; p = m.sitzplatz; up = b.up; want = b.f; geste = 3; w = 9; }
-      else if (m.spur) { const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); w = 14; if (s.s > 0 && !s.tuer) { const nah = smooth(0, .35, s.len[s.len.length - 1] - x); if (nah > 0) p = V.lerp(p, this.beiseite(m, p, up), nah); } }
+      else if (m.sitzt) { /* erst umdrehen, dann hinsetzen */ const b = m.sitzt; up = b.up; want = b.f; if (m.f && V.dot(m.f, b.f) > .9) m.sass = b; if (m.sass === b) { p = m.sitzplatz; geste = 3; w = 8; } else p = m.lauf?.p || m.pos; }
+      else if (m.spur) { m.rechts = null; const s = m.spur, x = Math.max(0, s.s); let i = 1; while (i < s.len.length - 1 && s.len[i] < x) i++; p = V.lerp(s.pts[i - 1], s.pts[i], clamp((x - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1))); up = V.norm(p); w = 14; if (s.s > 0 && !s.tuer) { const nah = smooth(0, .35, s.len[s.len.length - 1] - x); if (nah > 0) p = V.lerp(p, this.beiseite(m, p, up), nah); } }
       else if (m.wartet) { p = m.wartet.warten[m.platzNr % m.wartet.warten.length]; up = V.norm(p); want = V.tangent(V.sub(m.wartet.mitte, p), up); }
       else { const A = this.spot(m, m.from), B = this.spot(m, m.to), t = m.from === m.to ? 1 : m.t; up = V.norm(V.lerp(A, B, t));
-        if (t < 1 && this.c.path[m.from] && this.c.path[m.to]) up = V.norm(V.mad(up, V.cross(V.tangent(V.sub(B, A), up), up), .055 / this.p.R)); /* auf Wegen geht man rechts */
+        m.rechts = t < 1 ? V.mul(V.cross(V.tangent(V.sub(B, A), up), up), this.c.path[m.from] && this.c.path[m.to] ? this.c.stufen?.has(m.from) || this.c.stufen?.has(m.to) ? .06 : .1 : .04) : null; /* man geht rechts */ if (m.wait > .4 && !(m.joy > 0) && (this.c.path[m.from] || m.mit)) { const S = m.soll; if (!S?.rand) { const R = m.rechts && V.len(m.rechts) > .01 ? V.norm(m.rechts) : V.rot(V.tangent(this.p.cells[m.from].ax, up), up, m.oa); if (S) S.rand = R; } if (m.soll?.rand) m.rechts = V.mul(m.soll.rand, m.mit ? .1 : .19); } else if (m.soll) m.soll.rand = null; /* wer stehen bleibt, tritt an den Rand */
         const hoch = d => t < .5 ? this.foot(d, m.from, m.to) : this.foot(d, m.to, m.from), p0 = V.mul(up, hoch(up)); p = this.beiseite(m, p0, up); if (V.dist(p, p0) > 1e-3) { /* neben der Spur ist der Hang höher oder tiefer */ const d = V.norm(p); p = V.mul(d, hoch(d)); } if (m.mit && m.wait > 0) { want = V.sub(m.mit.pos, p); geste = Math.sin((m.plausch - m.wait) * 1.7 + (m.id > m.mit.id ? 0 : Math.PI)) > .1 ? 9 : 0; if (m.wait > m.plausch - 1.2) geste = 1; } }
       if (m.frei) { const alt = m.lauf?.p || p, v = dt > 0 ? V.mul(V.sub(p, alt), 1 / dt) : [0, 0, 0], l = V.len(v); m.lauf = { p: [...p], v: l > 4 ? [0, 0, 0] : v }; this.schritt(m, m.frei.luft ? 0 : Math.min(l, 2), dt); } else p = this.lauf(m, p, up, w, dt);
       if (m.winkt) { if (m.wait > .3 && !m.frei && !m.spur && !m.sitzt && !m.mit && m.winkt.pose) { want = V.sub(m.winkt.pose.p, p); geste = 1; } else m.winkt = null; } if (m.joy && !m.frei) { want = V.sub(eye, p); geste = m.joy > .9 ? 6 : 1; } const tempo = m.lauf.v; want ||= V.len(tempo) > .09 ? tempo : m.f || this.p.cells[m.from].ax; m.pos = p; m.auf = up;
       if (!m.f) { m.f = V.tangent(want, up); m.dreh = { d: 0 }; } else m.f = SM.drehe(m.dreh ||= { d: 0 }, m.f, want, up, m.frei ? 20 : 11, dt, m.frei ? 16 : 8); if (!isFinite(m.f[0])) m.f = V.tangent(this.p.cells[m.from].ax, up);
-      const hop = m.joy > 0 ? Math.abs(Math.sin((1.6 - m.joy) * 9)) * .2 * smooth(0, .3, m.joy) : 0; p = V.mad(p, up, hop);
+      const hop = m.joy > 0 ? Math.abs(Math.sin((1.6 - m.joy) * 9)) * .2 * smooth(0, .3, m.joy) : 0, p0 = p; p = V.mad(p, up, hop);
       const U = up; if (m.versteckt) continue;
-      const gr = m === K.folge ? 1 : this.anDerTuer(m, dt), koffer = this.inHand(m, (m.phase === 'hin' && m.job !== m.heim || m.phase === 'reise' || m.phase === 'zurueck') && !m.frei && !m.sitzt ? 'koffer' : null, dt); folk.push({ p, up: U, f: m.f, s: m.s * gr, birth: m.birth, col: m.col, rnd: m.oa, a: this.geste(m, geste, dt), b: this.miene(m, dt, m.lauf?.v, m.dreh?.d) });
-      this.laute(m, dt); if (koffer) dinge.koffer.push({ p: V.add(V.mad(p, U, .1 * m.s), V.mul(V.cross(U, m.f), .135 * m.s)), up: U, f: m.f, s: m.s * koffer[1] * gr });
+      const gr = m === K.folge ? 1 : this.anDerTuer(m, dt), koffer = this.inHand(m, (m.phase === 'hin' && m.job !== m.heim || m.phase === 'reise' || m.phase === 'zurueck') && !m.frei && !m.sitzt ? 'koffer' : null, dt); const boden = m.spur || m.frei || m.sitzt ? null : q => { const d = V.norm(q); return V.mul(d, m.t < .5 ? this.foot(d, m.from, m.to) : this.foot(d, m.to, m.from)); }, glied = this.fuesse(m, p0, up, m.f, dt, boden, m.frei?.luft ? 'luft' : !!m.sitzt && m.sass === m.sitzt);
+      let griff = null; if (koffer) { /* Der Koffer hängt an der linken Hand längs zum Weg und pendelt mit */ const S = V.cross(U, m.f), g = m.gang || 0, ph = m.gangphase || 0; griff = V.add(V.mad(p, U, (.083 + .003 * g * Math.cos(2 * ph)) * m.s), V.add(V.mul(S, .125 * m.s), V.mul(m.f, (.012 + .024 * g * Math.cos(ph)) * m.s))); dinge.koffer.push({ p: griff, up: V.rot(U, S, .16 * g * Math.sin(ph - .5)), f: V.mul(S, -1), s: .68 * m.s * koffer[1] * gr }); }
+      this.greife(m, p, U, m.f, griff, 0, 0, koffer?.[2] || 0); folk.push({ g: glied, p, up: U, f: m.f, s: m.s * gr, birth: m.birth, col: m.col, rnd: m.oa, a: this.geste(m, geste, dt), b: this.miene(m, dt, m.lauf?.v, m.dreh?.d) });
+      this.laute(m, dt);
     }
     if (this.kabine?.pose) { const q = this.kabine.pose; dinge.kabine.push({ p: q.p, up: q.up, f: q.f, s: SM.gross(this.kabine) ? 1 : 1.15, col: this.kabine.col }); } for (const k in dinge) R.setInstances(k, dinge[k]);
     R.setInstances('mossling', folk); this.kleinleben?.(dt, time, eye);

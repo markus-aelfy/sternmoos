@@ -100,6 +100,8 @@ vD=uDir;vP=p;vN=aN;vC=aC.rgb;vM=aM.x;vTag=aM.w;vTint=vec3(1);vRnd=0.;gl_Position
        Phase 0: rechter Fuß setzt vorn auf. Gang 1 ist hüpfendes Laufen mit Flugphase, kleinere Werte sind ruhigeres Gehen. Wie weit ein Umlauf reicht, rechnet SM.umlauf in props.js; hin und stand müssen dazu passen. */
     const farbe = h => `vec3(${hex(h).map(x => x.toFixed(4)).join()})`, KL = Array.from({ length: 16 }, (_, i) => SM.KLEIDUNG[i] || {}), feld = (typ, f) => `${typ}[16](${KL.map(f).join()})`;
     const FIGUR = `layout(location=9) in vec4 iA;layout(location=10) in vec4 iB;
+/* Nur Mooslinge, siehe glieder in bewegung.js. gR, gL: Fußsohle rechts und links im Körperrahmen (xyz) und Neigung; gH: Griffpunkt, w = Gewicht rechts in Tausendsteln + Gewicht links; gW: Fußdrehung rechts, links, Steigung, halber Handabstand */
+layout(location=11) in vec4 gR;layout(location=12) in vec4 gL;layout(location=13) in vec4 gH;layout(location=14) in vec4 gW;
 const vec3 SCHAL[8]=vec3[8](${SM.SCHALFARBEN.map(farbe).join()});
 const int KLEID[16]=${feld('int', k => (k.teile || []).reduce((a, t) => a | 1 << KLEIDUNGSSTUECK[t], 0))};
 const float HUB[16]=${feld('float', k => (k.hub || 0).toFixed(4))};
@@ -113,55 +115,62 @@ bool fehlt(int K,int I){if(K<16||K>=112)return false;
  if(K<32)return K-16!=(I&7);if(K<48)return ((K>>((I>>8)&3))&1)==0;if(K<64)return ((K>>((I>>10)&3))&1)==0;int b=(I>>12)&15;
  if(K<80){K-=64;if(K==5)kFarbe*=ROCK[b];else if(K==2||K==6||K==7)kFarbe*=HUT[b];return ((KLEID[b]>>K)&1)==0;}
  if(K>=96){int m=(I>>6)&3;kFarbe=m>0&&((K>>(m-1))&1)==1?vec3(.965,.933,.874):SCHAL[(I>>3)&7];}return false;}
+float zuf(float a){return fract(sin(a*12.9898)*43758.547);}
 /* Arm: heben nach vorn, abspreizen, nach innen drehen, Ellbogen; kLang: gestreckt */
 float kLang;
 vec4 arm(int G,float s,vec4 a,float atem,float hub,float r){float t=uTime;kLang=1.;
- if(G==1){if(s>0.)return a;kLang=1.42;return vec4(.12,2.45+.34*sin(t*9.),0.,.1);}
+ if(G==1){float q=zuf(r+.3);if(q>.2&&s*(q>.6?-1.:1.)>0.)return a;kLang=1.42;return vec4(.12,2.45+mix(.24,.4,r)*sin(t*mix(6.5,10.,q)+(s>0.?1.2:0.)),0.,.1+.15*sin(t*mix(6.5,10.,q)-.8));}
  if(G==2){kLang=1.12;return vec4(1.36+.05*atem+hub,.06,.42,.16);}
  if(G==3)return vec4(.92,.16,.3,.3);
  if(G==4)return vec4(.2,.17,.1,.1);
  if(G==5){kLang=1.08;return vec4(1.12-.42*s*sin(t*5.),.08,.36,.4);}
- if(G==6){kLang=1.42;return vec4(.1,2.55+.24*sin(t*11.+r*6.28+s*.5),0.,0.);}
+ if(G==6){kLang=1.42;float q=step(.5,zuf(r+.7));return vec4(.1+q*.5*max(0.,sin(t*8.+s*1.57)),2.55+mix(.24,.12,q)*sin(t*11.+r*6.28+s*.5)-q*.35*max(0.,-sin(t*8.+s*1.57)),0.,q*.5*max(0.,-sin(t*8.+s*1.57)));}
  if(G==7){kLang=1.22;return vec4(1.78+.05*atem,.06,.34,.2);}
  if(G==8){kLang=1.5;return vec4(-.12,2.72+.07*sin(t*2.3+s),0.,.12);}
- if(G==9)return s<0.?vec4(.95+.34*sin(t*3.1+r*9.),.42+.22*sin(t*2.3+r*5.),.1,.75+.25*sin(t*3.7)):vec4(.55+.22*sin(t*2.6+r*7.),.34,.12,.5);
+ if(G==9){float q=sin(t*.62+r*20.),b=smoothstep(.35,.7,q),z=smoothstep(.35,.7,-q);vec4 v=s<0.?vec4(.95+.34*sin(t*3.1+r*9.),.42+.22*sin(t*2.3+r*5.),.1,.75+.25*sin(t*3.7)):vec4(.55+.22*sin(t*2.6+r*7.),.34,.12,.5);
+  v=mix(v,vec4(.62+.1*sin(t*3.),.95+.16*sin(t*2.7+s),-.1,.45),b);return mix(v,s*(r>.5?-1.:1.)>0.?vec4(1.75+.16*sin(t*4.4),.35,.1,.9+.3*sin(t*4.4)):vec4(.2,.42,.35,1.1),z);}
  return a;}
 vec3 kDreh,kOrt;
 mat2 dr(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
-float zuf(float a){return fract(sin(a*12.9898)*43758.547);}
 vec3 leibR(vec3 v){v.zx=dr(kDreh.x)*v.zx;v.yz=dr(kDreh.y)*v.yz;v.xy=dr(kDreh.z)*v.xy;return v;}
+vec3 leibZu(vec3 p){vec3 v=p-kOrt-vec3(0.,.05,0.);v.xy=dr(-kDreh.z)*v.xy;v.yz=dr(-kDreh.y)*v.yz;v.zx=dr(-kDreh.x)*v.zx;return v+vec3(0.,.05,0.);}
 vec3 leib(vec3 p){return leibR(p-vec3(0.,.05,0.))+vec3(0.,.05,0.)+kOrt;}
 void figur(inout vec3 p,inout vec3 n,int T,float w){
 int I=int(iB.x);if(fehlt(int(aM.w+.5),I)){p=vec3(0.,.1,0.);return;}
-float r=fract(iS.z+iS.x*13.7+dot(iC,vec3(3.1,5.7,7.3))),t=uTime,ph=iA.x;int A0=int(iA.z+.5);kH=clamp(iA.w,0.,1.);kV=A0/20;kG=A0%20;float ohne=kG>9?1.:0.;kG%=10;
+float r=fract(iS.z+iS.x*13.7+dot(iC,vec3(3.1,5.7,7.3))),t=uTime,ph=iA.x;int A0=int(iA.z+.5);kH=clamp(iA.w,0.,1.);kG=A0&31;kV=(A0>>5)&31;float ohne=A0>1023?1.:0.;
 float breit=I==0?1.:mix(.92,1.1,float((I>>16)&7)/7.),hoch=I==0?1.:mix(.95,1.06,float((I>>19)&7)/7.);vec2 blick=zwei(iB.y);vec3 zug=drei(iB.z),mi=drei(iB.w);if(iB.z==0.)zug=vec3(.5);zug=zug*2.-1.;
-float winkt=st(1),haelt=st(2),sitzt=st(3)+st(7),schlaeft=st(4),werkt=st(5),jubelt=st(6),streckt=st(8),redet=st(9);
+float winkt=st(1),haelt=st(2),sitzt=st(3)+st(7),schlaeft=st(4),werkt=st(5),jubelt=st(6),streckt=st(8),redet=st(9),gaehnt=st(10),steig=gW.z;
 float g=clamp(iA.y,0.,1.)*(1.-sitzt)*(1.-schlaeft),ruh=1.-g,s1=sin(ph),c1=cos(ph),stand=.6-.24*g,hin=.075*g*(2.-g),atem=mix(sin(t*1.9+r*6.28),sin(t*1.15+r*6.28)*1.6,schlaeft)*(1.-.7*g),wach=1.-schlaeft;
 float w5=sin(t*5.),w11=sin(t*11.+r*6.28);
 /* Gewicht wandert im Stehen von Bein zu Bein */
 float gb=t*.19+r*23.,gi=floor(gb),gw=(mix(zuf(gi+r),zuf(gi+1.+r),smoothstep(0.,.22,gb-gi))*2.-1.)*ruh*wach*(1.-sitzt)*(1.-jubelt);
-kDreh=vec3(-.11*c1*g+.05*redet*sin(t*1.7+r*5.),.07*g+.025*sin(2.*ph+.6)*g+werkt*(.06+.05*w5)-.07*jubelt-.05*sitzt-.13*streckt+.09*zug.x,.075*s1*g+.018*sin(t*.9+r*9.)*ruh*wach+.045*gw+.07*jubelt*w11-.06*winkt+.05*streckt*sin(t*1.3)-zug.y*(.06-.16*g));
+kDreh=vec3(-.11*c1*g+.05*redet*sin(t*1.7+r*5.),.07*g+.025*sin(2.*ph+.6)*g+werkt*(.06+.05*w5)-.07*jubelt-.05*sitzt-.13*streckt+.09*zug.x+.2*max(steig,0.)+.06*min(steig,0.)-.06*gaehnt,.075*s1*g+.018*sin(t*.9+r*9.)*ruh*wach+.045*gw+.07*jubelt*w11-.06*winkt+.05*streckt*sin(t*1.3)-zug.y*(.06-.16*g));
 kOrt=vec3(-.007*s1*g+.011*gw,g*(g*.016*(1.-cos(2.*ph-6.28318*stand))-.006)-.036*sitzt-.0025*abs(gw)+.004*streckt,0.);
-if(T>=231&&T<=234){ /* Beine: Fuß geht auf dem Boden rückwärts, dann im Bogen nach vorn */
- float s=(T&1)==1?-1.:1.,u=fract(ph/6.28318+(s>0.?.5:0.)),k=max(0.,(u-stand)/(1.-stand)),e=k*k*(3.-2.*k);
- float z=u<stand?1.-2.*u/stand:2.*e-1.,ab=u<stand?.6*smoothstep(.68*stand,stand,u)-.38*smoothstep(.22*stand,0.,u):mix(.6,-.38,smoothstep(.1,.95,k));
- vec3 H=leib(vec3(s*.04,.066,0.)),A=vec3(s*.041,.024+g*(.034*sin(3.14159*k)+(ab>0.?.042:-.02)*sin(ab)),hin*z/breit);
- ab=ab*g+.25*schlaeft;A=mix(A,vec3(s*.047,.03+.004*sin(t*2.1+s+r*6.),.074),sitzt);ab=mix(ab,-1.2+.12*sin(t*2.1+s+r*6.),sitzt);
- if(T>=233){p-=vec3(s*.041,.024,0.);p.yz=dr(ab)*p.yz;n.yz=dr(ab)*n.yz;p+=A;}
+if(T>=231&&T<=234){ /* Beine: Der Fuß steht, wo ihn bewegung.js hingesetzt hat, das Bein verbindet ihn mit der Hüfte */
+ float s=(T&1)==1?-1.:1.,ab=s<0.?gR.w:gL.w,dreh=(s<0.?gW.x:gW.y)*(1.-sitzt)*(1.-schlaeft);vec3 F=s<0.?gR.xyz:gL.xyz,B=vec3(breit,hoch,breit);
+ vec3 H=leib(vec3(s*.04,.066,0.)),A=F/B+vec3(0.,.024+(ab>0.?.042:-.02)*sin(ab),0.);
+ A=mix(A,leib(vec3(s*.041,.024,.004)),schlaeft);ab=mix(ab,.25,schlaeft);A=mix(A,vec3(s*.047,.03+.004*sin(t*2.1+s+r*6.),.074),sitzt);ab=mix(ab,-1.2+.12*sin(t*2.1+s+r*6.),sitzt);
+ if(T>=233){p-=vec3(s*.041,.024,0.);p.yz=dr(ab)*p.yz;n.yz=dr(ab)*n.yz;p.zx=dr(dreh)*p.zx;n.zx=dr(dreh)*n.zx;p+=A;}
  else{vec3 d=A-H;float a=-atan(d.z,-d.y);vec3 q=vec3(p.x-s*.04,0.,p.z)*sqrt(clamp(.042/length(d),.55,1.15));q.yz=dr(a)*q.yz;n.yz=dr(a)*n.yz;p=H+d*w+q;}
- p*=vec3(breit,hoch,breit);return;}
+ p*=B;return;}
 if(T==235||T==236){ /* Arme, gespiegelt gerechnet: +x ist außen. a = heben nach vorn, abspreizen, nach innen drehen, Ellbogen */
  float s=T==235?-1.:1.,v=s*c1*g,hub=.05*g*cos(2.*ph);vec4 a=vec4(.08+.7*v-.25*zug.x*ruh,.34-.06*g+.025*atem+.12*abs(zug.y),0.,.22+.3*g+.25*max(0.,v)),z=arm(kG,s,a,atem,hub,r);float lang=kLang;a=mix(arm(kV,s,a,atem,hub,r),z,kH);lang=mix(kLang,lang,kH);
  p.x*=s;n.x*=s;p-=vec3(.083,.109,0.);p.y*=lang;p.y+=.032;mat2 m=dr(-a.w*w);p.yz=m*p.yz;n.yz=m*n.yz;p.y-=.032;
- m=dr(-a.x);p.yz=m*p.yz;n.yz=m*n.yz;m=dr(a.y);p.xy=m*p.xy;n.xy=m*n.xy;m=dr(-a.z);p.zx=m*p.zx;n.zx=m*n.zx;p+=vec3(.083,.109,0.);p.x*=s;n.x*=s;p=leib(p);n=leibR(n);p*=vec3(breit,hoch,breit);return;}
+ m=dr(-a.x);p.yz=m*p.yz;n.yz=m*n.yz;m=dr(a.y);p.xy=m*p.xy;n.xy=m*n.xy;m=dr(-a.z);p.zx=m*p.zx;n.zx=m*n.zx;p+=vec3(.083,.109,0.);p.x*=s;n.x*=s;
+ if(gH.w>0.){ /* Hand am Griff: Der Arm schwingt sich im Bogen um den Bauch genau dorthin */
+  float fest=s<0.?floor(gH.w)/1000.:fract(gH.w)/.999;if(fest>0.){vec3 S=vec3(s*.083,.109,0.),Z=leibZu((gH.xyz+vec3(s*gW.w,0.,0.))/vec3(breit,hoch,breit)),M=(S+Z)*.5+vec3(s*.03,-.012,0.),e=normalize(Z-M),W=Z-e*.022;
+   vec3 q=aP-S,m2=aN;float u=clamp(-q.y/.05,0.,1.);vec3 d=normalize(mix(M-S,W-M,u)),c=u<1.?mix(mix(S,M,u),mix(M,W,u),u)-d*max(q.y,0.):W+d*(-q.y-.05);
+   vec3 a=vec3(-d.z,0.,d.x);float k=1./max(1.-d.y,.2);q.y=0.;q+=cross(a,q)+cross(a,cross(a,q))*k;m2+=cross(a,m2)+cross(a,cross(a,m2))*k;
+   p=mix(p,c+q,fest);n=normalize(mix(n,m2,fest));}}
+ p=leib(p);n=leibR(n);p*=vec3(breit,hoch,breit);return;}
 float kopf=T==240||T==246?1.:T==241||T==242?0.:smoothstep(.118,.165,p.y);
 if(T==237||T==238){ /* Augen: blinzeln in unregelmäßigen Abständen, schnell zu und sanfter auf, manchmal doppelt; müde hängt das Lid */
  float b=t*mix(.27,.36,mi.x)+r*31.,i=floor(b),f=(b-i)/.27,z=.3+2.7*zuf(i+r),d=f-z,zu=smoothstep(-.07,-.01,d)*smoothstep(mix(.17,.42,mi.x),.04,d);if(zuf(i*1.7+r)>.8){d-=.3;zu=max(zu,smoothstep(-.06,0.,d)*smoothstep(.16,.04,d));}
- float froh=jubelt,x=abs(p.x)-.0415,lid=mix(.034,.004,mi.x)-.55*mi.x*x;zu=max(zu,max(schlaeft,max(froh,streckt)));
+ float froh=jubelt,x=abs(p.x)-.0415,lid=mix(.034,.004,mi.x)-.55*mi.x*x;zu=max(zu,max(max(schlaeft,gaehnt),max(froh,streckt)));
  if(T==238){float weg=max(smoothstep(.35,.85,zu),aP.y<.197?smoothstep(.1,.35,mi.x):0.);p.z-=.024*weg;p.y=mix(p.y-max(0.,.0165-mix(.034,.004,mi.x)),.197,weg);}else{p.y=.197+min(p.y-.197,lid)*mix(1.,.15,zu)+(max(schlaeft,.35*(zu-froh)*wach)-froh)*(22.*x*x-.003);n=normalize(mix(n,vec3(n.x,n.y*2.,n.z),zu));}
  float da=.2*zug.z;p.zx=dr(da)*p.zx;n.zx=dr(da)*n.zx;p.y+=.006*blick.y;}
 if(T==239||T==243){ /* Mund: lächeln, erzählen, gähnen, jubeln */
- float o=max(max(jubelt,.8*winkt),max(.95*streckt,mi.y));if(T==243){o=1.-smoothstep(.12,.45,o);p.x*=1.+.32*mi.z-.2*mi.x;p.y=.1745+(p.y-.1745)*(1.+.35*mi.z-.45*mi.x);}else p.x*=mix(1.,.72,max(streckt,mi.y*redet));p=mix(vec3(0.,.1745,.08),p,o);}
+ float o=max(max(jubelt,.8*winkt),max(.95*max(streckt,gaehnt),mi.y));if(T==243){o=1.-smoothstep(.12,.45,o);p.x*=1.+.32*mi.z-.2*mi.x;p.y=.1745+(p.y-.1745)*(1.+.35*mi.z-.45*mi.x);}else p.x*=mix(1.,.72,max(max(streckt,gaehnt),mi.y*redet));p=mix(vec3(0.,.1745,.08),p,o);}
 if(T==240){ /* Blatt federt den Schritten nach */
  p-=vec3(0.,.283,0.);p.y+=abs(p.x-.009)*(-.35*mi.x-.2*abs(zug.x)+.22*g*sin(2.*ph-1.4)+.05*sin(t*1.7+r*5.)+.3*jubelt*w11);
  float a=w*(-.2*g+.2*g*sin(2.*ph-.6-w)+.05*sin(t*1.3+r*6.)-.75*schlaeft+1.1*zug.x),b=w*(-1.1*zug.y+.16*g*sin(ph-.9-w)+.06*sin(t*.83+r*11.)+.22*jubelt*sin(t*11.+r*6.28-1.2)+.1*winkt*sin(t*9.-1.));
@@ -172,7 +181,7 @@ if(T==241){ /* Schalzipfel weht beim Gehen nach hinten */
 if(T==242){float weg=max(ohne,max(schlaeft,sitzt));p=mix(p,vec3(0.,.09,-.06),weg);p.y+=.004*g*sin(2.*ph-1.2);} /* Rucksack wird zum Sitzen und Schlafen abgelegt */
 if(T==230)p.xz*=1.+.016*atem*smoothstep(.13,.08,p.y);
 if(kopf>0.){ /* Kopf: Blick kommt aus iB, dazu nickt und neigt er sich mit */
- float a=kopf*(blick.x*1.2+.07*c1*g),ne=kopf*(-.13*winkt+.03*sin(t*.7+r*4.)*ruh*wach-.05*s1*g+.05*redet*sin(t*2.1+r*3.)-.05*gw+.1*zug.y),ni=kopf*(-.5*blick.y+.05*werkt+.05*g*sin(2.*ph+2.2)-.03*g-.22*streckt+.05*redet*sin(t*4.3+r)+.1*mi.x*wach-.08*zug.x);
+ float a=kopf*(blick.x*1.2+.07*c1*g),ne=kopf*(-.13*winkt+.03*sin(t*.7+r*4.)*ruh*wach-.05*s1*g+.05*redet*sin(t*2.1+r*3.)-.05*gw+.1*zug.y),ni=kopf*(-.5*blick.y+.05*werkt+.05*g*sin(2.*ph+2.2)-.03*g-.22*max(streckt,gaehnt)+.05*redet*sin(t*4.3+r)+.1*mi.x*wach-.08*zug.x);
  p.zx=dr(a)*p.zx;n.zx=dr(a)*n.zx;p.y-=.13;p.yz=dr(ni)*p.yz;n.yz=dr(ni)*n.yz;p.xy=dr(ne)*p.xy;n.xy=dr(ne)*n.xy;p.y+=.13;}
 p.y+=.0022*atem*smoothstep(.05,.13,p.y);p=leib(p);n=leibR(n);p*=vec3(breit,hoch,breit);}
 `;
@@ -347,7 +356,8 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(4 + i); gl.vertexAttribPointer(4 + i, 3, gl.FLOAT, false, 92, i * 12); gl.vertexAttribDivisor(4 + i, 1); }
       for (const i of [9, 10]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 92, 60 + (i - 9) * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); return o;
     };
-    for (const n of SM.PROP_NAMES) { const o = this.inst[n] = netz(SM.FEIN[n] || SM.props[n]); if (SM.NAH?.[n]) o.nah = netz(SM.NAH[n]); }
+    const glied = o => { o.gbuf = gl.createBuffer(); o.gcap = o.gneu = 0; o.glieder = new Float32Array(640); gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.gbuf); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(11 + i); gl.vertexAttribPointer(11 + i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(11 + i, 1); } gl.bindVertexArray(null); };
+    for (const n of SM.PROP_NAMES) { const o = this.inst[n] = netz(SM.FEIN[n] || SM.props[n]); if (SM.NAH?.[n]) o.nah = netz(SM.NAH[n]); if (n === 'mossling') glied(o); }
   }
   /** Teilt Bäume und Steine nach Abstand zur Kamera in feine und sparsame Fassung. Neu geteilt wird nur, wenn sich die Umgebung ändert oder die Kamera ein Stück weiter ist. */
   teileNah(eye) {
@@ -360,7 +370,7 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       o.n = f; o.neu = f * Z; o.nah.n = m; o.nah.neu = m * Z;
     }
   }
-  /** rows: {p,up,f,s,birth,rnd,col,a,b}; a und b sind iA und iB des Mooslings, siehe FIGUR. static = Umgebung, dynamic = bewegte Dinge */
+  /** rows: {p,up,f,s,birth,rnd,col,a,b}; a, b und g sind iA, iB und die Glieder des Mooslings, siehe FIGUR. static = Umgebung, dynamic = bewegte Dinge */
   setInstances(type, rows) {
     const o = this.inst[type], n = rows.length * 23; if (!o.feld || o.feld.length < n) o.feld = new Float32Array(Math.max(230, Math.ceil(n * 1.3))); const a = o.feld;
     for (let i = 0, k = 0; i < rows.length; i++, k += 23) {
@@ -368,6 +378,7 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
       a[k + 9] = r.s; a[k + 10] = r.birth ?? -99; a[k + 11] = r.rnd ?? 0; a[k + 12] = c[0]; a[k + 13] = c[1]; a[k + 14] = c[2]; if (b) { a[k + 15] = b[0]; a[k + 16] = b[1]; a[k + 17] = b[2]; a[k + 18] = b[3]; } else a[k + 15] = a[k + 16] = a[k + 17] = a[k + 18] = 0;
       if (d) { a[k + 19] = d[0]; a[k + 20] = d[1]; a[k + 21] = d[2]; a[k + 22] = d[3]; } else a[k + 19] = a[k + 20] = a[k + 21] = a[k + 22] = 0;
     }
+    if (o.gbuf) { const z = rows.length * 16; if (o.glieder.length < z) o.glieder = new Float32Array(z * 2); rows.forEach((r, i) => o.glieder.set(r.g || SM.GLIEDER, i * 16)); o.gneu = z; }
     o.n = rows.length; o.neu = n; o.frisch = !!o.nah;
   }
   /** Lädt geänderte Instanzen einmal je Bild hoch, in Puffer mit Reserve: Ständig neu angelegte Puffer bringen manche Grafiktreiber zum Absturz */
@@ -375,7 +386,8 @@ void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=u
     this.teileNah(eye);
     for (const n of SM.PROP_NAMES) { const o = this.inst[n]; this.ladeInst(o); if (o.nah) this.ladeInst(o.nah); }
   }
-  ladeInst(o) { const gl = this.gl, z = o.neu; if (!z) return; o.neu = 0; gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf); if (z > o.cap) { o.cap = o.feld.length; gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.feld, 0, z); }
+  ladeInst(o) { const gl = this.gl, z = o.neu; if (!z) return; o.neu = 0; gl.bindBuffer(gl.ARRAY_BUFFER, o.ibuf); if (z > o.cap) { o.cap = o.feld.length; gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.feld, 0, z);
+    if (o.gneu) { gl.bindBuffer(gl.ARRAY_BUFFER, o.gbuf); if (o.gneu > o.gcap) { o.gcap = o.glieder.length; gl.bufferData(gl.ARRAY_BUFFER, o.gcap * 4, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.glieder, 0, o.gneu); o.gneu = 0; } }
   spriteLayout(o) { const gl = this.gl; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); [[0, 3, 0], [1, 4, 12], [2, 3, 28]].forEach(([i, n, f]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, f); }); gl.bindVertexArray(null); }
   buildStars() {
     const gl = this.gl, r = rng(4), a = [], o = this.stars = { vao: gl.createVertexArray(), buf: gl.createBuffer(), n: 4200 }, M = V.norm([.4, .8, .3]);

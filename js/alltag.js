@@ -117,7 +117,7 @@ Object.assign(SM.Life.prototype, {
     m.tp += dt; if (m.rest > 0) m.rest -= dt; if (m.joy > 0) return;
     if (m.spur) { const s = m.spur; s.s += dt * s.v; if (s.s >= s.len[s.len.length - 1]) { m.spur = null; m.pos = s.pts[s.pts.length - 1]; s.dann(); } return; }
     if (m.wartet) return; if (m.sitzt) { m.ruhe -= dt; if (m.ruhe <= 0 || !this.baenke?.some(b => b.cell === m.sitzt.cell)) this.aufstehen(m); return; } if (m.wait > 0) { m.wait -= dt; if (m.wait <= 0) m.mit = null; return; }
-    m.t += dt * m.v / 1.9 * (this.c.path[m.to] ? 1.35 : 1); if (m.t < 1) return; m.last = m.from; m.from = m.to; m.t = 0; this.weiter(m);
+    m.t += dt * (m.soll?.eng ?? 1) * m.v / 1.9 * (this.c.path[m.to] ? 1.35 : 1); if (m.t < 1) return; m.last = m.from; m.from = m.to; m.t = 0; this.weiter(m);
   },
   weiter(m) {
     if (m.phase === 'zurueck' && m.heim === this.slot) this.phase(m, this.r() < .65 ? 'bummel' : 'heim'); if (m.phase === 'bummel' && m.rest <= 0) this.phase(m, 'heim'); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'hin');
@@ -156,8 +156,17 @@ Object.assign(SM.Life.prototype, {
     if (!r.q) { r.q = this.ablauf(m); r.i = 0; r.t = 0; r.tu = false; if (r.sofort || (r.neu && (m.phase === 'schlaf' || m.phase === 'morgen'))) { const p = P[r.q[0]]; Object.assign(r, { x: p.x, z: p.z, f: [...p.f], tu: true, sofort: false, neuDa: true }); } r.neu = false; }
     const letzte = r.i >= r.q.length, p = letzte ? { ...Q.tuer, f: [-Q.tuer.f[0], -Q.tuer.f[1]] } : P[r.q[r.i]];
     if (letzte && (m.phase === 'abend' || m.phase === 'schlaf')) { this.feierabend(m); return; }
-    if (!r.tu) { if (this.laufe(r, p, dt)) { if (letzte) { this.feierabend(m); return; } r.tu = true; r.t = 0; r.p = p; } return; }
-    r.p = p; r.t += dt; const sek = m.phase === 'schlaf' ? 13 : m.phase === 'morgen' && p.id === 'bett' ? 3.5 : p.sek || 9; if (r.t > sek) { r.tu = false; r.i++; }
+    if (!r.tu) {
+      if (r.auf > 0) { r.auf -= dt; r.geht = false; return; } const v = letzte ? null : this.davor(p);
+      if (r.wende === p || this.laufe(r, v ? { ...p, ...v } : p, dt)) { if (letzte) { this.feierabend(m); return; } if (v) { r.wende = p; if (r.f[0] * p.f[0] + r.f[1] * p.f[1] < .93) return; r.x = p.x; r.z = p.z; } r.wende = null; r.tu = true; r.t = 0; r.p = p; }
+      return;
+    }
+    r.p = p; r.t += dt; const sek = m.phase === 'schlaf' ? 13 : m.phase === 'morgen' && p.id === 'bett' ? 3.5 : p.sek || 9; if (r.t > sek) { r.tu = false; r.i++; const v = this.davor(p); if (v) { r.x = v.x; r.z = v.z; r.auf = .4; } }
+  },
+  /** Der Fleck vor Stuhl oder Bett, auf dem man sich umdreht, bevor man sich setzt oder legt; null, wo davor kein Platz ist */
+  davor(p) {
+    const l = Math.hypot(p.x, p.z); if (l < .16 || p.pose !== 'sitzen' && p.pose !== 'liegen') return null; const d = p.pose === 'liegen' ? [-p.x / l, -p.z / l] : p.f, a = p.pose === 'liegen' ? .19 : .13, x = p.x + d[0] * a, z = p.z + d[1] * a;
+    return Math.hypot(x, z) < l - .05 ? { x, z } : null;
   },
   /** Läuft im Zimmer zu einem Platz, um die Mitte herum statt durch Möbel. Liefert true, wenn er da ist. */
   laufe(r, p, dt) {
@@ -232,11 +241,13 @@ Object.assign(SM.Life.prototype, {
   /** Mitreisende sitzen nur dann sichtbar in der Kabine, wenn die Kamera drin ist */
   /** Freien Sitz in der Fähre nehmen; wer begleitet wird, bekommt den Platz an der Frontscheibe */
   setzen(m, s) { const da = i => s.who.find(x => x !== m && x.platzNr === i), frei = () => { let i = 0; while (da(i) && i < SM.SITZE.length - 1) i++; return i; }; if (m === this.K.folge && da(0)) { const x = da(0); x.platzNr = -1; m.platzNr = 0; if (!s.who.includes(m)) s.who.push(m); x.platzNr = frei(); return; } m.platzNr = frei(); if (!s.who.includes(m)) s.who.push(m); },
-  sitz(m, folk, time) { const s = m.schiff; if (!s || !s.pose) return; const q = s.pose, S = V.cross(q.up, q.f), a = SM.SITZE[m.platzNr % SM.SITZE.length], k = SM.gross(s) ? 1 : 1.15; m.pos = V.add(V.mad(q.p, q.up, a[1] * k), V.add(V.mul(S, a[0] * k), V.mul(q.f, a[2] * k))); m.f = q.f; m.auf = q.up; if (s === this.kabine && !m.versteckt) folk.push({ p: m.pos, up: V.norm(V.mad(q.up, S, Math.sin(time * 1.3 + m.id) * .03)), f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, 3, this.dt), b: this.miene(m, this.dt) }); },
+  sitz(m, folk, time, by) { const s = m.schiff; if (!s || !s.pose) return; const q = s.pose, S = V.cross(q.up, q.f), a = SM.SITZE[m.platzNr % SM.SITZE.length], k = SM.gross(s) ? 1 : 1.15; m.pos = V.add(V.mad(q.p, q.up, a[1] * k), V.add(V.mul(S, a[0] * k), V.mul(q.f, a[2] * k))); m.f = q.f; m.auf = q.up; const koffer = this.inHand(m, 'koffer', this.dt); if (s !== this.kabine) return; let griff = null; if (koffer && by) { /* auf dem Schoß */ const g = SM.GRIFF.koffer.p; griff = V.add(V.mad(m.pos, q.up, g[1] * m.s), V.mul(q.f, g[2] * m.s)); if (!m.versteckt) by.koffer.push({ p: griff, up: q.up, f: q.f, s: .68 * m.s * koffer[1] }); }
+    const glied = this.greife(m, m.pos, q.up, q.f, griff, SM.GRIFF.koffer.halb, koffer?.[2] || 0, koffer?.[2] || 0); if (!m.versteckt) folk.push({ g: glied, p: m.pos, up: V.norm(V.mad(q.up, S, Math.sin(time * 1.3 + m.id) * .03)), f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, 3, this.dt), b: this.miene(m, this.dt) }); },
   /** Alle, die im offenen Zimmer sind */
   imRaum(m, folk, by, time) {
     const Q = this.raum; if (!Q || Q.c !== m.c) return; let r = m.r; if (m !== this.K.folge) { const P = Q.plaetze, da = this.K.folge?.r?.p, i = P.findIndex((p, k) => p !== da && (k + m.id) % 2 === 0 && !this.folk.some(x => x !== m && x.c === m.c && x.wo === 'drin' && x.r?.p === p)); r = m.r ||= { fest: true }; if (!r.p || r.p === da) { const p = P[Math.max(0, i)]; m.r = r = { fest: true, p, tu: true, x: p.x, z: p.z, f: p.f }; } } if (!r) return;
-    const q = this.sanft(m, this.haltung(m, r, time), r); SM.raumleben.figur(this, m, q, r, time); if (m === this.K.folge) SM.raumleben.schritt(this, m, time); m.pos = q.p; m.f = q.f; m.auf = q.up; m.haltung = q; const pose = r.tu && r.p ? r.p.pose : '', nr = m.gang > .3 || !r.tu ? 0 : pose === 'liegen' ? (m.phase === 'schlaf' || r.liegt ? 4 : 8) : pose === 'sitzen' ? r.p.ding ? 7 : 3 : pose === 'arbeiten' ? 5 : r.p.ding || pose === 'halten' ? 2 : 0, hand = this.inHand(m, q.ding, this.dt), warm = m.decke = clamp((m.decke || 0) + (nr === 4 ? this.dt * 1.4 : -this.dt * 4)); this.laute(m, this.dt); if (warm > 0) by.decke.push({ p: V.mad(q.p, q.up, .03 * (1 - warm)), up: q.up, f: q.f, s: m.s * smooth(0, 1, warm) * (1 + Math.sin(time * 1.15 + m.oa) * .012), col: SM.PALETTE[(Q.c * 5 + 2) % 8].roof }); if (!m.versteckt) folk.push({ p: q.p, up: q.up, f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, nr, this.dt, true), b: this.miene(m, this.dt, r.geht || m.frei ? m.sanft.p.v : undefined, m.sanft.d) }); if (hand && by[hand[0]]) by[hand[0]].push({ p: q.dp, up: q.dup || (m.versteckt ? Q.Y : q.up), f: q.df || q.F, s: m.s * hand[1] });
+    const q = this.sanft(m, this.haltung(m, r, time), r); if (!m.versteckt) this.halten(m, q, r, time); SM.raumleben.figur(this, m, q, r, time); if (m === this.K.folge) SM.raumleben.schritt(this, m, time); m.pos = q.p; m.f = q.f; m.auf = q.up; m.haltung = q; const pose = r.tu && r.p ? r.p.pose : '', nr = m.gang > .3 || !r.tu ? 0 : pose === 'liegen' ? (m.phase === 'schlaf' || r.liegt ? 4 : 8) : pose === 'sitzen' ? r.p.ding ? 7 : 3 : pose === 'arbeiten' ? 5 : r.p.ding || pose === 'halten' ? 2 : 0, hand = this.inHand(m, q.ding, this.dt), warm = m.decke = clamp((m.decke || 0) + (nr === 4 ? this.dt * 1.4 : -this.dt * 4)); this.laute(m, this.dt); if (warm > 0) by.decke.push({ p: V.mad(q.p, q.up, .03 * (1 - warm)), up: q.up, f: q.f, s: m.s * smooth(0, 1, warm) * (1 + Math.sin(time * 1.15 + m.oa) * .012), col: SM.PALETTE[(Q.c * 5 + 2) % 8].roof }); const G = SM.GRIFF[hand?.[0]], fest = hand && q.ding === hand[0] && !(m.gang > .5) ? hand[2] : 0; this.fuesse(m, q.p, q.up, q.f, this.dt, null, r.hoch > 0 ? 'luft' : r.tu && (pose === 'sitzen' || nr === 4)); const glied = this.greife(m, q.p, q.up, q.f, fest && G ? q.dp : null, G?.halb || 0, hand?.[0] === 'buch' && (time + m.oa * 3) % 7 < .6 ? .3 * fest : fest /* umblättern */, G?.halb ? fest : 0);
+    if (!m.versteckt) folk.push({ g: glied, p: q.p, up: q.up, f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: this.geste(m, nr, this.dt, true), b: this.miene(m, this.dt, r.geht || m.frei ? m.sanft.p.v : undefined, m.sanft.d) }); if (hand && by[hand[0]]) by[hand[0]].push({ p: q.dp, up: q.dup || (m.versteckt ? Q.Y : q.up), f: q.df || q.F, s: m.s * hand[1] });
   },
 
   /* ================= Zeit und Worte ================= */

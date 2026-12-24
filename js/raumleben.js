@@ -111,7 +111,7 @@ SM.LOSE = 26; // so viele eigene Netze darf ein Raum haben
       const Y = raum.Y, w5 = Math.sin(t * 5);
       if (ding === 'hammer') { const T = V.tangent(V.sub(e.p, q.p), Y), auf = .5 + .5 * w5, a = .05 + auf * 1.05, u = V.add(V.mul(T, Math.cos(a)), V.mul(Y, Math.sin(a))), f = V.sub(V.mul(T, Math.sin(a)), V.mul(Y, Math.cos(a))), griff = V.mad(V.mad(e.p, Y, .034 + auf * .02), T, -.092); return { p: V.mad(griff, u, .036), up: u, f }; }
       const S = SPITZE[ding]; if (!S) return null; const c = { ruehren: [Math.cos(t * 3) * .014, 0, Math.sin(t * 3) * .012], malen: [Math.sin(t * 1.1) * .045, Math.sin(t * 1.7 + 1) * .04, .004 + .004 * Math.sin(t * 2.3)], schueren: [Math.sin(t * 1.3) * .03, 0, Math.sin(t * 2.5) * .02], halten: [Math.sin(t * 1.5) * .008, Math.sin(t * 2.1) * .004, 0], zeichnen: [Math.sin(t * .9) * .045, 0, Math.sin(t * 1.4) * .025] }[e.tun] || [0, 0, 0];
-      const spitze = punkt(e, ...c), T = V.norm(V.sub(spitze, V.mad(V.mad(q.p, Y, .15 * s), q.F, .03 * s))), oben = Math.abs(V.dot(T, Y)) > .95 ? q.F : Y, N = V.tangent(oben, T); return { p: V.mad(spitze, T, -S[0] * s), up: V.add(V.mul(T, S[1]), V.mul(N, S[2])), f: V.sub(V.mul(T, S[2]), V.mul(N, S[1])) };
+      const spitze = punkt(e, ...c), T = V.norm(V.sub(spitze, V.mad(V.mad(V.mad(q.p, Y, .12 * s), q.F, .05 * s), q.S, -.06 * s))), oben = Math.abs(V.dot(T, Y)) > .95 ? q.F : Y, N = V.tangent(oben, T); return { p: V.mad(spitze, T, -S[0] * s), up: V.add(V.mul(T, S[1]), V.mul(N, S[2])), f: V.sub(V.mul(T, S[2]), V.mul(N, S[1])) };
     },
   };
 })();
