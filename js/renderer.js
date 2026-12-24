@@ -196,7 +196,7 @@ void main(){vT=length(aN)-1.;vL=texelFetch(uCells,ivec2(int(aI.x+.5),0),0)*aW.x+
     this.program('ground', GVS, LIGHT + `centroid in vec3 vP,vN;centroid in vec4 vL;centroid in float vT;uniform vec3 uDust[2],uMoss[2];uniform float uGlow;out vec4 o;
 void main(){float fw=length(fwidth(vP));vec3 up=normalize(vP),N=unit(vN,up);/* Jede Rauschstufe mischt zwei verdrehte Gitter: Ein einzelnes zieht sich dort, wo der Hang an einer Gitterachse entlangläuft, zu Streifen und Balken */
 vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*vP,r=mat3(.7071,-.5,.5,0.,.7071,.7071,-.7071,-.5,.5)*vP;
-float hgt=length(vP)-uR-vT,steep=smoothstep(.16,.42,1.-dot(N,up)),n1=vn(q*1.1),n2=.5+.68*(vn(r*3.7)+vn(q*4.3)-1.),n3=.5+.68*(vf(q,13.,fw)+vf(r,15.1,fw)-1.),night=1.-dayAt(vP);
+float hgt=length(vP)-uR-vT,steep=smoothstep(.16,.42,1.-dot(N,up)),n1=vn(q*1.1),n2=.5+.68*(vn(r*3.7)+vn(q*4.3)-1.),n3=fein(fw,13.)>0.?.5+.68*(vf(q,13.,fw)+vf(r,15.1,fw)-1.):.5,night=1.-dayAt(vP);
 vec3 dust=mix(lin(uDust[0]),lin(uDust[1]),smoothstep(.25,.75,n1*.65+n2*.35));dust*=.88+.22*n3;dust*=1.+hgt*1.6;
 float e=vL.x+(n2-.5)*.5+(n3-.5)*.16,mo=smoothstep(.40,.47,e);
 vec3 ms=mix(lin(uMoss[0]),lin(uMoss[1]),smoothstep(.2,.85,n2*.6+n3*.25+vL.x*.25));ms*=.86+.26*vf(r,31.,fw);
@@ -208,7 +208,7 @@ if(steep>0.&&hgt>-.2){float h=length(vP)-uR,rn=.5+.68*(vf(r,8.,fw)+vf(q,9.7,fw)-
 vec3 rk=mix(lin(uDust[0])*.6,lin(uDust[1])*.8,smoothstep(.08,.4,ly)*smoothstep(1.,.86,ly)*.5+rn*.3+n3*.25);rk*=1.-.3*smoothstep(.06,.0,ri)*smoothstep(.56,.72,vn(r*2.9+n3*.3))*fein(fw,14.);rk*=.86+.28*vf(r,41.,fw);
 a=mix(a,mix(rk,ms*.85,mo*smoothstep(.5,.62,n2*.55+rn*.45)*.75),steep);}
 float sh=smoothstep(-.03,-.22,hgt);a=mix(a,mix(vec3(.62,.52,.42),vec3(.18,.26,.32),smoothstep(-.12,-.5,hgt)),sh*.8);
-float bu=fein(fw,9.);if(bu>0.)N=normalize(N+(vec3(vn(q*9.),vn(r*9.+7.),vn(q*9.+13.))-.5+(vec3(vn(r*21.),vn(q*21.+7.),vn(r*21.+13.))-.5)*.5*fein(fw,21.))*mix(.28,.42,mo)*bu);
+float bu=fein(fw,9.);if(bu>0.){vec3 w=vec3(vn(q*9.),vn(r*9.+7.),vn(q*9.+13.))-.5;float f=fein(fw,21.);if(f>0.)w+=(vec3(vn(r*21.),vn(q*21.+7.),vn(r*21.+13.))-.5)*.5*f;N=normalize(N+w*mix(.28,.42,mo)*bu);}
 vec3 c=shade(a,N,vP,0.);c+=a*vec3(1.,.50,.18)*vL.y*night*.85;if(night>0.)c+=ms*mo*night*uGlow*(.22+.75*smoothstep(.4,.8,vn(vP*2.1+4.)*.65+n2*.35));o=vec4(enc(c),1.);}`);
     this.program('water', GVS, LIGHT + `centroid in vec3 vP,vN;centroid in vec4 vL;centroid in float vT;uniform vec3 uWater;out vec4 o;
 void main(){float fw=length(fwidth(vP));vec3 up=normalize(vP),Vv=normalize(uEye-vP);float day=dayAt(vP),th=smoothstep(.32,.5,vL.x+(vn(vP*2.5)-.5)*.3);
@@ -284,12 +284,12 @@ float schatten(float z){float a=verdeckt(z);vec2 e=1./vec2(textureSize(uD,0));ve
 if(max(max(k.x,k.y),max(k.z,k.w))>z*.02){float m=(verdeckt(n.x)+verdeckt(n.y)+verdeckt(n.z)+verdeckt(n.w))*.25;a=max((a+2.*m)/3.,m-.05);}return a;}
 /* Vier Teilpunkte je Bildpunkt lassen an starken Kanten noch Stufen stehen, weil Helles beim Mitteln überwiegt. Hier wird entlang der Kante in Sehhelligkeit nachgeglättet. */
 vec3 seh(vec2 u){return sqrt(max(texture(uT,clamp(u,vec2(0.),uM)).rgb,0.));}
-vec3 kante(){vec2 e=1./vec2(textureSize(uT,0));const vec3 L=vec3(.3,.59,.11);vec3 m=seh(uv);float M=dot(m,L),a=dot(seh(uv+vec2(-e.x,-e.y)),L),b=dot(seh(uv+vec2(e.x,-e.y)),L),c=dot(seh(uv+vec2(-e.x,e.y)),L),d=dot(seh(uv+e),L);
-float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));if(hi-lo<max(.035,hi*.09))return m;
+vec3 kante(float z){vec2 e=1./vec2(textureSize(uT,0));const vec3 L=vec3(.3,.59,.11);vec3 m=seh(uv);float M=dot(m,L),a=dot(seh(uv+vec2(-e.x,-e.y)),L),b=dot(seh(uv+vec2(e.x,-e.y)),L),c=dot(seh(uv+vec2(-e.x,e.y)),L),d=dot(seh(uv+e),L);
+float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));if(hi-lo<max(.035,hi*.09)*(1.+3.*smoothstep(6.,22.,z)))return m;
 vec2 k=vec2((c+d)-(a+b),(a+c)-(b+d));k*=1./(min(abs(k.x),abs(k.y))+max((a+b+c+d)*.03,.008));k=clamp(k,-6.,6.)*e;
 vec3 A=.5*(seh(uv-k/6.)+seh(uv+k/6.)),B=A*.5+.25*(seh(uv-k*.5)+seh(uv+k*.5));float l=dot(B,L);return l<lo||l>hi?A:B;}
 vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante();c=dec(c*c);float a=uAoK>0.?mix(1.,schatten(z),uAoK):1.;c*=mix(vec3(.24,.21,.33),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
+void main(){vec2 bi=uv/uK;float z=tiefe(uv);vec3 c=kante(z);c=dec(c*c);float a=uAoK>0.?mix(1.,schatten(z),uAoK):1.;c*=mix(vec3(.24,.21,.33),vec3(1.),a);c+=texture(uB,uv).rgb*.13;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);if(uW.z>0.)c=mix(c,flug(bi),uW.z*smoothstep(12.,40.,z));vec2 q=bi-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.)-.5)/255.;o=vec4(c,1.);}`);
   }
 
   /* ---------- Netze ---------- */
