@@ -18,12 +18,15 @@ Jeder Moosling hat eine Wohnung und eine Arbeit. Er schläft, frühstückt, geht
 
 **Begleiten:** Klick einen Moosling an oder öffne *Bewohner* hinter den drei Punkten (`M`). Die Kamera folgt ihm durch die Stadt, in seine Wohnung, zur Arbeit und in der Fähre bis auf den anderen Mond. Die Sonne richtet sich dabei nach seiner Uhr.
 
+Unterwegs plaudern Mooslinge miteinander, ruhen sich auf Bänken aus und warten geduldig am Bahnsteig. Wer im Flug aus dem Fenster schaut, sieht mit etwas Glück einen Sternenwal. Und wer durch die Augen einer schlafenden Figur blickt, träumt vom Fliegen.
+
 | Taste | Wirkung |
 |---|---|
 | `V` | über der Schulter oder durch die Augen |
 | `Eingabe` | selbst steuern oder wieder loslassen |
 | `WASD`, Pfeile | laufen, `Umschalt` rennt, Leertaste hüpft |
 | `E` | Tür öffnen, etwas benutzen, grüßen, Fähre nehmen |
+| `K` | Kino: die Kamera gleitet von selbst durch ruhige Einstellungen |
 | `T` / `N` | Zeit schneller / nächster Moosling |
 | Ziehen, Mausrad | umsehen, Abstand |
 | `Esc` | zurück zum Mond |

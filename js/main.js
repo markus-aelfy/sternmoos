@@ -85,7 +85,7 @@
   function camera() {
     if (G.blick) { // freie Kamera: { eye, at, up, fov, near, far, ao, lamp, dist }
       const b = G.blick, proj = M4.persp(b.fov || .9, innerWidth / innerHeight, b.near || .02, b.far || 1500), vp = M4.mul(proj, M4.look(b.eye, b.at, b.up));
-      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp, warp: b.warp, up: b.up, near: b.near || .02, far: b.far || 1500, figur: b.figur }; ueberblenden(); return;
+      view = { span: 1, eye0: b.eye, eye: b.eye, focus: b.at, dist: b.dist ?? 4, proj, vp, ivp: M4.inv(vp), fov: b.fov || .9, ao: b.ao, lamp: b.lamp, warp: b.warp, up: b.up, near: b.near || .02, far: b.far || 1500, figur: b.figur, traum: b.traum }; ueberblenden(); return;
     }
     const P = G.colony.p, asp = innerWidth / innerHeight, z = cam.zoom, s = smooth(.5, 1, z), fit = (P.R + 3.5) / Math.sin(FOV / 2) / Math.min(1, asp * (asp < 1 ? .95 : 1)), dist = 12.5 * Math.pow(fit / 12.5, z), tilt = cam.pitch ??= autoPitch(z), rf = mix(P.R + 1, 0, s) + cam.high;
     const lift = document.body.classList.contains('intro') ? -P.R * .30 : 0, fc = V.mad(V.mul(cam.f, rf), cam.u, lift), back = V.add(V.mul(cam.f, Math.cos(tilt)), V.mul(cam.u, -Math.sin(tilt))), eye0 = V.mad(fc, back, dist), eye = V.mad(eye0, V.norm(eye0), cam.bump), proj = M4.persp(FOV, asp, .5, 260), vm = M4.look(eye, fc, V.add(V.mul(cam.u, Math.cos(tilt)), V.mul(cam.f, Math.sin(tilt)))), vp = M4.mul(proj, vm);
@@ -325,11 +325,11 @@
     try { load(G.colony, G.slot); show('Kurz gestolpert', 'Es geht weiter'); } catch (x) { console.error(x); }
   }
   /** Nachbarplaneten; nach dem Begleiten gleiten sie an ihren Platz */
-  function himmel(dt) {
-    const k = clampTo(.45 + innerWidth / innerHeight * .45, .6, 1), q = SM.now < weichBis && koerper ? 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))) : 1; koerper = G.sky.bodies.map((d, i) => { const z = V.rot(d, G.sky.ax, G.drift); return q < 1 ? V.norm(V.lerp(koerper[i], z, q)) : z; }); return koerper.flatMap((d, i) => [...d, SM.BODIES[i].r * k]);
+  const himmelsFeld = new Float32Array(SM.BODIES.length * 4); function himmel(dt) {
+    const k = clampTo(.45 + innerWidth / innerHeight * .45, .6, 1), q = SM.now < weichBis && koerper ? 1 - Math.exp(-dt * (1.2 + 3 * smooth(weichBis - 3, weichBis, SM.now))) : 1; koerper = G.sky.bodies.map((d, i) => { const z = V.rot(d, G.sky.ax, G.drift); return q < 1 ? V.norm(V.lerp(koerper[i], z, q)) : z; }); for (let i = 0; i < koerper.length; i++) { himmelsFeld.set(koerper[i], i * 4); himmelsFeld[i * 4 + 3] = SM.BODIES[i].r * k; } return himmelsFeld;
   }
   function frame(t, once) {
-    if (!once) { requestAnimationFrame(frame); if (takt.aussetzen()) return; } const dt = once ? clamp((t - lastT) / 1000, 0, .05) : takt.schritt(t); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; R.render({ ...view, sun, star, bodies: himmel(dt), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); R.ghost.count = g;
+    if (!once) { requestAnimationFrame(frame); if (takt.aussetzen()) return; } const dt = once ? clamp((t - lastT) / 1000, 0, .05) : takt.schritt(t); lastT = t; try { update(dt); fehler = 0; } catch (e) { retten(e); if (!view) return; } const g = R.ghost.count; if (once) R.ghost.count = 0; /* Im Traum ist das offene Zimmer wieder ein Haus */ const zi = view.traum && [R.room.count, R.hidden]; if (zi) { R.room.count = 0; R.hidden = -1; } R.render({ ...view, sun, star, bodies: himmel(dt), time: SM.now, life: smooth(0, .5, G.life.air || 0), ghost: { alpha: .5 } }); if (zi) [R.room.count, R.hidden] = zi; R.ghost.count = g;
     if (!once) takt.nachfuehren(view.eye);
   }
   G.frame = () => frame(performance.now(), true); G.load = load; G.apply = commit; requestAnimationFrame(frame);
