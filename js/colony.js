@@ -453,7 +453,7 @@ SM.Colony = class {
       let A = e(k), B = e(k + 3); const d = V.norm(V.sub(B, A)); A = V.mad(A, d, -.1); B = V.mad(B, d, .1); const cols = ['#ffd08a', '#ff9d8a', '#9ff0d0', '#a9c8ff', '#ffb0dc'].map(hex);
       const P = t => V.mad(V.lerp(A, B, t), o.dir, -Math.sin(t * Math.PI) * .13);
       for (let i = 0; i < 12; i++) m.rod(P(i / 12), P((i + 1) / 12), .007, .007, C.dark, 0, 4, false);
-      for (let i = 1; i < 9; i++) m.ball(V.mad(P(i / 9), o.dir, -.045), .035, cols[i % 5], MAT.LAMP, { seg: 7, rings: 5 }); return;
+      for (let i = 1; i < 9; i++) m.ball(V.mad(P(i / 9), o.dir, -.045), .035, cols[i % 5], MAT.LAMP, { seg: 11, rings: 7 }); return;
     }
   }
   biodome(m, g, c) {
