@@ -34,17 +34,7 @@ SM.LANDS = [{ id: 'up', name: 'Hügel' }, { id: 'down', name: 'Senken' }, { id: 
     },
     swing(m) { for (let i = 0; i < 9; i++) { const a = i * TAU / 9; m.push([0, 0, 0], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]); for (const z of [-.035, .035]) m.rod([.58, 0, z], [.98, -.52, z], .005, .005, C.dark, 0, 4, false); m.box([.99, -.54, 0], [.1, .03, .1], [C.red, C.cyan, C.gold][i % 3]); m.box([1.03, -.49, 0], [.02, .1, .1], [C.red, C.cyan, C.gold][i % 3], 0, .005); m.pop(); } },
     beam(m) { for (const s of [-1, 1]) m.ball([s * .3, 0, 0], .1, C.warm, MAT.LAMP, { sx: 1.9, seg: 10, rings: 6 }); },
-    tram(m) { // Mondbahn
-      tint(m, () => { m.box([0, .19, 0], [.24, .2, .4], C.white, 0, .05); m.box([0, .1, .2], [.2, .06, .1], C.white, 0, .02); }); m.box([0, .31, 0], [.26, .035, .42], C.cream, 0, .015); m.box([0, .215, 0], [.246, .085, .32], C.dark, 0, .01); m.tag = 9; for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) m.push([s * .1235, .215, i * .1], [0, 0, -s], [0, 1, 0], [s, 0, 0]).plate(pillShape(.075, .07, 0), 0, .002, C.warm, MAT.WINDOW).pop(); m.tag = 128;
-      m.rod([0, .32, .13], [0, .42, .13], .035, .045, C.dark, 0, 9); m.ball([0, .14, .255], .035, C.warm, MAT.LAMP, { seg: 8, rings: 5 }); for (const x of [-.1, .1]) for (const z of [-.12, .12]) m.push([x, .06, z], [0, 0, 1], [1, 0, 0], [0, 1, 0]).lathe([[0, -.015], [.05, -.015], [.05, .015], [0, .015]], 10, C.dark).pop();
-    },
-    wagon(m) { tint(m, () => m.box([0, .14, 0], [.24, .11, .34], C.white, 0, .02)); m.box([0, .2, 0], [.2, .02, .3], C.soil); [[-.05, .08, C.gold], [.05, .06, C.green], [0, -.04, C.red], [-.05, -.1, C.cyan], [.06, -.09, C.gold]].forEach(([x, z, c]) => m.ball([x, .225, z], .05, c, 0, { seg: 7, rings: 5 })); for (const x of [-.1, .1]) for (const z of [-.1, .1]) m.push([x, .06, z], [0, 0, 1], [1, 0, 0], [0, 1, 0]).lathe([[0, -.015], [.05, -.015], [.05, .015], [0, .015]], 10, C.dark).pop(); },
-    /* Tiere */
-    duck(m) { m.ball([0, .04, 0], .085, C.white, 0, { sz: 1.45, sy: .8, seg: 9, rings: 6 }); m.ball([0, .13, .09], .052, C.white, 0, { seg: 8, rings: 6 }); m.rod([0, .125, .13], [0, .118, .19], .022, .01, C.gold, 0, 6); for (const s of [-1, 1]) m.ball([s * .035, .145, .125], .009, C.dark, 0, { seg: 5, rings: 3 }); m.rod([0, .06, -.1], [0, .12, -.17], .035, .004, C.white, 0, 6); },
-    whale(m) { // Mondwal
-      const b = hex('#6f86c9'); m.ball([0, 0, .05], .42, b, 0, { sz: 1.55, sy: .8, seg: 16, rings: 10 }); m.ball([0, -.06, .1], .4, C.cream, 0, { sz: 1.5, sy: .75, seg: 14, rings: 8 }); m.rod([0, 0, -.45], [0, .22, -.98], .22, .05, b, 0, 10); for (const s of [-1, 1]) { m.push([0, .24, -1.0], [s * .8, .25, -.5], [-s * .25, .95, .1], [0, 0, 1]).ball([.17, 0, 0], .19, b, 0, { sy: .22, sz: .55, seg: 9, rings: 5 }).pop(); m.push([s * .36, -.12, .22], [s * .8, -.5, -.2], [s * .5, .85, 0], [0, 0, 1]).ball([.14, 0, 0], .18, b, 0, { sy: .2, sz: .55, seg: 9, rings: 5 }).pop(); m.ball([s * .33, .03, .48], .032, C.dark, MAT.METAL, { seg: 8, rings: 5 }); }
-      for (const [x, y, z] of [[0, .345, .1], [.12, .31, -.12], [-.13, .3, .25], [-.1, .31, -.25]]) m.ball([x, y, z], .035, C.cyan, MAT.GLOW, { sy: .4, seg: 7, rings: 4 });
-    },
+    /* Tiere; Ente, Wal, Mondbahn und Wagen stehen in SM.FEIN (props.js) */
     sheep(m) { // Mondschaf: eine Wollwolke auf vier Beinen
       m.krone([[0, .175, -.01, .115], [.052, .19, .065, .078], [-.052, .19, .06, .08], [.05, .19, -.075, .08], [-.05, .19, -.08, .078], [0, .245, .0, .085], [0, .2, -.125, .06], [0, .275, .13, .045]], C.white, { seg: 11, rings: 6, sy: .95, tief: .7, rund: .2 });
       const d = hex('#4a4368'); m.push([0, .215, .165], [1, 0, 0], [0, .92, .39], [0, -.39, .92]); m.ball([0, 0, 0], .056, d, 0, { sz: 1.25, seg: 11, rings: 7 }); m.ball([0, -.012, .058], .03, hex('#6d6488'), 0, { seg: 9, rings: 5, sy: .8, sz: .7 }); for (const s of [-1, 1]) { m.ball([s * .035, .018, .043], .014, C.cream, 0, { seg: 8, rings: 5 }); m.ball([s * .037, .018, .053], .008, C.dark, MAT.METAL, { seg: 7, rings: 5 }); m.push([s * .05, .02, -.01], [s * .93, -.36, 0], [s * .36, .93, 0], [0, 0, 1]).ball([.03, 0, 0], .034, d, 0, { seg: 8, rings: 4, sy: .4, sz: .6 }).pop(); } m.pop();
@@ -130,7 +120,14 @@ Object.assign(SM.Colony.prototype, {
       bands.forEach(([x0, x1, lift, farbe, mat = 0]) => { const col = mat ? farbe : tone(farbe, .96 + (i % 2) * .07); const A = this.off(a, x0, lift), B = this.off(a, x1, lift), D = this.off(b, x1, lift), E = this.off(b, x0, lift); m.quad(A, B, D, E, V.norm(V.cross(V.sub(E, A), V.sub(B, A))).map((v, _, n) => V.dot(n, up) < 0 ? -v : v), col, mat); });
       for (const [x, s, l, col] of [[bands[0][0], -1, bands[0][2], bands[0][3]], [bands[bands.length - 1][1], 1, bands[bands.length - 1][2], bands[bands.length - 1][3]]]) m.quad(this.off(a, x, l), this.off(b, x, l), this.off(b, x, l - drop), this.off(a, x, l - drop), V.norm(V.mad(up, a.s, s * .7)), tone(col, .86));
     }
+    const [x0, x1, l, col, mat] = bands[0]; if (bands.length === 1 && !mat) for (const [q, z] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) if (q && z) m.quad(this.off(q, x0, l), this.off(q, x1, l), this.off(q, x1, l - drop), this.off(q, x0, l - drop), V.tangent(V.sub(q.d, z.d), q.d), tone(col, .9)); // Stirnfläche des Randsteins
   },
+  /** Eckstein: schließt Stöße und Enden der Randsteine. p liegt auf der Oberkante */
+  eckstein(m, p, col) { const Y = V.norm(p), X = V.tangent(Math.abs(Y[1]) < .9 ? [0, 1, 0] : [1, 0, 0], Y); m.push(p, X, Y, V.cross(X, Y)).lathe([[.043, -.15], [.043, .006], [.034, .015], [0, .016]], 10, tone(col, 1.03)).pop(); },
+  /** Pfosten am Fuß einer Treppe, dort beginnt ihr Randstein */
+  treppenpfosten(m, q, x, col) { m.push(...this.frameAt(q, 0)).box([x, -.09, 0], [.1, .42, .1], col, 0, .014).box([x, .13, 0], [.125, .03, .125], tone(col, 1.05), 0, .01).ball([x, .175, 0], .04, tone(col, 1.05), 0, { seg: 12, rings: 7 }).pop(); },
+  /** Halbe Breite des gepflasterten Wegs hinter Kante k; 0, wenn dort keiner mit Randsteinen liegt */
+  bordBreite(c, k) { const q = this.p.cells[c].nb[k]; return this.gf(q) || !this.path[q] ? 0 : { gasse: .19, allee: .27 }[this.wayStyle(q)] || 0; },
   /** Kurve, die im Mittelpunkt endet, am Kreis mit Radius r abschneiden */
   kappen(c, P, r) {
     const o = this.p.cells[c], ab = q => V.dist(q.d, o.dir) * this.p.R, out = []; for (let i = 0; i < P.length; i++) { if (ab(P[i]) > r) { out.push(P[i]); continue; } const a = P[i - 1]; if (a) { const t = (ab(a) - r) / (ab(a) - ab(P[i]) || 1), d = V.norm(V.lerp(a.d, P[i].d, t)); out.push({ d, s: V.norm(V.lerp(a.s, P[i].s, t)), h: this.p.deck(d, c) }); } break; } return out;
@@ -170,14 +167,20 @@ Object.assign(SM.Colony.prototype, {
     if (st === 'platz') { this.buildPlaza(m, c); return; }
     if (st === 'gasse' || st === 'allee') {
       const w = st === 'allee' ? .27 : .19, edge = st === 'allee' ? C.cream : tone(col, .86), pave = st === 'allee' ? hex('#c9b9b4') : hex('#b5a5aa'); if (!inside) this.note(wet ? 'steinbruecke' : st, c);
-      const rund = ks.length > 2 || ks.length === 1, r = ks.length > 2 ? w + .13 : w + .05;
-      arms().forEach(([a, b]) => {
+      const kehre = !inside && ks.length === 2 && dist(...ks) === 1, rund = ks.length > 2 || ks.length === 1 || kehre, r = ks.length > 2 ? w + .13 : w + .05, ecken = [], pfosten = [];
+      (kehre ? ks.map(k => [k, -1]) : arms()).forEach(([a, b]) => {
         const hang = slope(a) || slope(b); let P = this.course(c, a, b, b < 0 ? hang ? 8 : 5 : hang ? 18 : 8), l = wet ? .02 : .032; if (hang && !wet) P = this.ueberHang(c, P); const mitte = b < 0 && rund, auf = mitte && slope(a) && this.base(o.nb[a]) > o.alt, Q = P, ende = mitte ? this.stoss(c, ks, a, r, w) : [0, 0]; if (mitte) P = this.kappen(c, P, auf ? .13 : Math.sqrt(r * r - w * w) - .01); const tief = wet ? .2 : .16; this.ribbon(m, P, [[-w, w, l, pave, MAT.PAVE]], tief); [1, -1].forEach((s, i) => this.ribbon(m, mitte ? this.kappen(c, Q, ende[i]) : P, [s > 0 ? [w, w + .05, l + .02, edge] : [-w - .05, -w, l + .02, edge]], tief));
-        if (auf && !inside && !wet) ende.forEach((e, i) => { const K = this.kappen(c, Q, e), q = K[K.length - 1]; m.push(...this.frameAt(q, 0)); const x = (i ? -1 : 1) * (w + .025); m.box([x, -.09, 0], [.1, .42, .1], edge, 0, .014).box([x, .13, 0], [.125, .03, .125], tone(edge, 1.05), 0, .01).ball([x, .175, 0], .04, tone(edge, 1.05), 0, { seg: 12, rings: 7 }).pop(); }); // Treppenpfosten
+        if (mitte && !(auf && !inside && !wet)) ende.forEach((e, i) => { const K = this.kappen(c, Q, e); ecken.push(this.off(K[K.length - 1], (i ? -1 : 1) * (w + .025), l + .02)); });
+        if (!inside) [[a, P[0]], [b, P[P.length - 1]]].forEach(([k, q]) => { // Übergang an der Zellgrenze: Breite wechselt oder der Randstein hört auf
+          if (k < 0 || !ks.includes(k) || this.gf(o.nb[k])) return; if (this.path[o.nb[k]] && this.wayStyle(o.nb[k]) === 'platz') { for (const s of [-1, 1]) { const p = this.off(q, s * (w + .025), l + .02); if (Math.abs(this.p.deck(V.norm(p), c) - q.h) > .025) ecken.push(p); } return; } const n = this.bordBreite(c, k); if (n >= w) return;
+          for (const s of [-1, 1]) { ecken.push(this.off(q, s * (w + .025), l + .02)); if (!n) continue; ecken.push(this.off(q, s * (n + .025), l + .02)); m.push(...this.frameAt(q, l + .018)).box([s * (w + n + .05) / 2, -.07, 0], [w - n, .14, .05], edge, 0, .004).pop(); }
+        });
+        if (auf && !inside && !wet) ende.forEach((e, i) => { const K = this.kappen(c, Q, e), q = K[K.length - 1]; pfosten.push(this.off(q, (i ? -1 : 1) * (w + .025), l + .02)); this.treppenpfosten(m, q, (i ? -1 : 1) * (w + .025), edge); });
         if (wet) { for (const q of [P[0], P[P.length >> 1]]) { m.push(...this.frameAt(q, -.55)); m.box([0, 0, 0], [w * 2 + .02, 1.0, .16], tone(col, .88), MAT.STONE, .02); m.pop(); } for (let i = 0; i < P.length - 1; i++) for (const s of [-1, 1]) { const q = { d: V.norm(V.add(P[i].d, P[i + 1].d)), s: V.norm(V.add(P[i].s, P[i + 1].s)), h: (P[i].h + P[i + 1].h) / 2 }, L = V.dist(this.off(P[i], 0), this.off(P[i + 1], 0)); m.push(...this.frameAt(q, .08)).box([s * (w + .025), 0, 0], [.07, .16, L + .01], edge, 0, .012).pop(); } }
         if (!inside) [a, b].forEach((k, e) => { if (slope(k) && this.base(o.nb[k]) > o.alt) { P.mitte = b < 0; this.treppe(m, c, P, e, w, edge); } });
       });
       if (rund) this.rondell(m, c, ks, r, w, pave, edge, wet ? .2 : .16);
+      ecken.forEach((p, i) => { if (!pfosten.some(q => V.dist(p, q) < .07) && !ecken.slice(0, i).some(q => V.dist(p, q) < .03)) this.eckstein(m, p, edge); });
       return;
     }
     if (st === 'gleis') {
@@ -194,11 +197,17 @@ Object.assign(SM.Colony.prototype, {
     }
   },
   buildPlaza(m, c) {
-    this.note('platz', c); const o = this.p.cells[c], R = this.p.R, rim = [], n = o.n, ok = k => this.plaza(o.nb[(k + n) % n]) && this.base(o.nb[(k + n) % n]) === o.alt, ks = this.links(c), grand = this.path[c] === 2, a = grand ? hex('#d9cbc4') : hex('#c2b1ae'), b = grand ? hex('#c08f8a') : hex('#a898a2'), kante = tone(a, 1.1);
-    for (let k = 0; k < n; k++) { rim.push([o.corners[k], ok(k - 1) && ok(k) ? 1 : .88]); rim.push([this.edgeDir(c, k), ok(k) || ks.includes(k) ? 1 : .88]); }
+    this.note('platz', c); const o = this.p.cells[c], R = this.p.R, rim = [], ecken = [], n = o.n, ok = k => this.plaza(o.nb[(k + n) % n]) && this.base(o.nb[(k + n) % n]) === o.alt, ks = this.links(c), grand = this.path[c] === 2, a = grand ? hex('#d9cbc4') : hex('#c2b1ae'), b = grand ? hex('#c08f8a') : hex('#a898a2'), kante = tone(a, 1.1);
+    for (let k = 0; k < n; k++) { // Rand als Folge [Richtung, Anteil, Kante, Randstein bis zum nächsten Punkt]
+      const v = ok(k - 1), z = ok(k), E = this.edgeDir(c, k), weg = !z && ks.includes(k), K = o.corners[k], K2 = o.corners[(k + 1) % n];
+      rim.push(v === z ? [K, z ? 1 : .88, k, !z] : [V.norm(V.lerp(K, v ? this.edgeDir(c, (k + n - 1) % n) : E, .2)), 1, k, !z]); if (v !== z) ecken.push(rim.length - 1); // Nachbarplatz: beide Ränder treffen sich auf der gemeinsamen Kante
+      if (!weg) { rim.push([E, z ? 1 : .88, k, !z]); continue; }
+      const w = (this.bordBreite(c, k) || .19) + .025, X = V.tangent(V.sub(K2, K), E); for (const s of [-1, 1]) { rim.push([V.norm(V.mad(E, X, s * w / R)), 1, k, s > 0]); ecken.push(rim.length - 1); }
+    }
     const pt = (i, s, l = .036) => { const [d, f] = rim[i % rim.length], q = V.norm(V.lerp(o.dir, d, s * f)); return V.mul(q, R + this.p.deck(q, c) + l); }, N = rim.length;
-    for (let i = 0; i < N; i++) { const A = [0, .3, .62, 1].map(s => pt(i, s)), B = [0, .3, .62, 1].map(s => pt(i + 1, s)); m.tri(A[0], A[1], B[1], o.dir, o.dir, o.dir, b, MAT.PAVE); m.quad(A[1], B[1], B[2], A[2], o.dir, a, MAT.PAVE); m.quad(A[2], B[2], B[3], A[3], o.dir, (i >> 1) % 2 && grand ? V.lerp(a, b, .45) : a, MAT.PAVE); const k = i >> 1, out = V.norm(V.tangent(V.add(A[3], B[3]), o.dir)); if (ok(k) || ks.includes(k)) { m.quad(A[3], B[3], V.mad(B[3], o.dir, -.24), V.mad(A[3], o.dir, -.24), V.norm(V.mad(o.dir, out, .7)), tone(a, .84)); continue; }
+    for (let i = 0; i < N; i++) { const A = [0, .3, .62, 1].map(s => pt(i, s)), B = [0, .3, .62, 1].map(s => pt(i + 1, s)); m.tri(A[0], A[1], B[1], o.dir, o.dir, o.dir, b, MAT.PAVE); m.quad(A[1], B[1], B[2], A[2], o.dir, a, MAT.PAVE); m.quad(A[2], B[2], B[3], A[3], o.dir, rim[i][2] % 2 && grand ? V.lerp(a, b, .45) : a, MAT.PAVE); const out = V.norm(V.tangent(V.add(A[3], B[3]), o.dir)); if (!rim[i][3]) { m.quad(A[3], B[3], V.mad(B[3], o.dir, -.24), V.mad(A[3], o.dir, -.24), V.norm(V.mad(o.dir, out, .7)), tone(a, .84)); continue; }
       const u = .056, e0 = pt(i, .93, .034), f0 = pt(i + 1, .93, .034), e1 = pt(i, .93, u), f1 = pt(i + 1, .93, u); for (let q = 0; q < 2; q++) { const g = x => (y, z) => V.lerp(y, z, x), v = g(q / 2), z = g(q / 2 + .488), e = tone(kante, .95 + (q % 2) * .06), g0 = v(e1, f1), g1 = z(e1, f1), h0 = v(pt(i, 1, u), pt(i + 1, 1, u)), h1 = z(pt(i, 1, u), pt(i + 1, 1, u)); m.quad(v(e0, f0), z(e0, f0), g1, g0, V.norm(V.mad(o.dir, out, -.7)), tone(e, .86)); m.quad(g0, g1, h1, h0, o.dir, e); m.quad(h0, h1, V.mad(h1, o.dir, -.26), V.mad(h0, o.dir, -.26), V.norm(V.mad(out, o.dir, .4)), tone(e, .84)); } }
+    for (const i of ecken) this.eckstein(m, pt(i, rim[i][1] < 1 ? .965 : .995, .056), kante);
   },
   buildWall(m, c, ks) {
     const o = this.p.cells[c], st = this.wallSt[c], gate = this.wallGate(c), h = Math.floor(o.n / 2), R = this.p.R, wet = o.pond; let near = null; for (const q of o.nb) if (this.kindAt(q, this.base(q)) === BURG) near = this.pal(q, this.base(q)); const stone = st === 2 ? (near ? this.stoneOf(near) : hex('#d3ccd8')) : C.stone, trim = V.lerp(stone, C.white, .5), roof = near ? near.roof : hex('#6d7fbe');
