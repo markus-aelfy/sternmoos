@@ -11,12 +11,12 @@ const GROUP = [0, 0, 0, 3, 4, 5, 6];
 
 /** gestreiftes Zeltdach */
 function tent(m, r, y0, y1, ca, cb, n = 14, sag = .42) {
-  const pt = (a, q, y) => [Math.cos(a) * q, y, Math.sin(a) * q], my = y0 + (y1 - y0) * sag;
-  for (let i = 0; i < n; i++) {
-    const a = TAU * i / n, b = TAU * (i + 1) / n, c = i % 2 ? ca : cb, h = (a + b) / 2, lo = V.norm([Math.cos(h) * .5, 1, Math.sin(h) * .5]), hi = V.norm([Math.cos(h), .55, Math.sin(h)]);
-    m.quad(pt(a, r, y0), pt(b, r, y0), pt(b, r * .46, my), pt(a, r * .46, my), lo, c); m.tri(pt(a, r * .46, my), pt(b, r * .46, my), [0, y1, 0], hi, hi, hi, c);
-    m.quad(pt(a, r, y0), pt(b, r, y0), pt(b, r * 1.01, y0 - .09), pt(a, r * 1.01, y0 - .09), [Math.cos(h), 0, Math.sin(h)], tone(c, .94));
-    m.tri(pt(a, r, y0 - .005), pt(b, r, y0 - .005), [0, y0 - .005, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0], tone(c, .6));
+  const pt = (a, q, y) => [Math.cos(a) * q, y, Math.sin(a) * q], L = weich([[r, y0], [r * .46, y0 + (y1 - y0) * sag], [0, y1]], 2), Q = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, (a[0] - b[0]) / l]; });
+  for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { // je Bahn zwei Hälften, der Saum hängt in Bögen
+    const a = TAU * (i + k / 2) / n, b = TAU * (i + (k + 1) / 2) / n, c = i % 2 ? ca : cb, h = (a + b) / 2, u = [0, -1, 0], N = (w, j) => [Math.cos(w) * Q[j][0], Q[j][1], Math.sin(w) * Q[j][0]], da = k ? .1 : .055, db = k ? .055 : .1, o = [Math.cos(h), 0, Math.sin(h)];
+    for (let j = 0; j < L.length - 1; j++) { const A = pt(a, ...L[j]), B = pt(b, ...L[j]), C2 = pt(b, ...L[j + 1]), D = pt(a, ...L[j + 1]); m.tri(A, B, C2, N(a, j), N(b, j), N(b, j + 1), c); m.tri(A, C2, D, N(a, j), N(b, j + 1), N(a, j + 1), c); }
+    m.quad(pt(a, r, y0), pt(b, r, y0), pt(b, r * 1.01, y0 - db), pt(a, r * 1.01, y0 - da), o, tone(c, .94)); m.quad(pt(a, r, y0), pt(b, r, y0), pt(b, r * 1.01, y0 - db), pt(a, r * 1.01, y0 - da), V.mul(o, -1), tone(c, .7));
+    m.tri(pt(a, r, y0 - .005), pt(b, r, y0 - .005), [0, y0 - .005, 0], u, u, u, tone(c, .6));
   }
 }
 

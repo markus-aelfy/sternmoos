@@ -36,7 +36,7 @@ SM.LANDS = [{ id: 'up', name: 'Hügel' }, { id: 'down', name: 'Senken' }, { id: 
     beam(m) { for (const s of [-1, 1]) m.ball([s * .3, 0, 0], .1, C.warm, MAT.LAMP, { sx: 1.9, seg: 10, rings: 6 }); },
     /* Tiere; Ente, Wal, Mondbahn und Wagen stehen in SM.FEIN (props.js) */
     sheep(m, nah) { // Mondschaf: eine Wollwolke auf vier Beinen
-      m.krone([[0, .175, -.01, .115], [.052, .19, .065, .078], [-.052, .19, .06, .08], [.05, .19, -.075, .08], [-.05, .19, -.08, .078], [0, .245, .0, .085], [0, .2, -.125, .06], [0, .275, .13, .045]], C.white, nah ? { seg: 20, rings: 12, sy: .95, tief: .7, rund: .2, laub: 40 } : { seg: 11, rings: 6, sy: .95, tief: .7, rund: .2 }); const f0 = m.feinheit; if (nah) m.feinheit = 1.7;
+      m.krone([[0, .175, -.01, .115], [.052, .19, .065, .078], [-.052, .19, .06, .08], [.05, .19, -.075, .08], [-.05, .19, -.08, .078], [0, .245, .0, .085], [0, .2, -.125, .06], [0, .275, .13, .045]], C.white, nah ? { seg: 20, rings: 12, sy: .95, tief: .7, rund: .2 } : { seg: 11, rings: 6, sy: .95, tief: .7, rund: .2 }); const f0 = m.feinheit; if (nah) m.feinheit = 1.7;
       const d = hex('#4a4368'); m.push([0, .215, .165], [1, 0, 0], [0, .92, .39], [0, -.39, .92]); m.ball([0, 0, 0], .056, d, 0, { sz: 1.25, seg: 11, rings: 7 }); m.ball([0, -.012, .058], .03, hex('#6d6488'), 0, { seg: 9, rings: 5, sy: .8, sz: .7 }); for (const s of [-1, 1]) { m.ball([s * .035, .018, .043], .014, C.cream, 0, { seg: 8, rings: 5 }); m.ball([s * .037, .018, .053], .008, C.dark, MAT.METAL, { seg: 7, rings: 5 }); m.push([s * .05, .02, -.01], [s * .93, -.36, 0], [s * .36, .93, 0], [0, 0, 1]).ball([.03, 0, 0], .034, d, 0, { seg: 8, rings: 4, sy: .4, sz: .6 }).pop(); } m.pop();
       for (const s of [-1, 1]) for (const z of [-.075, .065]) { m.rod([s * .055, .02, z], [s * .055, .13, z], .015, .02, d, 0, 7, false); m.push([s * .055, 0, z], ...I).lathe([[0, -.004], [.02, 0], [.019, .018], [.014, .026]], 7, C.dark).pop(); } m.feinheit = f0;
     },
@@ -106,7 +106,7 @@ SM.LANDS = [{ id: 'up', name: 'Hügel' }, { id: 'down', name: 'Senken' }, { id: 
   const kelch = m => m.lathe([[.0065, -.012], [.013, -.002], [.009, .006], [0, .006]], 8, C.green2);
   Object.assign(SM.NAH, {
     tuft(m) { tint(m, () => { for (let i = 0; i < 11; i++) {
-      const a = i * 2.4, r = .015 + (i % 4) * .016, h = i < 7 ? .09 + hash(i, 3) * .1 : .06 + hash(i, 5) * .05, d = um(a), s = [-d[2], 0, d[0]], b = .06 + (i % 2) * .025, P = (t, k) => [d[0] * (r + b * t * t) + s[0] * k * .012 * (1 - t * t), h * t * (1 - .12 * t * t) - (t ? 0 : .09), d[2] * (r + b * t * t) + s[2] * k * .012 * (1 - t * t)], n = k => V.norm([d[0] * .35 + s[0] * k * .4, 1, d[2] * .35 + s[2] * k * .4]), F = t => tone(C.white, mix(.7, .92 + (i % 3) * .07, t)), T = [0, .3, .58, .82, 1];
+      const a = i * 2.4, r = .015 + (i % 4) * .016, h = i < 7 ? .09 + hash(i, 3) * .1 : .06 + hash(i, 5) * .05, d = um(a), s = [-d[2], 0, d[0]], b = .06 + (i % 2) * .025, w = t => .0125 * Math.min(1, .45 + t * 2) * (1 - t * t), P = (t, k) => [d[0] * (r + b * t * t) + s[0] * k * w(t), h * t * (1 - .12 * t * t) - (t ? 0 : .09), d[2] * (r + b * t * t) + s[2] * k * w(t)], n = k => V.norm([d[0] * .35 + s[0] * k * .4, 1, d[2] * .35 + s[2] * k * .4]), F = t => tone(C.white, mix(.7, .92 + (i % 3) * .07, t)), T = [0, .3, .58, .82, 1];
       for (let j = 0; j < 4; j++) { const [t, u] = [T[j], T[j + 1]], A = P(t, 1), B = P(t, -1), D = P(u, 1), E = P(u, -1); m.blatt(A, D, E, n(1), n(1), n(-1), F(t), 0, F(u), F(u)); if (j < 4) m.blatt(A, E, B, n(1), n(-1), n(-1), F(t), 0, F(u), F(t)); }
     } }); },
     flower(m) { halme(m, [[.07, 0, .13], [-.041, .057, .165], [-.021, -.067, .2]], i => { kelch(m); tint(m, () => kranz(m, 8, .008, .051, .0135, .005, .003, C.white, { da: i })); m.ball([0, .004, 0], .0175, C.gold, 0, { seg: 12, rings: 4, from: 0, sy: .7 }); }); },
@@ -257,7 +257,7 @@ Object.assign(SM.Colony.prototype, {
     if (t === 5) { this.buildWall(m, c, ks); return; }
     if (st === 'steg') {
       this.note('steg', c); const stern = ks.length > 2, frei = q => !stern || V.dist(V.mul(q.d, R), V.mul(o.dir, R)) > .27; if (stern) { m.push(V.mul(o.dir, R + this.p.deck(o.dir, c)), o.ax, o.dir, V.cross(o.ax, o.dir)).lathe([[.27, -.03], [.34, -.02], [.345, .02], [.33, .032], [0, .033]], 20, [C.bark, C.plank, C.plank, tone(C.plank, 1.05)]).rod([0, -.95, 0], [0, 0, 0], .05, .045, C.bark, 0, 8, false).pop(); }
-      for (const [a, b] of arms()) { const P = this.course(c, a, b, a < 0 || b < 0 ? 6 : 12); piers(P, .24, C.bark, .032); for (let i = 0; i < P.length - 1; i++) { const q = P[i], n = P[i + 1]; if (!frei(q) && !frei(n)) continue; const mid = { d: V.norm(V.add(q.d, n.d)), s: V.norm(V.add(q.s, n.s)), h: (q.h + n.h) / 2 }; const L = V.dist(this.off(q, 0), this.off(n, 0)); m.push(...this.frameAt(mid, .0)).box([0, 0, 0], [.52, .045, L * .9], tone(C.plank, .9 + hash(c, i) * .16), 0, .01).pop(); } const G = P.filter(frei); if (G.length > 1) for (const s of [-1, 1]) { m.schlauch(G.map(q => this.off(q, s * .24, .235)), G.map(() => .014), C.bark, 0, 7); m.schlauch(G.map(q => this.off(q, s * .24, .13)), G.map(() => .008), C.bark, 0, 5); for (const i of new Set([0, G.length >> 1, G.length - 1])) { m.rod(this.off(G[i], s * .24, -.02), this.off(G[i], s * .24, .265), .02, .018, C.bark, 0, 8, false); m.ball(this.off(G[i], s * .24, .27), .025, tone(C.bark, 1.15), 0, { seg: 8, rings: 5 }); } } } return;
+      for (const [a, b] of arms()) { const P = this.course(c, a, b, a < 0 || b < 0 ? 6 : 12); piers(P, .24, C.bark, .032); for (let i = 0; i < P.length - 1; i++) { const q = P[i], n = P[i + 1]; if (!frei(q) && !frei(n)) continue; const mid = { d: V.norm(V.add(q.d, n.d)), s: V.norm(V.add(q.s, n.s)), h: (q.h + n.h) / 2 }; const L = V.dist(this.off(q, 0), this.off(n, 0)); m.push(...this.frameAt(mid, .0)).box([0, 0, 0], [.52, .045, L * .9], tone(C.plank, .9 + hash(c, i) * .16), 0, .01).pop(); } for (const [k, q] of [[a, P[0]], [b, P[P.length - 1]]]) if (k >= 0 && ks.includes(k) && !o.nb.some((z, i) => i === k && this.pond(z))) m.push(...this.frameAt(q, 0)).box([0, -.045, 0], [.6, .13, .11], tone(C.bark, 1.12), 0, .02).pop(); /* Schwelle am Ufer */ const G = P.filter(frei); if (G.length > 1) for (const s of [-1, 1]) { m.schlauch(G.map(q => this.off(q, s * .24, .235)), G.map(() => .014), C.bark, 0, 7); m.schlauch(G.map(q => this.off(q, s * .24, .13)), G.map(() => .008), C.bark, 0, 5); for (const i of new Set([0, G.length >> 1, G.length - 1])) { m.rod(this.off(G[i], s * .24, -.02), this.off(G[i], s * .24, .265), .02, .018, C.bark, 0, 8, false); m.ball(this.off(G[i], s * .24, .27), .025, tone(C.bark, 1.15), 0, { seg: 8, rings: 5 }); } } } return;
     }
     if (st === 'platz') { this.buildPlaza(m, c); return; }
     if (st === 'gasse' || st === 'allee') {
@@ -422,7 +422,21 @@ Object.assign(SM.Colony.prototype, {
         if (h(15) < .5) put('bush', h(16) * 6.3, .55, 0, .9, leaf[0]); if (h(17) < .25) put('rock', h(18) * 6.3, .5, h(19) * 6, .6 + h(20) * .5, rock);
       } else { if (h(17) < .38) put('rock', h(18) * 6.3, .4, h(19) * 6, .6 + h(20) * h(20) * 1.5, rock); if (h(21) < .13) put('crystal', h(22) * 6.3, .3, h(23) * 6, .8 + h(24) * .9, cry); }
     }
-    return out;
+    this.saeume(out, rock, moss); return out;
+  },
+  /** Säume: Gras und Kiesel, wo der Boden kippt, an Ufern und neben Randsteinen. Eigene Schlüssel, damit der übrige Bewuchs bleibt, wie er ist. */
+  saeume(out, rock, moss) {
+    const P = this.p, { cells, R } = P;
+    for (const o of cells) {
+      const c = o.id, L = this.life[c]; if (o.pond || this.pond(c) || this.gf(c) || this.path[c] || this.pads.includes(c) || c === this.start || !this.empty(c)) continue;
+      o.nb.forEach((q, k) => {
+        if (this.gf(q)) return; const H = this.base(q) - o.alt, w = this.path[q], wo = H < 0 ? 0 : H > 0 ? 1 : this.pond(q) ? 2 : w && w !== 3 && w !== 5 && w !== 4 ? 3 : -1; if (wo < 0) return;
+        const E = this.edgeDir(c, k), S = V.norm(V.tangent(V.sub(o.corners[(k + 1) % o.n], o.corners[k]), E)), ein = V.norm(V.tangent(V.sub(o.dir, E), E)), l = V.dist(o.corners[k], o.corners[(k + 1) % o.n]) * .84, z = (i, j) => hash(c * 7 + k, i, 330 + j);
+        const setz = (type, i, tief, s, col, lift = 0) => { const d = V.norm(V.add(V.mad(E, ein, tief / R), V.mul(S, (z(i, 0) - .5) * l))), h = P.height(d, c); if (h < -.02 && wo === 2) return; out.push({ key: `${c}saum${k}/${i}`, type, p: V.mul(d, R + h + lift), up: d, f: V.rot(V.tangent(o.ax, d), d, z(i, 1) * 6.3), s, col, cell: c }); };
+        const gras = i => V.lerp(moss[0], moss[1], .3 + z(i, 2) * .6), n = L < .3 ? 0 : [3, 2, 2, 2][wo]; for (let i = 0; i < n; i++) if (z(i, 3) < .35 + L * .6) setz('tuft', i, [.1, .16, .13, .07][wo] + z(i, 4) * [.12, .12, .1, .07][wo], .6 + z(i, 5) * .55, gras(i));
+        if ((wo === 0 || wo === 1) && z(9, 3) < .3) setz('kiesel', 9, wo ? .2 : .14, .7 + z(9, 5) * .7, V.lerp(rock, C.white, .1 + z(9, 2) * .25), -.012);
+      });
+    }
   },
 
   /* ================= Speichern =================
