@@ -74,6 +74,7 @@ Jeder Push auf `main` wird automatisch geprüft und danach über GitHub Pages ve
 | `js/begleiten.js` | Begleitkamera, Selbststeuern, Anzeige |
 | `js/hafen.js` | Raumhafen, Fähre, Kabine, Handdinge |
 | `js/raum.js` | Wohnungen und Arbeitsplätze von innen |
+| `js/raumleben.js` | Was sich drinnen bewegt: Feuer, Uhren, Räder, Fische, Werkzeug am Werkstück |
 | `js/audio.js` | Live erzeugte Musik und Klänge |
 | `js/main.js` | Spielablauf, Kamera, Eingabe, Oberfläche |
 
