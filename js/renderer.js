@@ -205,7 +205,7 @@ float fall=smoothstep(.015,.2,1.-dot(unit(vN,up),up));up=normalize(mix(up,unit(v
 float cr=abs(vn(vP*2.2)-.5)*2.;vec3 ice=mix(vec3(.62,.78,.90),vec3(.86,.94,.98),vn(vP*5.));ice*=1.-.28*smoothstep(.07,.0,cr);
 vec3 wa=lin(uWater)*mix(.55,1.05,smoothstep(.95,.5,vL.w));vec3 c=shade(mix(ice,wa,th),N,vP,mix(.35,1.1,th));
 float sh=smoothstep(.72,.56,vL.w+sin(uTime*1.1+vP.x*4.+vP.y*3.)*.025);c+=th*sh*mix(vec3(.05,.07,.12),vec3(.35),day)*smoothstep(.34,.50,mix(.45,vn(vP*7.+uTime*.2),fein(fw,7.)));
-float fr=rim(dot(N,Vv),3.);c+=fr*mix(vec3(.05,.07,.18),uAir*.4,day);{float f=fein(fw,16.)*th*day;if(f>0.)c+=f*pow(vn(vP*16.+uTime*.6),14.)*3.;}c+=vec3(1.,.5,.2)*vL.y*(1.-day)*.3*th;if(fall*th>0.){float st=vn(vP*vec3(9.)+normalize(vP)*uTime*4.5)*.6+vn(vP*17.+normalize(vP)*uTime*7.)*.4;c=mix(c,mix(vec3(.16,.2,.34),vec3(1.05,1.12,1.18),day)*(.55+.6*st),fall*th*smoothstep(.25,.6,st+.12));}o=vec4(enc(c),1.);}`);
+float fr=rim(dot(N,Vv),3.);c+=fr*mix(vec3(.05,.07,.18),uAir*.4,day);{float f=fein(fw,16.)*th*day;if(f>0.)c+=f*pow(vn(vP*16.+uTime*.6),14.)*(.7+7.*pow(max(0.,dot(reflect(-Vv,up),uSun)),5.));}c+=vec3(1.,.5,.2)*vL.y*(1.-day)*.3*th;if(fall*th>0.){float st=vn(vP*vec3(9.)+normalize(vP)*uTime*4.5)*.6+vn(vP*17.+normalize(vP)*uTime*7.)*.4;c=mix(c,mix(vec3(.16,.2,.34),vec3(1.05,1.12,1.18),day)*(.55+.6*st),fall*th*smoothstep(.25,.6,st+.12));}o=vec4(enc(c),1.);}`);
 
     const FULL = `out vec2 uv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);uv=p*.5+.5;gl_Position=vec4(p,1.,1.);}`;
     this.program('nebula', FULL, `in vec2 uv;out vec4 o;uniform vec3 uF,uS,uT,uA,uB,uC;uniform float uSeed;
