@@ -1,11 +1,14 @@
 /* Sternmoos – einen Moosling begleiten: Kamera über der Schulter oder aus seinen Augen, auf Wunsch selbst steuern */
 'use strict';
 
+/* Einstellungen für den Kino-Modus: [Drehung, Neigung, Abstand] um die Figur, im Zimmer und am Raumhafen um die übliche Kameraseite */
+const AUSSEN = [[0, 0, 1.5], [.75, -.05, 1.45], [1.5, .1, 1.6], [2.55, .1, 1.5], [-.55, -.5, 2.9], [.35, .16, .95], [-1.35, .04, 1.55], [-2.7, .02, 1.9], [.2, -.75, 4]], INNEN = [[0, 0, 1.5], [.8, .35, 1.5], [-.8, .2, 1.5], [.4, -.45, 1.5], [-.45, .6, 1.5]], RUHIG = [[0, 0, 1.45], [.55, .12, 1.3], [-.6, -.15, 1.9], [.25, -.5, 2.6]], AMTOR = [[0, 0, 1.5], [.5, .35, 1.2], [-.6, .1, 1.9], [-1.3, -.2, 2.4]];
+
 SM.Begleitung = class {
   constructor(G, api) {
     this.G = G; this.api = api; this.m = null; this.sicht = 'hinter'; this.steuern = false; this.tempo = 1; this.weit = 1.5; this.yaw = 0; this.pitch = 0; this.ruhe = 0; this.v = [1, 0, 0]; this.keys = new Set(); this.stick = [0, 0]; this.star = null; this.ort = ''; this.text = {};
     const $ = this.$ = s => document.querySelector(s); this.box = $('#pov'); const on = (s, f) => { $(s).onclick = e => { f(e); G.audio.tick(); e.currentTarget.blur(); }; };
-    on('#pov-sicht', () => this.blickwechsel()); on('#pov-hand', () => this.uebernehmen(!this.steuern)); on('#pov-tempo', () => this.schneller()); on('#pov-ende', () => this.stop()); on('#pov-vor', () => this.naechster(1)); on('#pov-zurueck', () => this.naechster(-1)); on('#pov-tun', () => this.tu());
+    on('#pov-sicht', () => this.blickwechsel()); on('#pov-hand', () => this.uebernehmen(!this.steuern)); on('#pov-kino', () => this.kinoAn(!this.kino)); on('#pov-tempo', () => this.schneller()); on('#pov-ende', () => this.stop()); on('#pov-vor', () => this.naechster(1)); on('#pov-zurueck', () => this.naechster(-1)); on('#pov-tun', () => this.tu());
     const j = $('#stick'), knopf = j.firstElementChild, zieh = e => { const r = j.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)); this.stick = [x / l, -y / l]; knopf.style.transform = `translate(${x / l * 34}px,${y / l * 34}px)`; }, los = () => { this.stick = [0, 0]; knopf.style.transform = ''; };
     for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(e, () => this.regung(), { capture: true, passive: true });
     j.onpointerdown = e => { e.preventDefault(); j.setPointerCapture(e.pointerId); zieh(e); }; j.onpointermove = e => { if (j.hasPointerCapture(e.pointerId)) zieh(e); }; j.onpointerup = j.onpointercancel = los;
@@ -18,25 +21,38 @@ SM.Begleitung = class {
     if (m.wo === 'drin') { m.r = { x: 0, z: 0, f: [0, 1], q: null, sofort: true }; L.raumAuf(m.c, L.artVon(m)); if (!L.raum) m.r = null; } if (this.L.raum || m.wo === 'schiff') this.blende = 1; else this.G.fahrt(2); document.body.classList.add('folgt'); this.box.hidden = false; this.zeichneBild(); this.knoepfe(); this.regung(); this.tonAlt = null; this.api.entdeckt('begleiter');
   }
   loslassen(weiter) { const m = this.m, L = this.L; if (!m) return; if (this.steuern) this.uebernehmen(false); m.versteckt = false; if (m.wo === 'drin') { m.r = null; if (!m.rest || m.rest < 1) m.rest = 5; } L.kabine = null; L.raumZu(); if (!weiter) L.K.folge = null; this.m = null; }
-  stop(still) { const m = this.m; if (!m) return; const p = m.wo === 'schiff' ? m.schiff.h.mitte : m.pos || this.L.p.cells[m.from].dir, v = this.v, dunkel = m.wo !== 'draussen'; if (!still) { if (dunkel) this.blende = 1; else this.G.fahrt(1.9); } this.zu = 0; this.loslassen(); this.G.folge = null; this.G.blick = null; document.body.classList.remove('folgt', 'steuert', 'ruhig'); this.G.audio.faehre(0); this.box.hidden = true; this.$('#lid').style.opacity = 0; this.$('#ziele').hidden = true; if (!still) this.api.zurueck(p, v); else { this.blende = 0; this.$('#schnitt').style.opacity = 0; } }
+  stop(still) { const m = this.m; if (!m) return; if (this.kino) this.kinoAn(false); const p = m.wo === 'schiff' ? m.schiff.h.mitte : m.pos || this.L.p.cells[m.from].dir, v = this.v, dunkel = m.wo !== 'draussen'; if (!still) { if (dunkel) this.blende = 1; else this.G.fahrt(1.9); } this.zu = 0; this.loslassen(); this.G.folge = null; this.G.blick = null; document.body.classList.remove('folgt', 'steuert', 'ruhig', 'traum'); this.G.audio.faehre(0); this.box.hidden = true; this.$('#lid').style.opacity = 0; this.$('#ziele').hidden = true; if (!still) this.api.zurueck(p, v); else { this.blende = 0; this.$('#schnitt').style.opacity = 0; } }
   naechster(d) { const F = this.L.folk.filter(m => m.wo !== 'weg').sort((a, b) => a.id - b.id), i = F.indexOf(this.m); if (F.length > 1) this.start(F[(i + d + F.length) % F.length]); }
-  blickwechsel() { this.sicht = this.sicht === 'ich' ? 'hinter' : 'ich'; this.yaw = this.pitch = 0; this.ort = ''; this.G.fahrt(.8); this.knoepfe(); }
+  blickwechsel() { this.kinoAn(false); this.sicht = this.sicht === 'ich' ? 'hinter' : 'ich'; this.yaw = this.pitch = 0; this.ort = ''; this.G.fahrt(.8); this.knoepfe(); }
+  /** Kino: die Kamera gleitet von selbst durch ruhige Einstellungen */
+  kinoAn(an) { if (an === !!this.kino) return; if (an) { if (this.steuern) this.uebernehmen(false); if (this.sicht === 'ich') this.blickwechsel(); this.kino = { weit: this.weit, rest: 0, p: null, nr: -1 }; this.ruhe = 9; } else { this.weit = this.kino.weit; this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)); this.kino = null; } this.knoepfe(); }
+  regie(dt, ort) {
+    const k = this.kino, m = this.m; if (!k || !dt) return; if (this.ruhe < 5) { k.p = null; return; }
+    if (ort !== k.ort || !k.p) { k.ort = ort; k.rest = 0; k.p = { p: [this.yaw, this.pitch, this.weit], v: [0, 0, 0] }; }
+    if (ort === 'schiff') { k.p = null; return; } const innen = ort === 'drin', B = innen ? INNEN : ort === 'hafen' ? AMTOR : ort === 'ruhe' ? RUHIG : AUSSEN;
+    if (ort === 'offen') { k.eng = this.engst < .55 ? (k.eng || 0) + dt : 0; if (k.eng > 1.2) k.rest = Math.min(k.rest, 0); }
+    if ((k.rest -= dt) <= 0) {
+      let nr = 0; const u = V.norm(m.pos), a = V.mad(m.pos, u, .28 * m.s), v = this.v; for (let i = 0; i < 12; i++) { nr = Math.floor(Math.random() * B.length); if (nr === k.nr) continue; if (ort !== 'offen') break; const [y, p, w] = B[nr], f = V.norm(V.rot(v, u, y)), s = V.norm(V.cross(f, u)), r = V.rot(f, s, -.27 + p * .8); if (this.strecke(a, V.mad(a, r, -w)) > .92) break; nr = 0; }
+      k.nr = nr; k.eng = 0; k.rest = 8 + Math.random() * 6; const z = B[nr], um = Math.PI * 2; k.ziel = [z[0] + Math.round((k.p.p[0] - z[0]) / um) * um, z[1], z[2]]; k.zug = (Math.random() < .5 ? -1 : 1) * .022;
+    }
+    k.ziel[0] += k.zug * dt; SM.feder(k.p, k.ziel, 1.05, dt); [this.yaw, this.pitch, this.weit] = k.p.p;
+  }
   schneller() { this.tempo = this.tempo === 1 ? 3 : 1; this.knoepfe(); }
-  knoepfe() { const p = (s, on) => this.$(s).setAttribute('aria-pressed', on); p('#pov-sicht', this.sicht === 'ich'); p('#pov-hand', this.steuern); p('#pov-tempo', this.tempo > 1); document.body.classList.toggle('steuert', this.steuern); this.$('#pov-hilfe').textContent = !this.steuern ? 'Ziehen schaut sich um' : this.G.device === 'touch' ? 'Links laufen, ziehen schaut sich um' : 'WASD laufen, Umschalt rennen, Leertaste hüpfen, Ziehen schaut sich um'; }
+  knoepfe() { const p = (s, on) => this.$(s).setAttribute('aria-pressed', on); p('#pov-sicht', this.sicht === 'ich'); p('#pov-hand', this.steuern); p('#pov-tempo', this.tempo > 1); p('#pov-kino', !!this.kino); document.body.classList.toggle('steuert', this.steuern); this.$('#pov-hilfe').textContent = this.kino ? 'Zurücklehnen, die Kamera macht den Rest' : !this.steuern ? 'Ziehen schaut sich um' : this.G.device === 'touch' ? 'Links laufen, ziehen schaut sich um' : 'WASD laufen, Umschalt rennen, Leertaste hüpfen, Ziehen schaut sich um'; }
   zeichneBild() { this.$('#pov-bild').innerHTML = SM.moosBild(this.m.col); this.$('#pov-name').textContent = this.m.name; }
 
   /* ---------- Eingabe ---------- */
   zieh(dx, dy) { this.ruhe = 0; if (this.steuern && this.m.frei && this.m.wo === 'draussen') this.v = V.rot(this.v, V.norm(this.m.frei.d), -dx * .005); else this.yaw -= dx * .005; this.pitch = clamp(this.pitch - dy * .004, -1.1, 1.1); if (this.sicht === 'ich' && !this.steuern) this.yaw = clamp(this.yaw, -2.7, 2.7); }
   zoom(d) { if (this.sicht === 'ich') { if (d > 8) this.blickwechsel(); return; } this.weit = clamp(this.weit * Math.exp(d * .0016), .6, 4.5); }
   taste(k) {
-    if (k === 'escape') { if (!this.$('#ziele').hidden) this.$('#ziele').hidden = true; else this.stop(); } else if (k === 'v') this.blickwechsel(); else if (k === 'enter' || k === 'f') this.uebernehmen(!this.steuern); else if (k === 't') this.schneller(); else if (k === 'n') this.naechster(1); else if (k === 'e') this.tu(); else if (k === ' ' && this.steuern) this.huepf(); else if (k === 'm') this.api.leute(); else return false; return true;
+    if (k === 'escape') { if (!this.$('#ziele').hidden) this.$('#ziele').hidden = true; else this.stop(); } else if (k === 'v') this.blickwechsel(); else if (k === 'enter' || k === 'f') this.uebernehmen(!this.steuern); else if (k === 't') this.schneller(); else if (k === 'k') this.kinoAn(!this.kino); else if (k === 'n') this.naechster(1); else if (k === 'e') this.tu(); else if (k === ' ' && this.steuern) this.huepf(); else if (k === 'm') this.api.leute(); else return false; return true;
   }
   huepf() { const m = this.m; if (m.wo === 'drin' && m.r) { if (!m.r.hoch) { m.r.hoch = .001; m.r.vy = .85; } } else if (m.frei && !m.frei.luft) { m.frei.luft = .001; m.frei.vy = 1.5; } }
   richtung() { const k = (a, b) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0); let x = k('d', 'arrowright') - k('a', 'arrowleft') + this.stick[0], y = k('w', 'arrowup') - k('s', 'arrowdown') + this.stick[1]; const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
 
   /* ---------- Selbst steuern ---------- */
   uebernehmen(an) {
-    const m = this.m, L = this.L; if (an === this.steuern) return; this.steuern = an; this.yaw = 0; if (an) { this.api.entdeckt('steuern'); this.greifZu(); } else if (m.frei) {
+    const m = this.m, L = this.L; if (an === this.steuern) return; this.steuern = an; this.yaw = 0; if (an) { this.kinoAn(false); this.api.entdeckt('steuern'); this.greifZu(); } else if (m.frei) {
       const f = m.frei; m.frei = null; const h = m.h; if (m.wo === 'drin') { const zuhaus = m.c === m.orte[L.slot + 'heim']; m.phase = !zuhaus ? 'arbeit' : h >= 22.5 || h < 6 ? 'schlaf' : h > 14 ? 'abend' : 'morgen'; m.tp = 0; if (m.r) Object.assign(m.r, { q: null, tu: false, neu: false, hoch: 0, liegt: false, innen: 0 }); }
       else { const c = L.ok(f.c) ? f.c : [...L.p.cells[f.c].nb].find(q => L.ok(q)); if (c === undefined) L.stranden(m); else { Object.assign(m, { from: c, to: c, last: c, t: 1, wait: 0 }); L.phase(m, h > 6 && h < 16 ? 'hin' : h < 19 && h >= 16 ? 'zurueck' : 'heim'); L.spur(m, [m.pos, L.punkt(m, c)], () => { }); } }
     } this.$('#ziele').hidden = true; this.knoepfe();
@@ -49,17 +65,25 @@ SM.Begleitung = class {
   }
   begehbar(q) { const C = this.L.c; return C.walkable(q) || C.kindAt(q, C.base(q)) === HAFEN; }
   hoehe(d, c) { const L = this.L, C = L.c, P = L.p; if (C.gf(c)) return P.levelR(C.base(c)) + .1; return L.foot(d, c, c) + (C.pads.includes(c) && V.dist(V.mul(d, P.R), V.mul(P.cells[c].dir, P.R)) < .84 ? .08 : 0); }
+  /** Zelle, in der man nach dem Stück s in Richtung e stünde; null, wenn dort etwas im Weg ist */
+  platz(f, e, s) {
+    const L = this.L, C = L.c, P = L.p, d = V.norm(V.mad(f.d, e, s / P.R)); let q = f.c, b = V.dot(P.cells[q].dir, d); for (const k of P.cells[f.c].nb) { const w = V.dot(P.cells[k].dir, d); if (w > b) { b = w; q = k; } }
+    if (q !== f.c && !(this.begehbar(q) && C.canStep(f.c, q))) return null; if (L.ships.some(z => z.t > 6 && z.t < 18 && V.dist(V.mul(d, V.len(z.h.mitte)), z.h.mitte) < .52 && V.dot(d, z.h.up) > V.dot(f.d, z.h.up))) return null;
+    const p = V.mul(d, f.h); return L.umher(q).some(o => { const n = V.dist(p, o.p); return n < o.r + .07 && n < V.dist(f.p, o.p); }) ? null : q;
+  }
   laufe(dt) {
-    const m = this.m, f = m.frei, L = this.L, C = L.c, P = L.p, [ex, ey] = this.richtung(), an = this.anlauf ||= [0, 0], q = 1 - Math.exp(-dt * 11); an[0] += (ex - an[0]) * q; an[1] += (ey - an[1]) * q; const [x, y] = an, n = Math.hypot(x, y); this.v = V.tangent(this.v, f.d); const R = V.cross(this.v, f.d); f.geht = n > .1;
+    const m = this.m, f = m.frei, L = this.L, C = L.c, P = L.p, [ex, ey] = this.richtung(), an = this.anlauf ||= [0, 0], q = 1 - Math.exp(-dt * 11); an[0] += (ex - an[0]) * q; an[1] += (ey - an[1]) * q; const [x, y] = an, n = Math.hypot(x, y); this.v = V.tangent(this.v, f.d); const R = V.cross(this.v, f.d); f.geht = n > .1; let soll = [0, 0, 0];
     if (f.geht) {
-      let dir = V.norm(V.add(V.mul(this.v, y), V.mul(R, x))); const s = dt * (this.keys.has('shift') ? 1.7 : 1) * Math.min(1, n) / P.R;
-      for (const a of [0, .6, -.6, 1.2, -1.2]) { const e = V.rot(dir, f.d, a), d = V.norm(V.mad(f.d, e, s * Math.cos(a))); let q = f.c, b = V.dot(P.cells[q].dir, d); for (const k of P.cells[f.c].nb) { const w = V.dot(P.cells[k].dir, d); if (w > b) { b = w; q = k; } } if (q !== f.c && !(this.begehbar(q) && C.canStep(f.c, q))) continue; const voll = L.ships.some(z => z.t > 6 && z.t < 18 && V.dist(V.mul(d, V.len(z.h.mitte)), z.h.mitte) < .52 && V.dot(d, z.h.up) > V.dot(f.d, z.h.up)); if (voll) continue; { const p = V.mul(d, f.h), nah = L.umher(q).some(o => { const n = V.dist(p, o.p); return n < o.r + .07 && n < V.dist(f.p, o.p); }); if (nah) continue; } f.d = d; f.c = q; break; }
+      let dir = V.norm(V.add(V.mul(this.v, y), V.mul(R, x))); const v = (this.keys.has('shift') ? 1.7 : 1) * Math.min(1, n);
+      /* Voraustasten: ist der gerade Weg versperrt, gleitet die Figur daran entlang und bleibt dabei auf ihrer Seite */
+      const g = f.seite || 1; for (const a of [0, .4 * g, .8 * g, -.4 * g, -.8 * g, 1.2 * g, -1.2 * g, 1.45 * g, -1.45 * g]) { const e = V.rot(dir, f.d, a); if (this.platz(f, e, .03) === null || this.platz(f, e, .11) === null) continue; soll = V.mul(e, v * Math.cos(a)); if (a) f.seite = Math.sign(a); break; }
       f.f = this.sicht === 'ich' ? this.v : V.tangent(dir, f.d); if (this.sicht !== 'ich' && y > -.3) this.v = V.tangent(V.lerp(this.v, dir, dt * .9 * Math.abs(x)), f.d);
     } else if (this.sicht === 'ich') f.f = this.v;
+    { /* Anlaufen und Abbremsen mit Schwung */ const w = f.lauf = V.lerp(V.mad(f.lauf ||= [0, 0, 0], f.d, -V.dot(f.lauf, f.d)), soll, 1 - Math.exp(-dt * 15)), s = V.len(w); if (s > .004) { const q = this.platz(f, V.mul(w, 1 / s), s * dt); if (q === null) f.lauf = [0, 0, 0]; else { f.d = V.norm(V.mad(f.d, w, dt / P.R)); f.c = q; } } }
     const z = this.hoehe(f.d, f.c); f.h += (z - f.h) * (1 - Math.exp(-dt * 14)); if (f.luft) { f.vy -= dt * 3.4; f.luft = Math.max(0, f.luft + f.vy * dt); } f.p = V.mul(f.d, f.h + f.luft); m.from = m.to = f.c; m.t = 1;
   }
   laufeDrin(dt) {
-    const m = this.m, r = m.r, Q = this.L.raum; if (!r || !Q) return; const [x, y] = this.richtung(), n = Math.hypot(x, y); this.anlauf = null; if (r.hoch) { r.vy -= dt * 3; r.hoch = Math.max(0, r.hoch + r.vy * dt); } r.geht = n > .1; if (!r.geht) { if (this.sicht === 'ich' && !r.tu) { r.f = this.lokal(this.blickF); r.fz = null; } return; }
+    const m = this.m, r = m.r, Q = this.L.raum; if (!r || !Q) return; const [ex, ey] = this.richtung(), an = this.anlauf ||= [0, 0], k = 1 - Math.exp(-dt * 11); an[0] += (ex - an[0]) * k; an[1] += (ey - an[1]) * k; const [x, y] = an, n = Math.hypot(x, y); if (r.hoch) { r.vy -= dt * 3; r.hoch = Math.max(0, r.hoch + r.vy * dt); } r.geht = n > .1; if (!r.geht) { if (this.sicht === 'ich' && !r.tu) { r.f = this.lokal(this.blickF); r.fz = null; } return; }
     if (r.tu) { r.tu = false; r.liegt = false; } const F = this.lokal(this.blickF || Q.v(r.f)), S = [F[1] * -1, F[0]], d = [F[0] * y + S[0] * x, F[1] * y + S[1] * x], s = dt * .6; let a = r.x + d[0] * s, b = r.z + d[1] * s; const frei = (a, b) => { const l = Math.hypot(a, b); return l < Q.ri || l < Math.hypot(r.x, r.z) || Math.hypot(a - Q.tuer.x, b - Q.tuer.z) < .16; }; if (!frei(a, b)) { const l = Math.hypot(a, b); a *= Q.ri / l; b *= Q.ri / l; } r.x = a; r.z = b; if (this.sicht === 'ich') { r.f = F; r.fz = null; } else this.L.dreh(r, V.norm([d[0], 0, d[1]]).filter((_, i) => i !== 1));
   }
   lokal(w) { const Q = this.L.raum, a = V.dot(w, Q.X), b = V.dot(w, Q.Z), l = Math.hypot(a, b) || 1; return [a / l, b / l]; }
@@ -80,13 +104,17 @@ SM.Begleitung = class {
   /* ---------- Kamera ---------- */
   vor(dt) { if (this.m.frei && !this.m.frei.innen !== (this.m.wo !== 'drin')) this.m.frei = null; if (this.steuern) { this.greifZu(); const m = this.m; if (m.frei) m.wo === 'drin' ? this.laufeDrin(dt) : this.laufe(dt); } const m = this.m; m.versteckt = this.sicht === 'ich'; this.L.kabine = m.wo === 'schiff' && this.sicht === 'ich' ? m.schiff : null; }
   /** Rückt die Kamera näher heran, wenn ein Haus oder der Boden im Weg ist */
-  frei(a, b, terminal) {
+  strecke(a, b, terminal) {
     const C = this.L.c, P = C.p, voll = V.dist(a, b), n = Math.max(6, Math.ceil(voll / .09)); let gut = 1;
     for (let i = 1; i <= n; i++) {
       const p = V.lerp(a, b, i / n), r = V.len(p), d = V.norm(p), c = P.nearest(d), top = C.topOf(c), l = Math.floor((r - P.R) / SM.H);
       if (!terminal && (this.L.ships.some(s => s.t > 7 && s.t < 18 && V.dist(a, s.h.mitte) > .62 && V.dist(p, V.mad(s.h.mitte, s.h.up, .3)) < .62) || this.L.ports.some(h => h.gross && V.dist(p, V.mad(h.tor, h.up, .62)) < .36))) { gut = Math.max(.3, (i - 1) / n); break; }
       if (C.kindAt(c, C.base(c)) === HAFEN) continue; if (C.get(c, l) || (top >= 0 && l === top + 1 && C.kindAt(c, top) !== MARKT)) { gut = Math.max(.12, (i - 2.2) / n); break; }
     }
+    return gut;
+  }
+  frei(a, b, terminal) {
+    const voll = V.dist(a, b), gut = this.engst = this.strecke(a, b, terminal);
     /* Der Kameraarm zieht zügig ein und fährt gemächlich wieder aus */
     const soll = gut * voll, alt = this.arm && this.armT === SM.now - this.dt && this.armArt === !!terminal ? this.arm : null; this.armArt = !!terminal; if (!alt || !this.dt) this.arm = { p: [soll], v: [0] }; else SM.feder(alt, [soll], soll < alt.p[0] ? 14 : 3.2, this.dt); this.armT = SM.now; return V.mad(a, V.mul(V.sub(b, a), 1 / (voll || 1)), Math.min(voll, this.arm.p[0]));
   }
@@ -98,8 +126,8 @@ SM.Begleitung = class {
   /** Am Terminal steht die Kamera seitlich vor dem Tor: so sieht man die Fähre kommen und abheben */
   terminal(h, p) { const E = V.tangent(V.sub(h.tor, h.mitte), h.up), a = V.rot(E, h.up, .72 + this.yaw), g = V.mad(h.mitte, h.up, .3); return { eye: this.frei(g, V.add(V.mad(h.mitte, a, 1.35 + this.weit * .62), V.mul(h.up, .85 - this.pitch)), true), at: V.mad(V.lerp(p, h.mitte, .4), h.up, .3) }; }
   nach(dt) {
-    const m = this.m, L = this.L, G = this.G, P = L.p, ich = this.sicht === 'ich', Q = m.wo === 'drin' ? L.raum : null, ort = (Q ? 'r' + Q.c + '/' + L.slot : m.wo === 'drin' ? 'tuer' : ich ? m.wo : 'offen') + this.sicht, schnitt = ort !== this.ort, neuerMond = this.mond !== L; this.mond = L; this.dt = dt; this.ruhe += dt; if (!this.steuern && this.ruhe > 2.5) { this.yaw *= Math.exp(-dt * 1.5); this.pitch *= Math.exp(-dt * 1.5); }
-    if (schnitt) { if (this.ort) this.blende = 1; this.ort = Q && !(m.haltung && m.r) ? 'gleich' : ort; this.eckZ = null; this.arm = null; this.hang = null; this.yaw = 0; this.pitch = 0; }
+    const m = this.m, L = this.L, G = this.G, P = L.p, ich = this.sicht === 'ich', Q = m.wo === 'drin' ? L.raum : null, ort = (Q ? 'r' + Q.c + '/' + L.slot : m.wo === 'drin' ? 'tuer' : ich ? m.wo : 'offen') + this.sicht, schnitt = ort !== this.ort, neuerMond = this.mond !== L; this.mond = L; this.dt = dt; this.ruhe += dt; if (this.kino && !schnitt) this.regie(dt, m.wo === 'schiff' ? 'schiff' : Q ? 'drin' : m.pos && (m.spur || m.wartet) && L.ports.some(h => V.dist(m.pos, h.mitte) < 1.9) ? 'hafen' : m.sitzt || (m.mit && m.wait > 0) ? 'ruhe' : 'offen'); else if (!this.steuern && this.ruhe > 2.5) { this.yaw *= Math.exp(-dt * 1.5); this.pitch *= Math.exp(-dt * 1.5); }
+    if (schnitt) { if (this.ort) this.blende = 1; this.ort = Q && !(m.haltung && m.r) ? 'gleich' : ort; this.eckZ = null; this.arm = null; this.hang = null; this.yaw = 0; this.pitch = 0; if (this.kino) { this.kino.p = null; this.weit = this.kino.weit; } }
     const dreh = (f, u, y, p) => { const a = V.norm(V.rot(f, u, y)), s = V.cross(a, u); return V.norm(V.rot(a, V.norm(s), p)); }, /* k: wie eng die Kamera folgt. Federn für Ort, Blickpunkt und Hochachse: kein Anrucken, wenn sich das Ziel sprunghaft ändert */
       weich = (b, k, mit) => { const um = mit || [0, 0, 0]; /* mit: Bezugspunkt. Neben der fliegenden Fähre wird relativ zu ihr geglättet, sonst hinkte die Kamera hinterher */
         const ziel = [...V.sub(b.eye, um), ...V.sub(b.at, um), ...b.up]; let o = this.zug; if (schnitt || !this.b || !o) o = this.zug = { p: ziel, v: new Array(9).fill(0), um, mit }; else { if (!o.mit !== !mit) for (let i = 0; i < 6; i++) o.p[i] += o.um[i % 3] - um[i % 3]; o.um = um; o.mit = mit; if (dt > 0) SM.feder(o, ziel, k * 2, dt); }
@@ -121,7 +149,9 @@ SM.Begleitung = class {
       this.blickF = q.f;
     } else if (Q && m.haltung && m.r) {
       const q = m.haltung, Y = Q.Y, licht = m.phase === 'schlaf' && !m.frei && m.decke > .6 ? .045 : m.h > 7.5 && m.h < 17.5 ? .3 : .75, lamp = [...Q.w(...Q.lampe), this.lampe = schnitt || !this.lampe ? licht : mix(this.lampe, licht, 1 - Math.exp(-dt * 1.4))], liegt = q.f === Y || V.dot(q.f, Y) > .5; let F = q.F; if (this.steuern && m.frei) { if (schnitt || !this.blickR) this.blickR = F; F = V.tangent(V.rot(this.blickR, Y, this.yaw), Y); } else this.blickR = null; this.blickF = F;
-      if (ich) { const e = liegt ? V.add(V.mad(q.p, q.up, .2), V.mul(Y, .05)) : V.mad(V.mad(q.p, q.up, .22 * m.s), q.F, m.geht || (this.steuern && m.frei) ? .035 : -.07), w = this.steuern && m.frei ? 0 : this.yaw, f = liegt ? dreh(V.tangent(q.F, Y), Y, w, .55 + this.pitch) : dreh(V.tangent(F, Y), Y, w, -.12 + this.pitch); weich({ eye: e, at: V.add(e, f), up: Y, fov: 1.2, near: .012, far: 1500, ao: .08, lamp, dist: 1.5 }, 9); if (m.phase === 'schlaf' && liegt && !m.frei) wach = smooth(1.5, .4, m.r.t) + smooth(11.5, 13, m.r.t); }
+      if (ich) { const e = liegt ? V.add(V.mad(q.p, q.up, .2), V.mul(Y, .05)) : V.mad(V.mad(q.p, q.up, .22 * m.s), q.F, m.geht || (this.steuern && m.frei) ? .035 : -.07), w = this.steuern && m.frei ? 0 : this.yaw, f = liegt ? dreh(V.tangent(q.F, Y), Y, w, .55 + this.pitch) : dreh(V.tangent(F, Y), Y, w, -.12 + this.pitch); weich({ eye: e, at: V.add(e, f), up: Y, fov: 1.2, near: .012, far: 1500, ao: .08, lamp, dist: 1.5 }, 9); if (m.phase === 'schlaf' && liegt && !m.frei) { wach = smooth(1.5, .4, m.r.t) + smooth(11.5, 13, m.r.t);
+          /* Träume: ein schwebender Flug über die andere Seite des eigenen Mondes */
+          const z = m.r.t, tr = smooth(2.4, 4.2, z) * smooth(11.2, 9.8, z); if (z > 2.1 && z < 11.3) { const u = P.cells[L.c.start].dir, a = V.tangent([.31, .9, .3], u), n = V.norm(V.rot(u, a, -.62 + (z - 6.5) * .075)), f = V.norm(V.cross(a, n)), e = V.mul(n, P.R + 7 + Math.sin(z * .55) * .4); G.blick = { eye: e, at: V.add(e, V.add(f, V.mul(n, -.95 + Math.sin(z * .4) * .05))), up: V.norm(V.mad(n, a, Math.sin(z * .5) * .1)), fov: 1.05, near: .1, far: 2500, dist: 9, traum: true }; this.zug = null; wach = Math.max(wach, tr); this.traum = true; } else this.traum = false; } else this.traum = false; if (this.traum !== this.traumAn) { this.traumAn = this.traum; document.body.classList.toggle('traum', !!this.traum); } }
       else { const rx = V.dot(V.sub(q.p, Q.w(0, 0, 0)), Q.X), rz = V.dot(V.sub(q.p, Q.w(0, 0, 0)), Q.Z), l = Math.hypot(rx, rz); const selbst = this.steuern && m.frei; if (schnitt || !this.eck) { this.eck = { p: [Math.atan2(-rz, -rx) + .55], v: [0] }; } const E0 = this.eck;
         if (!selbst) { /* Die Kamera wandert an der Wand entlang auf die gegenüberliegende Seite, nie quer durchs Zimmer */ if (l > .18) { let z = Math.atan2(-rz, -rx) + .55; while (z - E0.p[0] > Math.PI) z -= TAU; while (z - E0.p[0] < -Math.PI) z += TAU; if (Math.abs(z - (this.eckZ ?? 1e9)) > .12) this.eckZ = z; } SM.feder(E0, [this.eckZ ?? E0.p[0]], 1.7, dt); }
         let w = E0.p[0] + this.yaw, E = [Math.cos(w), Math.sin(w)]; if (selbst) { /* wer der Kamera zu nahe kommt, den lässt sie zur Seite hin vorbei */ const nah = (E[0] * rx + E[1] * rz) / (l || 1); if (l > .14 && nah > .1) { E0.p[0] += dt * 2.6 * nah * smooth(.14, .24, l) * (E[0] * rz - E[1] * rx > 0 ? -1 : 1); E0.v[0] = 0; w = E0.p[0] + this.yaw; E = [Math.cos(w), Math.sin(w)]; } this.eckZ = null; this.blickF = Q.v([-E[0], -E[1]]); } const R = Math.min(.56, Q.ri + .12); weich({ eye: Q.w(E[0] * R, clamp(.62 - this.pitch * .4, .25, .84), E[1] * R), at: V.lerp(V.mad(q.p, Y, .11), Q.w(0, .2, 0), .22), up: Y, fov: 1.15, near: .02, far: 1500, ao: .09, lamp, dist: 1.5 }, selbst ? 7 : 4); }
