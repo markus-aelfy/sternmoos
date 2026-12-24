@@ -51,7 +51,7 @@ Object.assign(SM.Life.prototype, {
     let g = 0; for (let i = 0; i < n; i++) if ((wert[i] || 0) > (wert[g] || 0)) g = i; const da = t => comp[t.out] === g; this.gebiet = g; this.wohn = w.filter(da); this.arbeit = a.filter(da);
     this.ports = SM.haefen(C).map(c => { const t = this.tuer(c); return t && da(t) ? this.hafenAt(t) : null; }).filter(Boolean);
     const alt = this.ships || []; this.ships = this.ports.map((h, i) => { const s = alt.find(x => x.h?.c === h.c); if (s) { s.h = h; return s; } return { h, t: -2 - i * 5 - this.r() * 3, who: [], col: SM.PALETTE[(h.c * 5 + 1) % 8].roof }; });
-    for (const s of alt) if (s.who?.length && !this.ships.includes(s)) for (const m of s.who) { const ziel = this.ships[0]; if (ziel) { if (ziel.t < 0 || ziel.t > 17) { ziel.t = 0; } ziel.who.push(m); m.schiff = ziel; } else this.stranden(m); }
+    for (const s of alt) if (s.who?.length && !this.ships.includes(s)) for (const m of s.who) { const ziel = this.ships[0]; if (ziel) { if (ziel.t < 0 || ziel.t > 17) { ziel.t = 0; } this.setzen(m, ziel); m.schiff = ziel; } else this.stranden(m); }
     for (const m of this.folk) { m.weg = null; if (m.wartet) { const h = this.ports.find(x => x.c === m.wartet.c); if (h) m.wartet = h; else { m.wartet = null; this.stranden(m); } }
       /* Auch wer gerade erst auf dem Weg dorthin ist, merkt, wenn Haus, Hafen oder Fähre verschwinden oder er selbst zugebaut wird */
       const s = m.spur, f = m.frei; if (m.einstieg && !this.ships.includes(m.einstieg) || s?.hafen !== undefined && !this.ports.some(x => x.c === s.hafen) || s?.haus !== undefined && !this.arbeit.some(t => t.c === s.haus) || m.wo === 'draussen' && f?.d && !C.walkable(f.c) && C.kindAt(f.c, C.base(f.c)) !== HAFEN) this.stranden(m);
@@ -196,12 +196,12 @@ Object.assign(SM.Life.prototype, {
   winken(s, n) { for (const m of this.folk) { if (n <= 0) return; if (m.wo !== 'draussen' || !m.pos || m.spur || m.wartet || m.sitzt || m.mit || m.frei || m.wait > 0 || m.phase !== 'bummel' && m.phase !== 'heim') continue; const d = V.dist(m.pos, s.h.mitte); if (d < .8 || d > 3.6) continue; m.wait = 3 + this.r() * 1.2; m.winkt = s; n--; } },
   schiffe(dt, time) {
     const K = this.K, bunt = [hex('#e7dfe9')], gross = SM.gross; const an = { faehre: [], ship: [] };
-    for (const u of K.unterwegs) if (u.welt === this.slot && u.an <= SM.now) { const s = this.ships.find(x => x.h.gross) || this.ships[u.m.id % (this.ships.length || 1)]; if (s && s.t < 0 && !s.fern && s.who.length < 5) { u.weg = true; const m = this.fremd(u.m); m.platzNr = s.who.length; s.who.push(m); m.wo = 'schiff'; m.schiff = s; m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; m.tp = 0; this.folk.push(m); if (s.t < -3) s.t = -3; } }
+    for (const u of K.unterwegs) if (u.welt === this.slot && u.an <= SM.now) { const s = this.ships.find(x => x.h.gross) || this.ships[u.m.id % (this.ships.length || 1)]; if (s && s.t < 0 && !s.fern && s.who.length < 5) { u.weg = true; const m = this.fremd(u.m); this.setzen(m, s); m.wo = 'schiff'; m.schiff = s; m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; m.tp = 0; this.folk.push(m); if (s.t < -3) s.t = -3; } }
     K.unterwegs = K.unterwegs.filter(u => !u.weg);
     for (const s of this.ships) {
-      const vor = s.t, folgt = K.folge && s.who.includes(K.folge), warten = this.folk.filter(m => m.wartet && m.wartet.c === s.h.c), steigt = this.folk.some(m => m.spur && m.einstieg === s); s.t += dt; if (vor < 17.4 && s.t >= 17.4 && s.who.length) this.winken(s, 3); else if (vor < 4 && s.t >= 4 && s.who.length) this.winken(s, 1);
+      const vor = s.t, folgt = K.folge && s.who.includes(K.folge), warten = this.folk.filter(m => m.wartet && m.wartet.c === s.h.c).sort((a, b) => (b === K.folge) - (a === K.folge)), steigt = this.folk.some(m => m.spur && m.einstieg === s); s.t += dt; if (vor < 17.4 && s.t >= 17.4 && s.who.length) this.winken(s, 3); else if (vor < 4 && s.t >= 4 && s.who.length) this.winken(s, 1);
       if (s.t < -3 && warten.length && !s.fern) s.t = -3; if (vor < 8 && s.t >= 8) { s.t = 8; s.fern = false; this.aussteigen(s); }
-      if (s.t > 9.6 && s.t < 15.8) for (const m of warten) if (s.who.length < 5) this.einsteigen(m, s); if (s.t > 16 && s.t < 17 && steigt) s.t = 16;
+      if (s.t > 9.6 && s.t < 15.8) for (const m of warten) if (s.who.length + this.folk.filter(x => x.einstieg === s).length < SM.SITZE.length) this.einsteigen(m, s); if (s.t > 16 && s.t < 17 && steigt) s.t = 16;
       if (vor < 17 && s.t >= 17 && this.beiAbflug) this.beiAbflug(s, folgt);
       const ende = folgt ? SM.FLUG.raus : 24; if (s.t > ende) { this.abgeflogen(s, folgt); if (this.tot) return; continue; } if (s.t < 0 && !s.fern) continue;
       s.begleitet = folgt; const q = s.pose = this.schiffPose(s, time); s.zeig = folgt || s.fern ? 1 : smooth(1, .75, q.x); if (q.x > 0 && q.x < .035 && Math.random() < .3) this.burst(s.h.mitte, bunt, 2, .8); if (q.x > .02 && q.x < 1.4 && Math.random() < .5) this.sparks.push({ p: V.add(V.mad(V.mad(q.p, q.f, -.75 - Math.random() * .4), q.up, .3), [Math.random() * .2 - .1, Math.random() * .2 - .1, Math.random() * .2 - .1]), v: V.mul(q.f, -.8), t: 0, d: .4 + Math.random() * .5, col: Math.random() < .5 ? C.cyan : C.warm, s: 1.4 });
@@ -209,7 +209,7 @@ Object.assign(SM.Life.prototype, {
     }
     for (const k in an) this.R.setInstances(k, an[k]); SM.raumleben.schiffe(this, time);
   },
-  einsteigen(m, s) { const h = s.h, nah = V.mad(h.mitte, V.tangent(V.sub(m.pos, h.mitte), h.up), .36); m.einstieg = s; m.wartet = null; this.spur(m, [m.pos, nah, V.mad(h.mitte, h.up, .05)], () => { m.einstieg = null; m.wo = 'schiff'; m.schiff = s; m.platzNr = s.who.length; s.who.push(m); }, .7); },
+  einsteigen(m, s) { const h = s.h, nah = V.mad(h.mitte, V.tangent(V.sub(m.pos, h.mitte), h.up), .36); m.einstieg = s; m.wartet = null; this.spur(m, [m.pos, nah, V.mad(h.mitte, h.up, .05)], () => { m.einstieg = null; m.wo = 'schiff'; m.schiff = s; this.setzen(m, s); }, .7); },
   aussteigen(s) {
     const h = s.h; s.who.forEach((m, i) => { Object.assign(m, { wo: 'draussen', schiff: null, from: h.out, to: h.out, last: h.out, t: 1, wait: 0, wartet: null, weg: null, birth: -99, pos: h.mitte, f: null, lauf: null, tuerS: 0 }); if (m.phase === 'reise') this.phase(m, m.heim === this.slot ? 'bummel' : 'hin'); if (m.phase === 'hin' && m.job !== this.slot && m.heim !== this.slot) m.job = this.slot; this.spur(m, [V.mad(h.mitte, V.tangent(V.sub(h.tor, h.mitte), h.up), .1), h.tor, this.punkt(m, h.out)], () => { }, .55 - i * .05); m.spur.s = -i * .45; }); s.who = [];
   },
@@ -228,6 +228,8 @@ Object.assign(SM.Life.prototype, {
     for (const u of this.K.unterwegs) if (u.dort === this.slot) { u.weg = true; const m = this.fremd(u.m); this.folk.push(m); m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; this.stranden(m); const t = this.platz(m, m.heim === this.slot ? 'heim' : 'job'); if (t) { this.hinein(m, t.c); m.rest *= Math.random(); } } this.K.unterwegs = this.K.unterwegs.filter(u => !u.weg);
   },
   /** Mitreisende sitzen nur dann sichtbar in der Kabine, wenn die Kamera drin ist */
+  /** Freien Sitz in der Fähre nehmen; wer begleitet wird, bekommt den Platz an der Frontscheibe */
+  setzen(m, s) { const da = i => s.who.find(x => x !== m && x.platzNr === i), frei = () => { let i = 0; while (da(i) && i < SM.SITZE.length - 1) i++; return i; }; if (m === this.K.folge && da(0)) { const x = da(0); x.platzNr = -1; m.platzNr = 0; if (!s.who.includes(m)) s.who.push(m); x.platzNr = frei(); return; } m.platzNr = frei(); if (!s.who.includes(m)) s.who.push(m); },
   sitz(m, folk, time) { const s = m.schiff; if (!s || !s.pose) return; const q = s.pose, S = V.cross(q.up, q.f), a = SM.SITZE[m.platzNr % SM.SITZE.length], k = SM.gross(s) ? 1 : 1.15; m.pos = V.add(V.mad(q.p, q.up, a[1] * k), V.add(V.mul(S, a[0] * k), V.mul(q.f, a[2] * k))); m.f = q.f; m.auf = q.up; if (s === this.kabine && !m.versteckt) folk.push({ p: m.pos, up: V.norm(V.mad(q.up, S, Math.sin(time * 1.3 + m.id) * .03)), f: q.f, s: m.s, birth: -99, col: m.col, rnd: m.oa, a: [0, 0, 3, 1] }); },
   /** Alle, die im offenen Zimmer sind */
   imRaum(m, folk, by, time) {
