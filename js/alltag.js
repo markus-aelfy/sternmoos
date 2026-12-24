@@ -114,7 +114,7 @@ Object.assign(SM.Life.prototype, {
   gehe(m, dt) {
     m.tp += dt; if (m.rest > 0) m.rest -= dt; if (m.joy > 0) return;
     if (m.spur) { const s = m.spur; s.s += dt * s.v; if (s.s >= s.len[s.len.length - 1]) { m.spur = null; m.pos = s.pts[s.pts.length - 1]; s.dann(); } return; }
-    if (m.wartet) return; if (m.sitzt) { m.ruhe -= dt; if (m.ruhe <= 0) this.aufstehen(m); return; } if (m.wait > 0) { m.wait -= dt; if (m.wait <= 0) m.mit = null; return; }
+    if (m.wartet) return; if (m.sitzt) { m.ruhe -= dt; if (m.ruhe <= 0 || !this.baenke?.some(b => b.cell === m.sitzt.cell)) this.aufstehen(m); return; } if (m.wait > 0) { m.wait -= dt; if (m.wait <= 0) m.mit = null; return; }
     m.t += dt * m.v / 1.9 * (this.c.path[m.to] ? 1.35 : 1); if (m.t < 1) return; m.last = m.from; m.from = m.to; m.t = 0; this.weiter(m);
   },
   weiter(m) {

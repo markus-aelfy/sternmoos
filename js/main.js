@@ -6,7 +6,7 @@
     store = { get(k) { try { return localStorage.getItem('sternmoos-reisen.' + k) ?? localStorage.getItem('sternmoos.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sternmoos-reisen.' + k, v); } catch { } } };
   let R; try { R = new SM.Renderer(canvas); } catch (e) { console.error(e); $('#fail').showModal(); return; }
   const audio = new SM.Audio(), now0 = performance.now(); SM.now = 0;
-  const G = SM.game = { R, audio, tool: 'build', color: 1, wayT: 1, special: 2, land: 'up', undo: [], redo: [], time: 'auto', sunA: .9, slot: null, colony: null, life: null, births: new Map(), found: new Set(JSON.parse(store.get('found') || '[]')), playing: false };
+  const G = SM.game = { R, audio, tool: 'build', color: 1, wayT: 1, special: 2, land: 'up', undo: [], redo: [], time: 'auto', sunA: .9, slot: null, colony: null, life: null, births: new Map(), found: new Set((() => { try { return JSON.parse(store.get('found') || '[]'); } catch { return []; } })()), playing: false };
   const cam = G.cam = { f: [0, 0, 1], u: [0, 1, 0], zoom: .9, zoomT: .75, pitch: null, pitchT: null, high: 0, highT: 0, om: [0, 0, 0], acc: [0, 0, 0], anchor: null, spin: 0, mx: 0, my: 0, rv: 0, bump: 0 };
 
   const K = G.kosmos = new SM.Kosmos(store);
@@ -201,7 +201,7 @@
   }
   addEventListener('pointermove', e => {
     mouse.x = e.clientX; mouse.y = e.clientY; mouse.type = e.pointerType; mouse.over = e.target === canvas; const p = ptr.get(e.pointerId); if (!p) { mouse.dirty = true; return; } const ox = p.x, oy = p.y, dx = e.clientX - ox, dy = e.clientY - oy; p.x = e.clientX; p.y = e.clientY;
-    if (gest?.mode === 'folge') { if (ptr.size === 1) G.folge?.zieh(dx, dy); return; }
+    if (gest?.mode === 'folge') { if (ptr.size === 1) { gest.d = 0; G.folge?.zieh(dx, dy); } else if (ptr.size === 2 && G.folge?.sicht === 'hinter') { const d = mid().d; if (gest.d && d) G.folge.zoom(Math.log(gest.d / d) / .0016); gest.d = d; } return; }
     if (ptr.size === 2) { if (gest.last) twoFingers(); return; }
     if (gest.mode === 'tap' && Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 5 : 10)) { clearTimeout(gest.hold); gest.mode = gest.drag; canvas.classList.add('drag'); R.ghost.count = 0; hover = null; }
     if (gest.mode === 'move') grab(ox, oy, p.x, p.y); else if (gest.mode === 'gaze') gaze(dx, dy);
