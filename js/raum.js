@@ -346,8 +346,8 @@
   /** Einrichtungsstil je Dachfarbe des Hauses: Steckenpferde, Ruheplätze, Tapete */
   const STIL = [
     { hobby: ['fernrohr', 'bahn'], ruhe: ['schaukel', 'sofa'], tapete: 'sterne' }, { hobby: ['basteln', 'staffelei'], ruhe: ['kamin', 'wanne'], tapete: 'karo' },
-    { hobby: ['staffelei', 'aquarium'], ruhe: ['sofa', 'kamin'], tapete: 'blumen' }, { hobby: ['grammophon', 'basteln'], ruhe: ['wanne', 'schaukel'], tapete: 'streifen' },
-    { hobby: ['aquarium', 'pflanze'], ruhe: ['schaukel', 'kamin'], tapete: 'blaetter' }, { hobby: ['bahn', 'grammophon'], ruhe: ['wanne', 'sofa'], tapete: 'punkte' },
+    { hobby: ['staffelei', 'aquarium'], ruhe: ['sofa', 'kamin'], tapete: 'blumen' }, { hobby: ['basteln', 'fernrohr'], ruhe: ['wanne', 'schaukel'], tapete: 'streifen' },
+    { hobby: ['aquarium', 'fernrohr'], ruhe: ['schaukel', 'kamin'], tapete: 'blaetter' }, { hobby: ['bahn', 'grammophon'], ruhe: ['wanne', 'sofa'], tapete: 'punkte' },
     { hobby: ['hausklavier', 'harfe'], ruhe: ['kamin', 'sofa'], tapete: 'streifen' }, { hobby: ['harfe', 'fernrohr'], ruhe: ['sofa', 'schaukel'], tapete: 'punkte' },
   ];
   /** Abends kommen Steckenpferd und Ruheplatz dazu; alltag.js nimmt davon, was in der Wohnung steht. raum.js lädt früher, deshalb erst beim ersten Zimmer. */
