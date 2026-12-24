@@ -97,6 +97,9 @@ dialog{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff3
 body[data-device=touch] #look input[type=range]{height:44px}body[data-device=touch] .x{width:48px;height:48px}
 
 
+/* Traum: weicher, heller Rand wie durch halb geschlossene Augen */
+body::before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse at 50% 45%,transparent 38%,#c9a6ff2e 66%,#ffd8f08c 100%)}
+body.traum::before{opacity:1}
 /* Bewohner begleiten */
 #schnitt,#lid{position:fixed;inset:0;pointer-events:none;background:#141433;opacity:0}#lid{background:#0b0a22}
 .folgt .ui{opacity:0;pointer-events:none;visibility:hidden}.folgt #say{display:none}.folgt.steuert #say{display:block}
