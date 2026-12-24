@@ -60,14 +60,15 @@
   function toast() { if (queue.length > 3) { const n = queue.length; queue.length = 0; toasting = true; audio.discover(); show(`${n} Entdeckungen`, 'Alle stehen in deinem Buch.'); setTimeout(toast, 3400); return; } const d = queue.shift(); if (!d) { toasting = false; return; } toasting = true; audio.discover(); show(d[1], `Entdeckung ${G.found.size - queue.length} von ${SM.ALL_FINDS.length}`); setTimeout(toast, 3400); }
   let toastT; function show(a, b = '') { const t = $('#toast'); t.replaceChildren(Object.assign(document.createElement('b'), { textContent: a }), ...(b ? [Object.assign(document.createElement('span'), { textContent: b })] : [])); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2700); }
   function hints() {
-    const C = G.colony, d = G.device || (matchMedia('(pointer:coarse)').matches ? 'touch' : 'maus'), touch = d === 'touch'; let paths = 0; for (const p of C.path) paths += p ? 1 : 0; const land = C.feat.some(Boolean) || C.p.cells.some(o => o.alt || o.pond !== o.pond0); let t = '';
+    const C = G.colony, d = G.device || (matchMedia('(pointer:coarse)').matches ? 'touch' : 'maus'), touch = d === 'touch'; let paths = 0; for (const p of C.path) paths += p ? 1 : 0; const land = C.feat.some(Boolean) || C.p.cells.some(o => o.alt || o.pond !== o.pond0); let t = ''; const jemand = `Hier wohnt schon jemand! ${touch ? 'Tippe' : 'Klick'} einen Moosling an, um ihn zu begleiten.`;
     if (G.playing && store.get('taught') !== '3') {
       if (C.count === 0) t = touch ? 'Tippe auf den Mond, um dein erstes Haus zu setzen. Wischen bewegt ihn.' : 'Klick auf den Mond, um dein erstes Haus zu setzen. Ziehen bewegt ihn.';
       else if (C.count < 3) t = 'Setz noch eins direkt daneben oder obendrauf.';
       else if (C.count < 5) t = { touch: 'Schieb mit zwei Fingern hoch oder runter, um den Blickwinkel zu ändern.', pad: 'Wisch mit zwei Fingern hoch oder runter, um den Blickwinkel zu ändern.', maus: 'Zieh mit der rechten Maustaste, um den Blickwinkel zu ändern.' }[d];
       else if (C.count < 7) t = touch ? 'Lange tippen entfernt ein Stück wieder.' : 'Rechtsklick entfernt ein Stück wieder.';
-      else if (!paths && C.count < 16) t = 'Nimm „Wege“ und zieh einen Pfad auf ein Haus zu. Oder mitten hindurch.'; else if (!land && C.count < 20) t = 'Mit „Land“ formst du Hügel, Seen und Flüsse. Einfach darüberziehen.';
-      else if (!G.found.has('begleiter')) t = `Hier wohnt schon jemand! ${touch ? 'Tippe' : 'Klick'} einen Moosling an, um ihn zu begleiten.`; else if (!G.life.ports.some(h => h.gross)) t = 'Unter „Spezial“ gibt es den Raumhafen. Damit fliegen Fähren zu den anderen Monden.'; else store.set('taught', 3);
+      else if (!G.found.has('begleiter') && G.life.folk.length && C.count < 14) { t = jemand; ladeEin(); }
+      else if (!paths && C.count < 18) t = 'Nimm „Wege“ und zieh einen Pfad auf ein Haus zu. Oder mitten hindurch.'; else if (!land && C.count < 24) t = 'Mit „Land“ formst du Hügel, Seen und Flüsse. Einfach darüberziehen.';
+      else if (!G.found.has('begleiter')) { t = jemand; ladeEin(); } else if (!G.life.ports.some(h => h.gross)) t = 'Unter „Spezial“ gibt es den Raumhafen. Damit fliegen Fähren zu den anderen Monden.'; else store.set('taught', 3);
     }
     $('#hint').textContent = t;
   }
@@ -249,7 +250,9 @@
     for (const m of mit) { const i = alt.folk.indexOf(m); if (i >= 0) alt.folk.splice(i, 1); } const da = mit.filter(m => alt.zielwelt(m) === slot || m === K.folge); for (const m of mit) if (!da.includes(m)) K.unterwegs.push({ m: alt.fremd(m), welt: alt.slot, dort: alt.zielwelt(m), an: SM.now + 60 }); s.who = [];
     K.springt = true; try { load(C, slot); } finally { K.springt = false; } G.life.ankunft(da, s); setTimeout(() => { if (G.slot === slot && G.folge) show(K.name(slot), `${G.folge.m.name} ist im Anflug`); }, 3500);
   };
-  let ladT; function einladen(m) { const b = $('#einladung'); b.hidden = false; b.lastElementChild.textContent = `${m.name} begleiten`; b.firstElementChild.innerHTML = SM.moosBild(m.col, m, G.life.kleid(m)); b.onclick = () => begleite(m); clearTimeout(ladT); ladT = setTimeout(() => { b.hidden = true; }, 7000); }
+  /** Beim ersten Mal stellt sich jemand von selbst vor: So findet man das Begleiten, ohne eine kleine Figur treffen zu müssen */
+  let vorgestellt = false; function ladeEin() { if (vorgestellt) return; vorgestellt = true; setTimeout(() => { if (G.folge || !G.playing || G.found.has('begleiter')) return; const F = G.life.folk.filter(m => m.wo === 'draussen' && m.pos), m = F.sort((a, b) => V.dot(V.norm(b.pos), cam.f) - V.dot(V.norm(a.pos), cam.f))[0]; if (m) einladen(m, 20); else vorgestellt = false; }, 3500); }
+  let ladT; function einladen(m, sek = 7) { const b = $('#einladung'); b.hidden = false; b.lastElementChild.textContent = `${m.name} begleiten`; b.firstElementChild.innerHTML = SM.moosBild(m.col, m, G.life.kleid(m)); b.onclick = () => begleite(m); clearTimeout(ladT); ladT = setTimeout(() => { b.hidden = true; }, sek * 1000); }
 
   /* ---------- Oberfläche ---------- */
   function setTool(t) { G.tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); document.body.dataset.tool = t; choices(); mouse.dirty = true; }

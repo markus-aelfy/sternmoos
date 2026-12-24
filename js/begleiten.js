@@ -79,9 +79,11 @@ SM.Begleitung = class {
     if (f.geht) {
       let dir = V.norm(V.add(V.mul(this.v, y), V.mul(R, x))); const v = (this.keys.has('shift') ? 1.7 : 1) * Math.min(1, n);
       /* Voraustasten: ist der gerade Weg versperrt, gleitet die Figur daran entlang und bleibt dabei auf ihrer Seite */
-      const g = f.seite || 1; for (const a of [0, .4 * g, .8 * g, -.4 * g, -.8 * g, 1.2 * g, -1.2 * g, 1.45 * g, -1.45 * g]) { const e = V.rot(dir, f.d, a); if (this.platz(f, e, .03) === null || this.platz(f, e, .11) === null) continue; soll = V.mul(e, v * Math.cos(a)); if (a) f.seite = Math.sign(a); break; }
+      const g = f.seite || 1; for (const a of [0, .4 * g, .8 * g, -.4 * g, -.8 * g, 1.2 * g, -1.2 * g, 1.45 * g, -1.45 * g]) { const e = V.rot(dir, f.d, a); if (this.platz(f, e, .012) === null || this.platz(f, e, .03) === null || this.platz(f, e, .11) === null) continue; soll = V.mul(e, v * Math.cos(a)); if (a) f.seite = Math.sign(a); break; }
       f.f = this.sicht === 'ich' ? this.v : V.tangent(dir, f.d); if (this.sicht !== 'ich' && y > -.3) this.v = V.tangent(V.lerp(this.v, dir, dt * .9 * Math.abs(x)), f.d);
     } else if (this.sicht === 'ich') f.f = this.v;
+    /* Wer beim Übernehmen schon zu dicht an einem Ding stand, gleitet beim Losgehen erst einmal davon weg */
+    if (f.geht) for (const o of L.umher(f.c)) { const w = V.tangent(V.sub(f.p, o.p), f.d), n = V.dist(f.p, o.p); if (n < o.r + .06) { const s = dt * .5, c = this.platz(f, w, s); if (c !== null) { f.d = V.norm(V.mad(f.d, w, s / P.R)); f.c = c; } } }
     { /* Anlaufen und Abbremsen mit Schwung */ const w = f.lauf = V.lerp(V.mad(f.lauf ||= [0, 0, 0], f.d, -V.dot(f.lauf, f.d)), soll, 1 - Math.exp(-dt * 15)), s = V.len(w); if (s > .004) { const q = this.platz(f, V.mul(w, 1 / s), s * dt); if (q === null) f.lauf = [0, 0, 0]; else { f.d = V.norm(V.mad(f.d, w, dt / P.R)); f.c = q; } } }
     const z = this.hoehe(f.d, f.c); f.h += (z - f.h) * (1 - Math.exp(-dt * 14)); if (f.luft) { f.vy -= dt * 3.4; f.luft = Math.max(0, f.luft + f.vy * dt); } f.p = V.mul(f.d, f.h + f.luft); m.from = m.to = f.c; m.t = 1;
   }
