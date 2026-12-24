@@ -26,6 +26,7 @@ Unterwegs plaudern Mooslinge miteinander, ruhen sich auf Bänken aus und warten 
 | `Eingabe` | selbst steuern oder wieder loslassen |
 | `WASD`, Pfeile | laufen, `Umschalt` rennt, Leertaste hüpft |
 | `E` | Tür öffnen, etwas benutzen, grüßen, Fähre nehmen |
+| `K` | Kino: die Kamera gleitet von selbst durch ruhige Einstellungen |
 | `T` / `N` | Zeit schneller / nächster Moosling |
 | Ziehen, Mausrad | umsehen, Abstand |
 | `Esc` | zurück zum Mond |
