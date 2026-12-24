@@ -23,7 +23,7 @@
     late.clear(); colony.changed(); const bewuchs = vorrat?.C === colony ? vorrat.bewuchs : null; vorrat = null; for (let c = 0; c < colony.p.N; c++) if (!R.hatZelle(c)) R.setCell(c, colony.buildCell(c)); G.life.survey();
     colony.p.cells.forEach((_, c) => { R.cellData.set([colony.life[c], colony.warm[c], soil(colony, c), colony.p.cells[c].pond], c * 4); }); G.settled = false;
     audio.stimmung(colony.p.themeId); environment(false, bewuchs); const o = colony.p.cells[colony.start]; cam.f = o.dir; cam.u = V.tangent(Math.abs(o.dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0], o.dir); G.life.populate(); G.life.beginne(); buttons(); G.life.beiAbflug = (s, folgt) => { if (folgt) { audio.start(); entdeckt('flug'); } if (s.who.length) entdeckt('pendler'); }; G.life.beiWal = () => entdeckt('sternenwal');
-    window.onresize?.(); dawn();
+    $('#einladung').hidden = true; window.onresize?.(); dawn();
   }
   /** Wie stark der Boden festgetreten oder umgegraben ist */
   const soil = (C, c) => C.feat[c] === 3 && !C.pond(c) ? 1 : [0, 1, .8, .7, 0, 0][C.path[c]];
@@ -241,7 +241,7 @@
     entdeckt, stern: () => star, sag: m => say(m), leute: () => actions.leute(),
     zurueck(p, v) { cam.f = V.norm(p); cam.u = V.tangent(v, cam.f); cam.zoom = .12; cam.zoomT = .34; cam.pitch = null; cam.bump = 0; halt(); camera(); dawn(); weichBis = SM.now + 5; hints(); canvas.focus({ preventScroll: true }); },
   });
-  function begleite(m) { $('#einladung').hidden = true; look(false); more(false); hover = null; R.ghost.count = 0; halt(); $('#hint').textContent = ''; begleitung.start(m); canvas.focus({ preventScroll: true }); }
+  function begleite(m) { $('#einladung').hidden = true; if (!G.life.folk.includes(m)) { show(`${m.name} ist gerade abgereist`); return; } look(false); more(false); hover = null; R.ghost.count = 0; halt(); $('#hint').textContent = ''; begleitung.start(m); canvas.focus({ preventScroll: true }); }
   /** Die Fähre springt auf den nächsten Mond: alles Weitere geschieht dort */
   K.sprung = (s, slot) => {
     const alt = G.life, C = K.welt(slot), mit = s.who, um = () => { s.t = SM.FLUG.rein; s.fern = true; for (const m of mit) m.phase = m.heim === alt.slot ? 'zurueck' : 'hin'; show('Die Fähre dreht um', 'Dort gibt es gerade keinen Landeplatz'); }; if (!C || C === alt.c || !SM.haefen(C).length) { um(); return; }
