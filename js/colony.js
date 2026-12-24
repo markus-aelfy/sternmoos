@@ -466,7 +466,7 @@ SM.Colony = class {
   /* ---------- Verbindungen ---------- */
   buildBridge(m, g, c, l, k) {
     { const n = this.p.cells[c].nb; if (this.kindAt(n[k], l) === BURG && this.kindAt(n[k + 3], l) === BURG) { this.stoneBridge(m, c, l, k); return; } } this.note('bruecke', c); const o = this.p.cells[c], r = this.p.levelR(l), e = q => V.mul(V.norm(V.add(o.corners[q], o.corners[(q + 1) % 6])), r + .43);
-    let A = e(k), B = e(k + 3); const dir = V.norm(V.sub(B, A)); A = V.mad(A, dir, -INSET - .03); B = V.mad(B, dir, INSET + .03);
+    let A = e(k), B = e(k + 3); const dir = V.norm(V.sub(B, A)); const tief = q => INSET + (this.kindAt(o.nb[q], l) === BURG ? .16 : .05); A = V.mad(A, dir, -tief(k)); B = V.mad(B, dir, tief(k + 3)); // Türme sind rund, dort reicht die Röhre weiter hinein
     const n = 8, col = this.pal(o.nb[k], l), P = i => { const t = i / n, p = V.lerp(A, B, t); return V.mul(V.norm(p), r + .43 + Math.sin(t * Math.PI) * .1); };
     for (const s of [-1, 1]) { const L = Array.from({ length: n + 1 }, (_, i) => { const T = V.norm(V.sub(P(Math.min(n, i + 1)), P(Math.max(0, i - 1)))), U = V.tangent(o.dir, T); return V.add(V.mad(P(i), U, -.044), V.mul(V.cross(U, T), s * .305)); }); m.schlauch(L, L.map(() => .02), tone(col.wall, 1.08), 0, 7); } // runder Rand, auf dem das Glas sitzt
     for (let i = 0; i < n; i++) {
