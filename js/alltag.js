@@ -192,12 +192,14 @@ Object.assign(SM.Life.prototype, {
     const reise = s.fern || s.begleitet, ziel = reise && an ? 1 - smooth(1.5, 7.2, s.t) : 0, roll = reise && !an ? (s === this.kabine ? .85 * smooth(17.6, 21, s.t) : .6 * smooth(20.5, 24, s.t)) * smooth(28.5, 24.5, s.t) : 0;
     const tilt = x > 0 ? mix(Math.min(.5, x * 2, .22 / x), Math.min(.85, .44 / x), ziel) : 0, f = V.norm(V.mad(h.bug, h.up, an ? -tilt : tilt)), wank = Math.sin(time * .7 + h.c) * .03 * Math.min(1, x * 4), S = V.cross(h.up, h.bug), lot = V.tangent(h.up, f), up = V.rot(V.tangent(V.mad(h.up, S, wank), f), f, -roll); return { p, f, up, lot, x };
   },
+  /** Wer beim Spazieren in der Nähe ist, bleibt stehen und winkt der Fähre */
+  winken(s, n) { for (const m of this.folk) { if (n <= 0) return; if (m.wo !== 'draussen' || !m.pos || m.spur || m.wartet || m.sitzt || m.mit || m.frei || m.wait > 0 || m.phase !== 'bummel' && m.phase !== 'heim') continue; const d = V.dist(m.pos, s.h.mitte); if (d < .8 || d > 3.6) continue; m.wait = 3 + this.r() * 1.2; m.winkt = s; n--; } },
   schiffe(dt, time) {
     const K = this.K, bunt = [hex('#e7dfe9')], gross = SM.gross; const an = { faehre: [], ship: [] };
     for (const u of K.unterwegs) if (u.welt === this.slot && u.an <= SM.now) { const s = this.ships.find(x => x.h.gross) || this.ships[u.m.id % (this.ships.length || 1)]; if (s && s.t < 0 && !s.fern && s.who.length < 5) { u.weg = true; const m = this.fremd(u.m); m.platzNr = s.who.length; s.who.push(m); m.wo = 'schiff'; m.schiff = s; m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; m.tp = 0; this.folk.push(m); if (s.t < -3) s.t = -3; } }
     K.unterwegs = K.unterwegs.filter(u => !u.weg);
     for (const s of this.ships) {
-      const vor = s.t, folgt = K.folge && s.who.includes(K.folge), warten = this.folk.filter(m => m.wartet && m.wartet.c === s.h.c), steigt = this.folk.some(m => m.spur && m.einstieg === s); s.t += dt;
+      const vor = s.t, folgt = K.folge && s.who.includes(K.folge), warten = this.folk.filter(m => m.wartet && m.wartet.c === s.h.c), steigt = this.folk.some(m => m.spur && m.einstieg === s); s.t += dt; if (vor < 17.4 && s.t >= 17.4 && s.who.length) this.winken(s, 3); else if (vor < 4 && s.t >= 4 && s.who.length) this.winken(s, 1);
       if (s.t < -3 && warten.length && !s.fern) s.t = -3; if (vor < 8 && s.t >= 8) { s.t = 8; s.fern = false; this.aussteigen(s); }
       if (s.t > 9.6 && s.t < 15.8) for (const m of warten) if (s.who.length < 5) this.einsteigen(m, s); if (s.t > 16 && s.t < 17 && steigt) s.t = 16;
       if (vor < 17 && s.t >= 17 && this.beiAbflug) this.beiAbflug(s, folgt);

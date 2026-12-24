@@ -60,7 +60,7 @@ SM.Life = class {
         if (t < 1 && this.c.path[m.from] && this.c.path[m.to]) up = V.norm(V.mad(up, V.cross(V.tangent(V.sub(B, A), up), up), .055 / this.p.R)); /* auf Wegen geht man rechts */
         p = this.beiseite(m, V.mul(up, t < .5 ? this.foot(up, m.from, m.to) : this.foot(up, m.to, m.from)), up); if (m.mit && m.wait > 0) { want = V.sub(m.mit.pos, p); geste = Math.sin((m.plausch - m.wait) * 1.7 + (m.id > m.mit.id ? 0 : Math.PI)) > .1 ? 5 : 0; if (m.wait > m.plausch - 1.2) geste = 1; } }
       if (m.frei) { const alt = m.lauf?.p || p, v = dt > 0 ? V.mul(V.sub(p, alt), 1 / dt) : [0, 0, 0], l = V.len(v); m.lauf = { p: [...p], v: l > 4 ? [0, 0, 0] : v }; this.schritt(m, m.frei.luft ? 0 : Math.min(l, 2), dt); } else p = this.lauf(m, p, up, w, dt);
-      if (m.joy && !m.frei) { want = V.sub(eye, p); geste = m.joy > .9 ? 6 : 1; } const tempo = m.lauf.v; want ||= V.len(tempo) > .09 ? tempo : m.f || this.p.cells[m.from].ax; m.pos = p; m.auf = up;
+      if (m.winkt) { if (m.wait > .3 && !m.frei && !m.spur && !m.sitzt && !m.mit && m.winkt.pose) { want = V.sub(m.winkt.pose.p, p); geste = 1; } else m.winkt = null; } if (m.joy && !m.frei) { want = V.sub(eye, p); geste = m.joy > .9 ? 6 : 1; } const tempo = m.lauf.v; want ||= V.len(tempo) > .09 ? tempo : m.f || this.p.cells[m.from].ax; m.pos = p; m.auf = up;
       if (!m.f) { m.f = V.tangent(want, up); m.dreh = { d: 0 }; } else m.f = SM.drehe(m.dreh ||= { d: 0 }, m.f, want, up, m.frei ? 20 : 11, dt, m.frei ? 16 : 8); if (!isFinite(m.f[0])) m.f = V.tangent(this.p.cells[m.from].ax, up);
       const hop = m.joy > 0 ? Math.abs(Math.sin((1.6 - m.joy) * 9)) * .2 * smooth(0, .3, m.joy) : 0; p = V.mad(p, up, hop);
       const U = up; if (m.versteckt) continue;
