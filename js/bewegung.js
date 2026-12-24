@@ -17,7 +17,7 @@ SM.drehe = (o, f, soll, up, w, dt, max = 9) => {
 /** Glieder in Ruhe: Füße unter der Hüfte, Hände frei */
 SM.GLIEDER = new Float32Array([-.041, 0, 0, 0, .041, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 /** Wie Mooslinge Dinge halten: p Griffpunkt im Körperrahmen (x nach links, y hoch, z nach vorn), halb: halber Abstand beider Hände, 0 = nur die rechte, mund: Lage beim Trinken und Beißen, neig: nach vorn gekippt */
-SM.GRIFF = { becher: { p: [0, .088, .128], halb: .038, mund: [0, .15, .132] }, brot: { p: [0, .09, .13], halb: .044, mund: [0, .158, .136] }, buch: { p: [0, .094, .14], halb: .054 }, kanne: { p: [-.05, .112, .132], neig: .35 }, koffer: { p: [0, .12, .122], halb: .03 } };
+SM.GRIFF = { becher: { p: [0, .088, .128], halb: .038, mund: [0, .127, .136] }, brot: { p: [0, .09, .13], halb: .044, mund: [0, .145, .138] }, buch: { p: [0, .094, .14], halb: .054 }, kanne: { p: [-.05, .112, .132], neig: .35 }, koffer: { p: [0, .12, .122], halb: .03 } };
 for (const k of ['werkzeug', 'hammer', 'loeffel', 'pinsel', 'feder', 'schere']) SM.GRIFF[k] = { p: [-.05, .098, .13] };
 /** So dick sind Dinge auf Bodenhöhe, um die Mooslinge herumgehen */
 SM.DICK = { tree: .06, pine: .09, shroom: .1, bush: .15, rock: .2, crystal: .18, lantern: .03, bench: .14, laundry: .16, scope: .1, capsule: .56, parasol: .16, hive: .12, fountain: .46, statue: .2, maypole: .16, signpost: .03, geode: .5, topiary: .1, bigtree: .26, dragon: .4, sheep: .15, scare: .06, stump: .1, veg: .1, vogelhaus: .03 };
@@ -101,6 +101,7 @@ Object.assign(SM.Life.prototype, {
       F.steig += ((geht ? clamp(auf / Math.max(t, .1), -1, 1) : 0) - F.steig) * (1 - Math.exp(-dt * 7));
       F.L.forEach((o, i) => {
         const u = ((ph + i * .5) % 1 + 1) % 1, R = ruhe(o.e), d = V.sub(o.p, R), h = V.dot(d, up), ab = Math.hypot(...V.mad(d, up, -h)) / s, andere = F.L[1 - i], schief = V.dot(o.f, f) < .955;
+        if (o.k < 0 && !halt) { const a = geht ? clamp(h, -.2 * s, .18 * s) : clamp(h, -.09 * s, .05 * s); if (a !== h) o.p = V.mad(o.p, up, a - h); } /* steigt er vom Bett, kommen die Füße mit */
         if (ab > .3 || halt === 'luft') { o.p = R; o.f = f; o.k = -1; o.y = 0; }
         if (o.k < 0 && !halt && (geht ? u >= stand && u < stand + (1 - stand) * .6 || ab > .13 : (ab > .012 || schief) && andere.k < 0)) { o.k = 0; o.von = o.p; o.fv = o.f; o.weit = ab; }
         if (o.k >= 0) {

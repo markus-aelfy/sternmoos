@@ -180,7 +180,7 @@ Object.assign(SM.Life.prototype, {
     const Q = this.raum, p = r.tu ? r.p : null, F = Q.v(r.f), Y = Q.Y, S = V.cross(Y, F); let y = p?.y ?? Q.boden ?? .06, up = Y, f = F, pos = Q.w(r.x, y, r.z), ding = null, dp = null;
     if (r.hoch > 0) pos = V.mad(pos, Y, r.hoch);
     if (p?.pose === 'liegen' && (m.phase === 'schlaf' || r.liegt)) { up = V.mul(F, -1); f = Y; pos = V.mad(pos, Y, .05 + Math.sin(time * 1.6) * .004); }
-    else if (p?.pose === 'liegen') pos = V.mad(pos, Y, .02 + Math.abs(Math.sin(time * 2)) * .01);
+    else if (p?.pose === 'liegen') pos = V.mad(pos, Y, .006 + Math.abs(Math.sin(time * 2)) * .01);
     else if (r.geht) { /* Schritte macht das Modell selbst */ }
     else if (p?.pose === 'arbeiten') { up = V.norm(V.mad(Y, F, .06 + Math.sin(time * 5) * .07)); pos = V.mad(pos, Y, Math.abs(Math.sin(time * 2.5)) * .008); } else { const n = Math.sin(time * 1.4 + m.id) * .025; up = V.norm(V.mad(Y, S, n)); }
     { const d = p?.ding && r.tu ? p.ding : null, pose = p?.pose, zyk = Math.sin(time * (pose === 'arbeiten' ? 5 : .9)), heb = d === 'becher' || d === 'brot' ? smooth(.2, .9, zyk) * .06 : d && pose === 'arbeiten' ? zyk * .035 : 0; ding = d; dp = pose === 'sitzen' ? [(.1 + heb) * m.s, .118 * m.s, 0] : [(.112 + heb) * m.s, .122 * m.s, 0]; }
