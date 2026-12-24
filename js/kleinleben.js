@@ -53,7 +53,10 @@
       const bauch = hex('#f6ead6');
       koerper(m, [[-.043, 0, 0, .037], [-.038, .0085, .0075, .0365], [-.022, .022, .019, .0345], [-.001, .0292, .0262, .0345], [.017, .0265, .0258, .038], [.029, .0155, .017, .0425], [.034, 0, 0, .044]], 16, 2, a => { const y = Math.sin(a); return y < -.12 ? [tone(bauch, mix(.9, 1.02, y + 1)), false] : [tone(C.white, y < .2 ? 1.16 : mix(1.02, .84, y)), true]; });
       m.push([0, .0385, -.036], EX, V.norm([0, 1, .24]), V.norm([0, -.24, 1])); tint(m, () => { for (const [x, w] of [[-.0062, .16], [.0062, -.16], [0, 0]]) m.push([x, x ? 0 : .0016, -.014], [Math.cos(w), 0, -Math.sin(w)], EY, [Math.sin(w), 0, Math.cos(w)]).box([0, 0, -.007], [.0118, .0028, .036], tone(C.white, x ? .56 : .68), 0, .0012).pop(); }); m.pop();
-      const b = hex('#d98a5c'); for (const s of [-1, 1]) { m.rod([s * .0095, .0145, .002], [s * .0105, .002, .004], .0017, .0014, b, 0, 5, false); for (const w of [-.5, 0, .5]) m.rod([s * .0105, .0018, .004], [s * .0105 + Math.sin(w) * .0085, .0011, .004 + Math.cos(w) * .0095], .0013, .0009, b, 0, 4, false); m.rod([s * .0105, .0018, .004], [s * .0105, .0011, -.0035], .0013, .0009, b, 0, 4, false); }
+    },
+    /** Beinchen; im Flug klappen sie nach hinten an den Bauch */
+    spatzbeine(m) { m.push([0, -.0145, -.002], EX, EY, EZ);
+      const b = hex('#d98a5c'); for (const s of [-1, 1]) { m.rod([s * .0095, .0145, .002], [s * .0105, .002, .004], .0017, .0014, b, 0, 5, false); for (const w of [-.5, 0, .5]) m.rod([s * .0105, .0018, .004], [s * .0105 + Math.sin(w) * .0085, .0011, .004 + Math.cos(w) * .0095], .0013, .0009, b, 0, 4, false); m.rod([s * .0105, .0018, .004], [s * .0105, .0011, -.0035], .0013, .0009, b, 0, 4, false); } m.pop();
     },
     /** Kopf des Spatzen, Drehpunkt am Hals */
     spatzkopf(m) {
@@ -85,7 +88,7 @@
     flocke(m) { const n = EY, w = hex('#f8fcff'); m.push([0, 0, 0], EX, EY, EZ).ball([0, 0, 0], .0034, w, MAT.GLOW, { seg: 7, rings: 4 }).pop(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6, d = [Math.cos(a), 0, Math.sin(a)], q = [-d[2], 0, d[0]], P = (r, s) => V.add(V.mul(d, r), V.mul(q, s)); m.blatt(P(.0005, -.0019), P(.0098, 0), P(.0005, .0019), n, n, n, w, MAT.GLOW); for (const s of [-1, 1]) m.blatt(P(.0042, 0), P(.0082, s * .0036), P(.0062, 0), n, n, n, w, MAT.GLOW); } },
   });
 }
-SM.KLEIN = ['spatz', 'spatzkopf', 'fluegell', 'fluegelr', 'katzglied', 'katzball', 'katzkopf', 'katzkopfzu', 'falter', 'falterleib', 'gluehwurm', 'laub', 'flocke'];
+SM.KLEIN = ['spatz', 'spatzbeine', 'spatzkopf', 'fluegell', 'fluegelr', 'katzglied', 'katzball', 'katzkopf', 'katzkopfzu', 'falter', 'falterleib', 'gluehwurm', 'laub', 'flocke'];
 SM.PROP_NAMES.push(...SM.KLEIN); SM.MOVING.push(...SM.KLEIN);
 
 /* ================= Was die Tiere über die Umgebung wissen ================= */
@@ -129,6 +132,8 @@ SM.BLUETE = { flower: [.0805, .137, 0], tulpe: [.0748, .193, 0], sonnenhut: [.06
 {
   const P0 = SM.Life.prototype, merken = P0.merkeHindernisse, setzen = P0.hinsetzen;
   P0.merkeHindernisse = function (by) { merken.call(this, by); this.kleinOrte(by); };
+  /* Katzen haben je Zelle eine eigene Stelle ohne hohes Gras */
+  const stelle = P0.spot; P0.spot = function (m, q) { return m.stellen?.get(q) || stelle.call(this, m, q); };
   P0.hinsetzen = function (m) { return setzen.call(this, m) || this.zuschauen(m); };
 }
 /* Haltungen der Katze. rs: Wirbelsäule vom Becken zur Brust, k: Kopf, w: Kopfneigung, vl vr hl hr: Pfoten, s: Schwanz, knick: Beugung der Beine. x ist links, z vorn */
@@ -217,7 +222,7 @@ Object.assign(SM.Life.prototype, {
     for (let vers = 0; vers < 3; vers++) {
       const seite = (vers === 2 ? 0 : (Math.random() < .5 ? -1 : 1) * l * (.08 + Math.random() * .14)) / P.R; let H = .22 + .1 * l, c = ca, gut = true; const n = Math.ceil(clamp(l * 12, 16, 90));
       for (let i = 1; i < n && gut; i++) { const u = i / n, d = this.bahnRichtung(a, b, S, seite, u); c = this.zelleBei(d, c); const vonA = Math.acos(clamp(V.dot(d, a), -1, 1)) * P.R, zuB = Math.acos(clamp(V.dot(d, b), -1, 1)) * P.R; if (C.pads.includes(c) || C.kindAt(c, C.base(c)) === HAFEN) { gut = false; break; }
-        let noetig = P.levelR(C.base(c)) + .12; if (!(dachA && c === ca && vonA < .5 || dachB && zuB < .5 && C.gf(c))) noetig = Math.max(noetig, (C.gipfel?.[c] || 0) + .09 + (C.spin.get(c)?.length ? 1.5 : 0)); for (const q of [c, ...P.cells[c].nb]) for (const w of K.wipfel.get(q) || []) { if (vonA < .12 || zuB < .12 || w.h + .07 < noetig) continue; const x = V.sub(w.p, V.mul(d, V.dot(w.p, d))); if (V.dot(x, x) < (w.r + .06) ** 2) noetig = w.h + .07; }
+        let noetig = Math.min(vonA, zuB) < .08 ? 0 : P.cells[c].nb.some(q => C.base(q) !== C.base(c)) ? P.R + P.height(d, c) + .07 : P.levelR(C.base(c)) + (Math.min(vonA, zuB) < .3 ? 0 : .22); if (!(C.gf(c) ? dachA && vonA < .5 || dachB && zuB < .5 : vonA < .3 || zuB < .3)) noetig = Math.max(noetig, (C.gipfel?.[c] || 0) + .09 + (C.spin.get(c)?.length ? 1.5 : 0)); for (const q of [c, ...P.cells[c].nb]) for (const w of K.wipfel.get(q) || []) { if (vonA < .12 || zuB < .12 || w.h + .07 < noetig) continue; const x = V.sub(w.p, V.mul(d, V.dot(w.p, d))); if (V.dot(x, x) < (w.r + .06) ** 2) noetig = w.h + .07; }
         const bu = 1 - (1 - 2 * u) ** 4, fehlt = noetig - mix(ra, rb, smooth(0, 1, u)); if (fehlt > 0) H = Math.max(H, fehlt / bu); if (H > (vers ? 2.6 : 1.4)) gut = false; }
       if (gut) return { a, b, ra, rb, S, seite, H, T: .7 + l / 1.45 + H * .3, t: 0 };
     } return null;
@@ -228,7 +233,7 @@ Object.assign(SM.Life.prototype, {
     const K = this.klein, C = this.c; v.gr = clamp(v.gr + (v.geht ? -dt : dt) * 1.5); let nick = 0, luft = 0;
     if (v.weg && !v.flug && !v.start) { v.start = { t: Math.random() * .2 }; v.S.mitte = this.rastplatz(null, v.p) || v.S.mitte; }
     if (v.start) { v.start.t -= dt; if (v.start.t <= 0 && !v.sprung && K.abflug !== time) { /* abheben, höchstens einer je Bild */ K.abflug = time;
-      const dachA = v.ort.art !== 'boden'; let F = null, z = null; for (let i = 0; i < 4 && !F; i++) { z = i || v.S.mitte?.wer || !v.S.mitte ? this.nebenan(v.S.mitte || v.ort) : v.S.mitte; if (!z || z.wer || v.start.weg && V.dist(z.p, v.start.weg) < 1.1) { z = null; continue; } F = this.flugbahn(v.p, z.p, v.ort.c, dachA, z.art !== 'boden'); }
+      const dachA = v.ort.art === 'first'; let F = null, z = null; for (let i = 0; i < 4 && !F; i++) { z = i || v.S.mitte?.wer || !v.S.mitte ? this.nebenan(v.S.mitte || v.ort) : v.S.mitte; if (!z || z.wer || v.start.weg && V.dist(z.p, v.start.weg) < 1.1) { z = null; continue; } F = this.flugbahn(v.p, z.p, v.ort.c, dachA, z.art === 'first'); }
       if (F) { if (v.ort.wer === v) v.ort.wer = null; v.ort = z; z.wer = v; v.flug = F; v.start = null; v.weg = false; v.pick = 0; } else { v.start.t = .3 + Math.random() * .4; v.start.n = (v.start.n || 0) + 1; if (v.start.n > 3) { v.S.mitte = this.rastplatz(null); if (v.start.n > 9) { v.start = null; if (v.weg) v.neu = true; } } } } }
     if (v.neu) { /* eingemauert: verblasst und taucht woanders wieder auf */ v.gr -= dt * 3.5; if (v.gr <= 0) { const o = this.rastplatz(null); v.gr = 0; if (o) { if (v.ort.wer === v) v.ort.wer = null; v.ort = o; o.wer = v; v.p = [...o.p]; v.neu = v.weg = false; } } }
     if (v.flug) {
@@ -245,8 +250,8 @@ Object.assign(SM.Life.prototype, {
     }
     /* Haltung federt: Kopf dreht flink, der Körper wippt nach */
     SM.feder(v.kopf, [v.blick[0], v.blick[1], nick], v.flug ? 11 : 17, dt); SM.feder(v.falt, [v.flug ? 0 : 1], v.flug ? 22 : 15, dt); const gr = v.gr * this.sichtbarkeit(v.p); if (gr < .02) return;
-    const s = v.s * gr * 1.12, up = v.up, X = V.cross(up, v.f), n = v.kopf.p[2], U = V.rot(up, X, n), F = V.rot(v.f, X, n), atem = 1 + .012 * Math.sin(time * 5 + v.nr), p0 = V.mad(v.p, up, luft), O = V.add(p0, V.mul(V.sub(up, U), .016 * s)), ort = (x, y, z) => V.add(V.mad(O, U, y * s), V.add(V.mul(X, x * s), V.mul(F, z * s)));
-    Z.spatz.push({ p: O, up: U, f: F, s: s * atem, col: v.col }); { const g = v.kopf.p[0], h = v.kopf.p[1] - n * (v.flug ? .75 : .1), fk = V.rot(V.rot(F, U, g), V.rot(X, U, g), h), uk = V.rot(U, V.rot(X, U, g), h); Z.spatzkopf.push({ p: ort(0, .0485, .0215), up: uk, f: fk, s, col: v.col }); }
+    const s = v.s * gr * 1.12, up = v.up, X = V.cross(up, v.f), n = v.kopf.p[2], U = V.rot(up, X, n), F = V.rot(v.f, X, n), atem = 1 + .012 * Math.sin(time * 5 + v.nr), p0 = V.mad(v.p, up, luft), O = V.add(V.mad(p0, up, .008 * Math.max(0, n) * (v.flug ? 0 : 1) * s), V.mul(V.sub(up, U), .016 * s)), ort = (x, y, z) => V.add(V.mad(O, U, y * s), V.add(V.mul(X, x * s), V.mul(F, z * s)));
+    Z.spatz.push({ p: O, up: U, f: F, s: s * atem, col: v.col }); { const a = 1.25 * (1 - clamp(v.falt.p[0])) * (1 - smooth(.6, .25, v.flug ? v.flug.T - v.flug.t : 0)) * (v.flug ? 1 : 0); v.bein = mix(v.bein || 0, a, 1 - Math.exp(-dt * 12)); const w = v.bein, n = 1 - w / 1.25; Z.spatzbeine.push({ p: V.lerp(ort(0, .0185, .002), V.add(V.mad(p0, up, .0145 * s), V.mul(v.f, .002 * s)), n), up: V.rot(V.norm(V.lerp(U, up, n * .9)), X, w), f: V.rot(V.tangent(F, V.norm(V.lerp(U, up, n * .9))), X, w), s }); } { const g = v.kopf.p[0], h = v.kopf.p[1] - n * (v.flug ? .75 : .1), fk = V.rot(V.rot(F, U, g), V.rot(X, U, g), h), uk = V.rot(U, V.rot(X, U, g), h); Z.spatzkopf.push({ p: ort(0, .0485, .0215), up: uk, f: fk, s, col: v.col }); }
     /* Flügel: angelegt liegen sie an der Seite, offen schlagen sie; beim Heben knicken sie leicht ein */
     const e = clamp(v.falt.p[0]), k = v.kraft ?? 1, hub = Math.sin(v.schlag) * mix(.16, .92, k) + .14, knick = .3 * Math.max(0, Math.cos(v.schlag)) * k; for (const q of [1, -1]) {
       const A = V.mul(X, q), offenS = V.norm(V.add(V.add(V.mul(A, Math.cos(hub)), V.mul(U, Math.sin(hub))), V.mul(F, -.12 - knick))), offenN = V.add(V.mul(U, Math.cos(hub)), V.mul(A, -Math.sin(hub))), zuS = V.norm(V.add(V.mul(F, -1), V.add(V.mul(U, -.05), V.mul(A, -.2)))), zuN = V.norm(V.add(V.mul(A, 1), V.mul(U, .32))), S = V.norm(V.lerp(offenS, zuS, e)), N = V.tangent(V.lerp(offenN, zuN, e), S); Z[q > 0 ? 'fluegell' : 'fluegelr'].push({ p: ort(q * mix(.0195, .0308, e), mix(.046, .0325, e), mix(.012, .0135, e)), up: N, f: S, s: s * mix(1.12, .92, e), col: v.col });
@@ -275,9 +280,13 @@ Object.assign(SM.Life.prototype, {
   katzeWeiter(k, ziel) {
     const P = this.p.cells, D = this.c.dist, von = P[k.from], L = von.nb.filter(q => this.ok(q) && !this.c.pond(q) && D[q] <= 3 && this.c.canStep(k.from, q)); if (!L.length) return false; let best = L[0], bw = -9; for (const q of L) { const w = (ziel ? V.dot(P[q].dir, ziel) * 14 : V.dot(V.tangent(V.sub(P[q].dir, von.dir), von.dir), k.f || von.ax) * .7) + Math.random() * (ziel ? .4 : 1) - (q === k.last ? 1 : 0) - (D[q] > 1 ? .5 : 0); if (w > bw) { bw = w; best = q; } } k.last = k.from; k.to = best; k.t = 0; return true;
   },
+  /** Wo sie in dieser Zelle steht oder liegt: möglichst nicht mitten in Halmen und Blumen */
+  katzeStelle(k, q) {
+    const S = k.stellen ||= new Map(); if (S.has(q)) return; const G = this.klein.gruen.get(q) || []; let best = null, bw = -1; for (let i = 0; i < 10; i++) { const d = this.spot({ oa: k.oa + i * 2.4 }, q), h = V.mul(d, this.foot(d, q, q)); let w = .2; for (const g of G) w = Math.min(w, V.dist(g, h)); if (w > bw) { bw = w; best = d; } if (w >= .17) break; } S.set(q, best);
+  },
   katze(k, dt, time, Z) {
     const K = this.klein, m = this.K.folge, H = SM.KATZE; k.gr = clamp(k.gr + (k.geht || k.umzug ? -dt * 2 : dt * 1.2));
-    if (!this.ok(k.from) || !this.ok(k.to)) k.umzug = true; if (k.umzug) { if (k.gr > 0 && k.pos) { this.katzeBild(k, dt, time, Z); return; } const d = k.pos ? V.norm(k.pos) : this.p.cells[0].dir; let b = -2, c = K.revier[0]; for (const q of K.revier) { const w = V.dot(this.p.cells[q].dir, d); if (w > b) { b = w; c = q; } } if (c === undefined) return; Object.assign(k, { from: c, to: c, last: c, t: 1, lauf: null, pos: null, f: null, umzug: false }); this.katzeTut(k, 'sitzt', 2); }
+    if (!this.ok(k.from) || !this.ok(k.to)) k.umzug = true; if (k.umzug) { if (k.gr > 0 && k.pos) { this.katzeBild(k, dt, time, Z); return; } const d = k.pos ? V.norm(k.pos) : this.p.cells[0].dir; let b = -2, c = K.revier[0]; for (const q of K.revier) { const w = V.dot(this.p.cells[q].dir, d); if (w > b) { b = w; c = q; } } if (c === undefined) return; Object.assign(k, { from: c, to: c, last: c, t: 1, lauf: null, pos: null, f: null, umzug: false, stellen: null, halt: null }); this.katzeTut(k, 'sitzt', 2); }
     const nah = m && m.wo === 'draussen' && m.pos && k.pos ? V.dist(m.pos, k.pos) : 99, sonnig = k.pos ? this.helligkeit(k.pos) : 0; k.rest -= dt; k.folgt = nah > 3.6 ? 0 : Math.max(0, (k.folgt || 0) - dt); k.pause = Math.max(0, (k.pause ?? 6) - dt);
     /* Wer begleitet wird und vorbeikommt, bekommt manchmal Gesellschaft */
     if (nah < 1.5 && !k.pause && !k.folgt && k.art !== 'schlaeft' && k.art !== 'streckt' && (m.gang > .25 || m.frei)) { k.folgt = 14 + Math.random() * 14; k.pause = k.folgt + 35 + Math.random() * 30; if (k.art === 'sitzt') this.katzeTut(k, 'steht', .5); }
@@ -287,6 +296,7 @@ Object.assign(SM.Life.prototype, {
     else if (k.art === 'schlaeft') { const eng = !k.liegt && this.folk.some(x => x.wo === 'draussen' && x.pos && V.dist(x.pos, k.pos) < 1); if (!k.liegt && !eng && k.rest < 60) { k.liegt = true; this.katzeImWeg(k, true); } if (k.rest <= 0 || sonnig < .3 && k.rest < 40) this.katzeTut(k, 'streckt', 2.6); }
     else if (k.art === 'streckt') { if (k.rest <= 0) this.katzeTut(k, 'steht', .9); }
     else if (k.art === 'geht') { const flott = k.folgt ? 1.15 + 1.3 * smooth(.6, 1.6, nah) : 1; k.eile = mix(k.eile ?? 1, flott, 1 - Math.exp(-dt * 2)); k.t += dt * .36 * k.eile / 1.9 * (this.c.path[k.to] ? 1.2 : 1); if (k.t >= 1) { k.t = 1; k.last = k.from; k.from = k.to; k.muede = Math.min(.6, k.muede + .08); const zu = k.folgt && nah < 4 ? V.norm(m.pos) : null; if (zu ? nah > .75 && this.katzeWeiter(k, zu) : --k.etappen > 0 && this.katzeWeiter(k, null)) ; else this.katzeTut(k, zu ? 'steht' : 'sitzt', zu ? .3 : 5 + Math.random() * 9); } }
+    for (const q of [k.from, k.to]) this.katzeStelle(k, q); if (k.stellen.size > 3) for (const q of k.stellen.keys()) if (q !== k.from && q !== k.to) k.stellen.delete(q);
     /* Weg über den Boden: dieselbe Feder wie bei den Mooslingen, nur gemächlicher */
     const A = this.spot(k, k.from), B = k.from === k.to ? A : this.spot(k, k.to), t = k.from === k.to ? 1 : k.t; let up = V.norm(V.lerp(A, B, t)); const c = this.zelleBei(up, k.t < .5 ? k.from : k.to); let p = V.mul(up, this.foot(up, c, c)); if (k.art === 'geht') { p = this.beiseite(k, p, up); k.halt = null; } else if (k.halt) p = k.halt; else if (k.lauf && V.len(k.lauf.v) < .02) p = k.halt = [...k.lauf.p];
     /* Wer zu nahe kommt, dem weicht sie einen Schritt aus */
