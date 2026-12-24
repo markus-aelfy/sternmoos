@@ -146,7 +146,7 @@ Object.assign(SM.Life.prototype, {
   },
   zimmer(m, dt) {
     const Q = this.raum, P = Q.plaetze; if (!m.r) m.r = { x: Q.tuer.x, z: Q.tuer.z, f: [...Q.tuer.f], tu: false, t: 0, i: 0, q: null, neu: true }; const r = m.r; if (m.frei) return;
-    if (!r.q) { r.q = this.ablauf(m); r.i = 0; r.t = 0; r.tu = false; if (r.sofort || (r.neu && (m.phase === 'schlaf' || m.phase === 'morgen'))) { const p = P[r.q[0]]; Object.assign(r, { x: p.x, z: p.z, f: [...p.f], tu: true, sofort: false }); } r.neu = false; }
+    if (!r.q) { r.q = this.ablauf(m); r.i = 0; r.t = 0; r.tu = false; if (r.sofort || (r.neu && (m.phase === 'schlaf' || m.phase === 'morgen'))) { const p = P[r.q[0]]; Object.assign(r, { x: p.x, z: p.z, f: [...p.f], tu: true, sofort: false, neuDa: true }); } r.neu = false; }
     const letzte = r.i >= r.q.length, p = letzte ? { ...Q.tuer, f: [-Q.tuer.f[0], -Q.tuer.f[1]] } : P[r.q[r.i]];
     if (letzte && (m.phase === 'abend' || m.phase === 'schlaf')) { this.feierabend(m); return; }
     if (!r.tu) { if (this.laufe(r, p, dt)) { if (letzte) { this.feierabend(m); return; } r.tu = true; r.t = 0; r.p = p; } return; }
