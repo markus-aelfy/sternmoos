@@ -15,7 +15,7 @@ SM.Renderer = class {
     if (!gl) throw new Error('WebGL2');
     /* Verliert die Grafikkarte den Faden, lädt das Spiel sich neu; der Mond ist gespeichert */
     canvas.addEventListener('webglcontextlost', e => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
-    this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = 1; this.prog = {}; this.cellMesh = []; this.inst = {}; this.fbo = null;
+    this.canvas = canvas; this.hdr = !!gl.getExtension('EXT_color_buffer_float'); this.scale = this.platz = 1; this.prog = {}; this.cellMesh = []; this.inst = {}; this.fbo = null;
     this.empty = gl.createVertexArray();
     this.buildPrograms(); this.buildProps(); this.buildStars(); this.buildNoise();
     const S = this.shadowSize = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -154,7 +154,17 @@ if(aM.x==8.){float f=fract(uTime*.13+iS.z);o+=iU*f*1.5+X*sin(f*5.+iS.z*9.)*.13*f
 vec3 q=X*a.x+iU*a.y+iF*a.z;float w=z/255.*.2*aP.y;q+=X*sin(uTime*1.25+iP.x*1.3+iP.y+iP.z*.7)*w+iF*cos(uTime*.9+iP.z*1.7)*w*.6;
 vec3 p=o+q*s;vD=iU;vP=p;vN=X*b.x+iU*b.y+iF*b.z;vC=aC.rgb;vM=aM.x;vTag=aM.w;vTint=aM.w>254.5?iC:vec3(1);vRnd=iS.z;gl_Position=uVP*vec4(p,1.);}`;
     const FSH = LIGHT + `centroid in vec3 vP,vN,vC;flat in float vM;flat in float vTag;flat in vec3 vTint;flat in float vRnd;flat in vec3 vD;uniform float uAlpha;out vec4 o;
-void main(){vec3 up=normalize(vP),N=unit(vN,up),Vv=normalize(uEye-vP);float day=dayAt(vP),night=1.-day;vec3 alb=lin(vC)*lin(vTint);int M=int(vM+.5);vec3 c;
+#ifdef WEICHT
+/* Was zwischen Kamera und begleiteter Figur steht oder die Kamera fast berührt, löst sich im festen 8x8-Raster auf. uFigur: Brusthöhe und Stärke, uNahe: Abstand, ab dem etwas der Kamera weicht */
+uniform vec4 uFigur;uniform vec2 uNahe;uniform float uWeg;
+float raster(ivec2 p){int x=p.x^p.y,y=p.y;return (float(((x&1)<<5)|((y&1)<<4)|((x&2)<<2)|((y&2)<<1)|((x&4)>>1)|((y&4)>>2))+.5)/64.;}
+void weiche(){vec3 a=uFigur.xyz-uEye,q=vP-uEye;float L=max(length(a),1e-3),s=dot(q,a)/L,k=0.;
+ if(uWeg>0.&&s<L){float R=mix(.12,.2,clamp(s/L,0.,1.));k=(1.-smoothstep(R*.85,R*1.45,length(q-a*(s/L))))*smoothstep(.06,.2,L-s);}
+ if(max(k,1.-smoothstep(uNahe.x,uNahe.y,length(q)))*uFigur.w>raster(ivec2(gl_FragCoord.xy)&7))discard;}
+#else
+void weiche(){}
+#endif
+void main(){weiche();vec3 up=normalize(vP),N=unit(vN,up),Vv=normalize(uEye-vP);float day=dayAt(vP),night=1.-day;vec3 alb=lin(vC)*lin(vTint);int M=int(vM+.5);vec3 c;
 float fr=rim(abs(dot(N,Vv)),3.),fw=length(fwidth(vP));
 if(M==2){vec3 H=unit(Vv+uSun,N);float sp=pow(max(0.,dot(N,H)),90.)*day*2.5;float ref=smoothstep(.55,.62,dot(reflect(-Vv,N),up))*.10;o=vec4(enc(mix(vec3(.12,.2,.34),vec3(.62,.86,.95),day)*(.5+fr)+sp+ref*2.),.10+.5*fr+sp*.5+ref);return;}
 if(M==9){float pu=.5+.5*sin(uTime*4.);o=vec4(enc(lin(vC)*(.9+.5*fr)+.25),uAlpha*(.7+.3*pu));return;}
@@ -172,7 +182,7 @@ else{float k=1.;if(M==7){float hh=(length(vP)-uR)*8.5;float e=fract(hh);k=1.-.15
  c=shade(alb*k,N,vP,M==6?.75:0.);if(M==10)c+=alb*(night*1.25+.12)*(.75+.25*sin(uTime*.8+vP.x*2.));
  if(M!=6){float hgt=length(vP)-uR;c+=alb*vec3(1.,.5,.2)*night*.5*exp(-max(hgt,0.)*1.6);}}
 o=vec4(enc(c),1.);}`;
-    this.program('arch', ARCH, FSH); this.program('inst', INST, FSH);
+    this.program('arch', ARCH, FSH); this.program('inst', INST, FSH); this.program('archW', ARCH, '#define WEICHT\n' + FSH); this.program('instW', INST, '#define WEICHT\n' + FSH);
     this.program('archS', ARCH, `void main(){}`); this.program('instS', INST, `void main(){}`);
 
     const GVS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec3 aI;layout(location=3) in vec3 aW;uniform mat4 uVP;uniform sampler2D uCells;centroid out vec3 vP,vN;centroid out vec4 vL;centroid out float vT;
@@ -204,11 +214,13 @@ float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(
 float fb(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n(p);p=p*2.03+vec3(3.1,1.7,5.3);a*=.5;}return s;}
 void main(){vec3 d=normalize(uF+uS*(uv.x*2.-1.)+uT*(uv.y*2.-1.));vec3 q=d*1.7+uSeed;vec3 w=vec3(fb(q),fb(q+5.2),fb(q+9.1));float a=fb(q*1.2+w*2.2),b=fb(q*1.5-w*1.7+4.);
 float band=exp(-pow(dot(d,normalize(vec3(.4,.8,.3)))+(w.x-.5)*.7,2.)*3.5);vec3 c=uA*(.75+.35*d.y);c=mix(c,uB,smoothstep(.36,.78,a)*(.35+.65*band));c=mix(c,uC,smoothstep(.45,.85,b)*(.25+.65*band));
-c+=uB*pow(smoothstep(.45,.85,a*b*2.1),2.)*.5*band;c*=1.-.45*smoothstep(.5,.75,fb(q*2.6+w*3.))*band;float st=step(.9975,h(floor(d*260.)))*.25*band;o=vec4(sqrt(max(c+st,0.)*.6)+(h(vec3(gl_FragCoord.xy,3.))-.5)/255.,1.);}`);
-    this.program('sky', FULL, ENC + `in vec2 uv;out vec4 o;uniform samplerCube uCube;uniform mat4 uIVP;uniform vec3 uEye,uSun,uRing;uniform vec4 uB[9];uniform vec3 uC1[9],uC2[9];uniform int uKi[9];uniform float uTime,uPx,uMix;uniform samplerCube uCubeA;uniform float uNah[9];
+c+=uB*pow(smoothstep(.45,.85,a*b*2.1),2.)*.5*band;c*=1.-.45*smoothstep(.5,.75,fb(q*2.6+w*3.))*band;o=vec4(sqrt(max(c,0.)*.6)+(h(vec3(gl_FragCoord.xy,3.))-.5)/1023.,1.);}`);
+    this.program('sky', FULL, ENC + `in vec2 uv;out vec4 o;uniform samplerCube uCube;uniform mat4 uIVP;uniform vec3 uEye,uSun,uRing;uniform vec4 uB[9];uniform vec3 uC1[9],uC2[9];uniform int uKi[9];uniform float uTime,uPx,uMix;uniform samplerCube uCubeA;uniform float uNah[9];uniform vec4 uSn;uniform vec3 uSz;
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);} float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(vec2(i,1.)),h(vec2(i+1.,1.)),f);}
 void main(){vec4 q=uIVP*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(q.xyz/q.w-uEye);vec3 c=texture(uCube,d).rgb;if(uMix>0.)c=mix(c,texture(uCubeA,d).rgb,uMix);c=c*c*.75;
+/* Sternschnuppe: uSn Ort und Helligkeit, uSz Flugrichtung */
+if(uSn.w>0.){vec3 v=d-uSn.xyz;float l=-dot(v,uSz),q=length(v+uSz*l);if(l>-.01&&l<.16)c+=vec3(.85,.93,1.)*uSn.w*smoothstep(-.003,.004,l)*exp(-l*26.)*smoothstep(uPx*2.2+.0012*(1.-l*6.),0.,q);}
 float s=dot(d,uSun);
 float px=uPx,near=0.;for(int i=0;i<9;i++){vec3 C=uB[i].xyz;float r=uB[i].w,b=dot(d,C);if(b<uNah[i])continue;float D=b*b-1.+r*r,sa=sqrt(max(0.,1.-b*b));vec3 ax=normalize(vec3(.32+float(i)*.13,.88,.35-float(i)*.21));float tp=1e9;
 vec3 L=normalize(uSun-C*1.2);vec3 g1=uC1[i],g2=uC2[i];float cov=clamp((r-sa)/px+.5,0.,1.);int k=uKi[i];
@@ -225,7 +237,7 @@ o=vec4(enc(c),1.);}`);
     this.program('air', `uniform mat4 uVP;uniform float uA;out vec3 vP;void main(){int k=gl_VertexID%6,i=(gl_VertexID/6)%48,j=gl_VertexID/6/48;int a=i+((k==1||k==2||k==4)?1:0),b=j+((k==2||k==4||k==5)?1:0);float u=float(a)/48.*6.28318,v=float(b)/24.*3.14159;vP=vec3(cos(u)*sin(v),cos(v),sin(u)*sin(v))*uA;gl_Position=uVP*vec4(vP,1.);}`,
       ENC + `in vec3 vP;uniform vec3 uEye,uSun,uAir;uniform float uA,uR,uLife;out vec4 o;void main(){vec3 d=normalize(vP-uEye);float t=-dot(uEye,d);vec3 q=uEye+d*t;float b=length(q),H=(uA-uR);float x=clamp((b-uR)/H,0.,1.);float g=b>uR?pow(1.-x,2.6)*.62:pow(b/uR,9.)*.36;vec3 n=b>uR?q/b:normalize(uEye+d*(t-sqrt(max(0.,uR*uR-b*b))));if(t<0.){/* Blick nach oben, die Kamera steht in der Luft */vec3 e=normalize(uEye);float le=length(uEye);x=clamp((le-uR)/H,0.,1.);g=pow(1.-x,2.6)*.62*exp(-2.1*max(0.,dot(d,e)));n=normalize(e+d*min(.35,2.*max(0.,dot(d,e))));}float s=smoothstep(-.35,.5,dot(n,uSun));o=vec4(enc(uAir*uAir*g*(s*1.1+.06)*uLife),0.);}`);
     this.program('stars', `layout(location=0) in vec3 aP;layout(location=1) in vec4 aC;layout(location=2) in vec3 aD;uniform mat4 uVP;uniform vec3 uEye;uniform float uTime,uPx,uNight;uniform vec3 uSun,uStar;uniform vec4 uB[9];out vec4 vC;
-void main(){vec3 p=aP;float a=1.,s=aD.x;if(aD.z<.5){p=uEye+aP*150.;a=.62+.38*sin(uTime*(.6+aD.y*2.)+aD.y*40.);s*=uPx;for(int i=0;i<9;i++)if(dot(aP,uB[i].xyz)>sqrt(1.-uB[i].w*uB[i].w)-.0004)a=0.;a*=smoothstep(.9955,.985,dot(aP,uStar));}
+void main(){vec3 p=aP;float a=1.,s=aD.x;if(aD.z<.5){p=uEye+aP*150.;a=.66+.24*sin(uTime*(.6+aD.y*2.)+aD.y*40.)+.1*sin(uTime*(3.1+aD.y*4.)+aD.y*91.);s*=uPx;for(int i=0;i<9;i++)if(dot(aP,uB[i].xyz)>sqrt(1.-uB[i].w*uB[i].w)-.0004)a=0.;a*=smoothstep(.9955,.985,dot(aP,uStar));}
 else{float t=uTime*.4+aD.y*50.;vec3 u=normalize(p);p+=vec3(sin(t*1.3),cos(t*1.1),sin(t*.9+2.))*.45+u*(.5+.3*sin(t*.7));a=pow(.5+.5*sin(uTime*1.7+aD.y*70.),2.)*smoothstep(.15,-.15,dot(u,uSun));s*=uPx*30./length(uEye-p);}
 vC=vec4(aC.rgb,aC.a*a);gl_Position=uVP*vec4(p,1.);if(aD.z<.5)gl_Position.z=gl_Position.w*.999999;gl_PointSize=s;}`, ENC + `in vec4 vC;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;o=vec4(enc(vC.rgb*vC.a*(exp(-r*4.)*1.3)),0.);}`);
     /* Alle Puffer sind so groß wie das volle Bild; bei gesenkter Auflösung wird nur die linke untere Ecke benutzt. uK: benutzter Anteil, uM: letzter gültiger Punkt der Quelle. */
@@ -295,8 +307,8 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
   }
   spriteLayout(o) { const gl = this.gl; gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); [[0, 3, 0], [1, 4, 12], [2, 3, 28]].forEach(([i, n, f]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, f); }); gl.bindVertexArray(null); }
   buildStars() {
-    const gl = this.gl, r = rng(4), a = [], o = this.stars = { vao: gl.createVertexArray(), buf: gl.createBuffer(), n: 2600 };
-    for (let i = 0; i < o.n; i++) { const z = r() * 2 - 1, t = r() * TAU, q = Math.sqrt(1 - z * z), b = r() ** 7, c = [[1, .85, .7], [.75, .85, 1], [1, 1, 1], [.9, .8, 1]][Math.floor(r() * 4)]; a.push(q * Math.cos(t), z, q * Math.sin(t), ...c, .3 + b * 2.2, 1.7 + b * 4.5, r(), 0); }
+    const gl = this.gl, r = rng(4), a = [], o = this.stars = { vao: gl.createVertexArray(), buf: gl.createBuffer(), n: 4200 }, M = V.norm([.4, .8, .3]);
+    for (let i = 0; i < o.n; i++) { const fein = i >= 2600; let z, t, q; do { z = r() * 2 - 1; t = r() * TAU; q = Math.sqrt(1 - z * z); } while (fein && Math.exp(-((V.dot(M, [q * Math.cos(t), z, q * Math.sin(t)]) / .2) ** 2)) < r()); const b = fein ? 0 : r() ** 7, c = [[1, .85, .7], [.75, .85, 1], [1, 1, 1], [.9, .8, 1]][Math.floor(r() * 4)]; a.push(q * Math.cos(t), z, q * Math.sin(t), ...c, .3 * (fein ? .35 + r() * .8 : 1) + b * 2.2, 1.7 + b * 4.5, r(), 0); }
     this.spriteLayout(o); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.STATIC_DRAW);
   }
   setFireflies(rows) { const gl = this.gl, o = this.sprites; o.n = rows.length / 10; gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rows), gl.DYNAMIC_DRAW); }
@@ -338,9 +350,9 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
 
   resize() {
     const gl = this.gl, d = Math.min(devicePixelRatio || 1, 2), cw = Math.max(8, Math.round(innerWidth * d)), ch = Math.max(8, Math.round(innerHeight * d)), F = this.fbo;
-    this.w = Math.max(8, Math.round(cw * this.scale)); this.h = Math.max(8, Math.round(ch * this.scale)); if (F && this.cw === cw && this.ch === ch) return;
-    /* Puffer in vollen 64ern: So passt jede Stufe des Glühens genau auf die nächste. Die Auflösung ändert sich danach nur noch über den benutzten Ausschnitt. */
-    this.cw = this.canvas.width = cw; this.ch = this.canvas.height = ch; const w = this.W = Math.ceil(cw / 64) * 64, h = this.H = Math.ceil(ch / 64) * 64;
+    this.scale = Math.min(this.scale, this.platz); this.w = Math.max(8, Math.round(cw * this.scale)); this.h = Math.max(8, Math.round(ch * this.scale)); if (F && this.cw === cw && this.ch === ch && this.platz === this.platzAlt) return;
+    /* Puffer in vollen 64ern: So passt jede Stufe des Glühens genau auf die nächste. Die Auflösung ändert sich danach nur noch über den benutzten Ausschnitt; platz (Anteil der vollen Größe) stellt der Taktgeber nur in ruhigen Momenten um. */
+    if (this.cw !== cw || this.ch !== ch) { this.cw = this.canvas.width = cw; this.ch = this.canvas.height = ch; } const w = this.W = Math.ceil(cw * this.platz / 64) * 64, h = this.H = Math.ceil(ch * this.platz / 64) * 64; this.platzAlt = this.platz;
     if (F) { F.tex.forEach(t => gl.deleteTexture(t)); F.fb.forEach(f => gl.deleteFramebuffer(f)); F.rb.forEach(r => gl.deleteRenderbuffer(r)); }
     const f = this.fbo = { tex: [], fb: [], rb: [] }, cf = this.hdr ? gl.R11F_G11F_B10F : gl.RGBA8, cg = this.hdr ? gl.RGB : gl.RGBA, ct = this.hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE; /* 32 statt 64 Bit je Bildpunkt spart ein Achtel der Bildzeit */
     const target = (W, H, fmt = cf, type = ct, depth = null, form = cg, filter = gl.LINEAR) => { const t = this.tex(W, H, fmt, form, type, filter), b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (depth) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); f.tex.push(depth); } f.tex.push(t); f.fb.push(b); return { t, b, w: W, h: H, depth }; };
@@ -349,6 +361,12 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
     const W = w >> 1, H = h >> 1; if (this.hdr) { f.z = target(W, H, gl.R32F, gl.FLOAT, null, gl.RED, gl.NEAREST); f.ao = target(W, H, gl.RG16F, gl.HALF_FLOAT, null, gl.RG, gl.NEAREST); f.ao2 = target(W, H, gl.RG16F, gl.HALF_FLOAT, null, gl.RG, gl.NEAREST); } f.weiss = this.tex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, new Uint8Array([255, 255, 255, 255])); f.tex.push(f.weiss); f.bloom = []; for (let i = 0, a = W, b = H; i < 6; i++, a >>= 1, b >>= 1) f.bloom.push(target(a, b));
   }
 
+  /** Alle halbe Minute vielleicht eine Sternschnuppe, irgendwo im oberen Blickfeld */
+  schnuppe(u, s) {
+    const gl = this.gl, i = Math.floor(s.time / 27), t = s.time - i * 27 - 4 - hash(i, 3) * 18, d = .9, K = this.flitz ||= {}; if (t < 0 || t > d || s.warp?.k > 0 || hash(i, 5) < .35) { gl.uniform4f(u.uSn, 0, 0, 0, 0); K.i = -1; return; }
+    if (K.i !== i) { K.i = i; const m = s.vp, U = V.norm([m[1], m[5], m[9]]), W = V.norm([m[0], m[4], m[8]]), f = V.norm(V.sub(s.focus, s.eye)), w = hash(i, 7) * 2 - 1; K.a = V.norm(V.add(f, V.add(V.mul(U, .16 + .1 * hash(i, 8)), V.mul(W, w * .25)))); K.z = V.tangent(V.add(V.mul(W, w > 0 ? -1 : 1), V.mul(U, -.25 - .4 * hash(i, 9))), K.a); }
+    const p = V.norm(V.mad(K.a, K.z, t * .42)); gl.uniform4f(u.uSn, p[0], p[1], p[2], 1.6 * smooth(0, .15, t) * smooth(d, d * .55, t)); gl.uniform3fv(u.uSz, V.tangent(K.z, p));
+  }
   /** Richtung und Größe der Planeten am Himmel */
   heaven(u, s) { this.gl.uniform4fv(u.uB, s.bodies); }
   bind(unit, tex, loc, target) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target || gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); }
@@ -371,18 +389,21 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
       o.da = da;
     }
   }
-  drawCells(u, s, key, karte) {
+  /** Stellt das Programm um, das Hindernissen vor der begleiteten Figur weicht */
+  weiche(u, s, weg, a, b) { const gl = this.gl; this.common(u, s); gl.uniform4fv(u.uFigur, s.figur); gl.uniform1f(u.uWeg, weg); gl.uniform2f(u.uNahe, a, b); }
+  /** nah: undefined = alle Zellen, sonst nur die an der Kamera (true) oder nur die übrigen (false) */
+  drawCells(u, s, key, karte, nah) {
     const gl = this.gl, cells = this.planet.cells, S = s.sun, L = karte && karte.vp, nacht = -.2 * (this.planet.R + SM.LEVELS + 3); let pop = 1;
     if (karte) this.drawRoom(u);
     for (let c = 0; c < this.cellMesh.length; c++) {
       const o = this.cellMesh[c]; if (!o || !o[key].count || c === this.hidden) continue;
       if (karte) { /* wirft nichts in den Ausschnitt oder steht ganz auf der Nachtseite */
         const r = o.r * 1.1, k = 1 + r * karte.k; if (Math.abs(L[0] * o.x + L[4] * o.y + L[8] * o.z + L[12]) > k || Math.abs(L[1] * o.x + L[5] * o.y + L[9] * o.z + L[13]) > k || S[0] * o.x + S[1] * o.y + S[2] * o.z + r < nacht) continue;
-      } else if (!o.da) continue;
+      } else if (!o.da || nah !== undefined && nah !== (Math.hypot(o.x - s.eye[0], o.y - s.eye[1], o.z - s.eye[2]) < o.r + .25)) continue;
       if (!karte) gl.uniform3fv(u.uDir, cells[c].dir); if (pop || o.pop[1]) { if (karte) gl.uniform3fv(u.uDir, cells[c].dir); gl.uniform2f(u.uPop, o.pop[0], o.pop[1]); pop = o.pop[1]; } gl.bindVertexArray(o[key].vao); gl.drawArrays(gl.TRIANGLES, 0, o[key].count);
     }
   }
-  drawInst(shadow, drin) { const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n]; if (!o.n || (shadow && (n === 'spark' || n === 'puff' || n === 'heart' || n === 'spray'))) continue; if (drin !== undefined && drin !== SM.DRIN.has(n)) continue; gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, o.count, o.n); } }
+  drawInst(shadow, drin, bleibt) { const gl = this.gl; for (const n of SM.PROP_NAMES) { const o = this.inst[n]; if (!o.n || (shadow && (n === 'spark' || n === 'puff' || n === 'heart' || n === 'spray'))) continue; if (drin !== undefined && drin !== SM.DRIN.has(n) || bleibt !== undefined && bleibt !== (n === 'kabine' || SM.DRIN.has(n))) continue; gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, o.count, o.n); } }
   /** Vollbild-Durchgang; src bestimmt, bis wohin gelesen werden darf */
   full(name, dst, src, setup) {
     const gl = this.gl, u = this.use(name), kx = this.w / this.W, ky = this.h / this.H; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.b : null);
@@ -418,14 +439,16 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
     s.dunst = s.lamp ? 0 : .5 * (1 - smooth(P.R + 3, P.R + 8, V.len(s.eye))); this.schatten(s); this.sichtbar(s); let u;
     /* Hauptbild */
     gl.bindFramebuffer(gl.FRAMEBUFFER, F.ms); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    u = this.use('arch'); this.common(u, s); this.drawCells(u, s, 'solid'); u = this.use('inst'); this.common(u, s); this.drawInst(false, this.room.count ? false : undefined);
+    const weg = !this.room.count && s.figur && s.figur[3] > 0;
+    u = this.use('arch'); this.common(u, s); this.drawCells(u, s, 'solid', null, weg ? false : undefined); u = this.use('inst'); this.common(u, s); this.drawInst(false, this.room.count ? false : undefined, weg ? true : undefined);
+    if (weg) { u = this.use('archW'); this.weiche(u, s, 0, .1, .2); this.drawCells(u, s, 'solid', null, true); u = this.use('instW'); this.weiche(u, s, 1, .13, .25); this.drawInst(false, undefined, false); }
     u = this.use('ground'); this.common(u, s); gl.uniform3fv(u.uDust, this.col.dust); gl.uniform3fv(u.uMoss, this.col.moss); gl.uniform1f(u.uGlow, P.themeId === 3 ? 1 : .12); gl.bindVertexArray(this.ground.vao); gl.drawElements(gl.TRIANGLES, this.ground.count, gl.UNSIGNED_INT, 0);
     u = this.use('water'); this.common(u, s); gl.uniform3fv(u.uWater, this.col.water); gl.bindVertexArray(this.water.vao); gl.drawElements(gl.TRIANGLES, this.water.count, gl.UNSIGNED_INT, 0);
     /* Offener Innenraum zuletzt: Die Kamera steht immer darin, also verdeckt er alles außer dem Blick durch die Fenster. Erst Tiefe auf "fern", dann der Raum selbst; so ragt kein Gelände herein. */
     if (this.room.count) { u = this.use('arch'); this.common(u, s); gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); this.drawRoom(u); gl.depthRange(0, 1); gl.depthFunc(gl.LESS); gl.colorMask(true, true, true, true); this.drawRoom(u); u = this.use('inst'); this.common(u, s); this.drawInst(false, true); }
     /* Himmel */
     gl.depthFunc(gl.LEQUAL); gl.depthMask(false); u = this.use('sky'); gl.uniformMatrix4fv(u.uIVP, false, s.ivp || M4.inv(s.vp)); gl.uniform3fv(u.uEye, s.eye); gl.uniform3fv(u.uSun, s.star); gl.uniform1f(u.uTime, s.time); const px = (s.fov || .56) / this.h; gl.uniform1f(u.uPx, px); this.heaven(u, s);
-    { const Y = this.sky, B = s.bodies; for (let i = 0; i < 9; i++) Y.nah[i] = Math.max(.2, Math.cos(Math.asin(Math.min(1, B[i * 4 + 3] * (i ? 1 : 2.3))) + px * 2)); gl.uniform1fv(u.uNah, Y.nah); gl.uniform3fv(u.uC1, Y.c1); gl.uniform3fv(u.uC2, Y.c2); gl.uniform1iv(u.uKi, Y.art); gl.uniform3fv(u.uRing, Y.ring); } gl.uniform1f(u.uMix, N.mix); this.bind(4, N.neu, u.uCube, gl.TEXTURE_CUBE_MAP); this.bind(5, N.alt || N.neu, u.uCubeA, gl.TEXTURE_CUBE_MAP); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+    { const Y = this.sky, B = s.bodies; for (let i = 0; i < 9; i++) Y.nah[i] = Math.max(.2, Math.cos(Math.asin(Math.min(1, B[i * 4 + 3] * (i ? 1 : 2.3))) + px * 2)); gl.uniform1fv(u.uNah, Y.nah); gl.uniform3fv(u.uC1, Y.c1); gl.uniform3fv(u.uC2, Y.c2); gl.uniform1iv(u.uKi, Y.art); gl.uniform3fv(u.uRing, Y.ring); } gl.uniform1f(u.uMix, N.mix); this.schnuppe(u, s); this.bind(4, N.neu, u.uCube, gl.TEXTURE_CUBE_MAP); this.bind(5, N.alt || N.neu, u.uCubeA, gl.TEXTURE_CUBE_MAP); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
     /* Durchsichtiges */
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); u = this.use('stars'); this.common(u, s); gl.uniform1f(u.uPx, this.h / 900); this.heaven(u, s); gl.uniform3fv(u.uStar, s.star); gl.bindVertexArray(this.stars.vao); gl.drawArrays(gl.POINTS, 0, this.stars.n);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); u = this.use('arch'); this.common(u, s); this.drawCells(u, s, 'glass');
@@ -443,4 +466,45 @@ void main(){vec2 bi=uv/uK;float dz=texture(uD,min(uv,uM)).r,z=dz>.99999?9e3:uZ.y
     this.full('final', null, F.main, q => { this.bind(0, F.main.t, q.uT); this.bind(1, F.bloom[0].t, q.uB); this.bind(2, this.hdr ? F.ao.t : F.weiss, q.uAO); const W = s.warp; this.bind(3, F.main.depth, q.uD); gl.uniform2f(q.uZ, zx, zy); gl.uniform1f(q.uTime, s.time % 1000);
       if (W && W.k > 0) { const M = s.vp, d = W.d, w = M[3] * d[0] + M[7] * d[1] + M[11] * d[2], z = Math.abs(w) < .02 ? .02 : w; gl.uniform4f(q.uW, .5 + .5 * (M[0] * d[0] + M[4] * d[1] + M[8] * d[2]) / z, .5 + .5 * (M[1] * d[0] + M[5] * d[1] + M[9] * d[2]) / z, W.k, W.ruhig ? 0 : Math.sign(z)); gl.uniform1f(q.uAsp, this.w / this.h); } else gl.uniform4f(q.uW, .5, .5, 0, 0); }); gl.bindVertexArray(null);
   }
+};
+
+/* Taktgeber: glättet die Zeitschritte und regelt die Auflösung nach der wirklich erreichten Bildrate */
+SM.Takt = class {
+  constructor(R) { this.R = R; this.last = 0; this.rest = 0; this.p = 1 / 60; this.probe = []; this.ziel = 1; this.pause = 40; this.warten = 6; this.ruhig = 0; this.seit = 0; this.teiler = 1; this.n = 0; this.halt = this.dauer = 0; this.auge = null; this.still = 0; this.vergeblich = 0; this.grenze = .5; this.vorher = 0; }
+  /** Auf sehr schnellen Anzeigen, die das Gerät nicht schafft, lieber jedes zweite Bild gleichmäßig */
+  aussetzen() { return this.teiler > 1 && ++this.n % this.teiler !== 0; }
+  /** Zeitschritt in Sekunden. Zittert der Zeitstempel um den Anzeigetakt, zählt der Takt; die Abweichung geht nicht verloren, sie fließt langsam nach. */
+  schritt(t) {
+    const raw = this.last ? (t - this.last) / 1000 : this.p; this.last = t; if (!(raw > 0)) return 0; if (raw > .1) { this.pause = 40; this.probe.length = 0; this.rest = 0; return .05; }
+    this.messen(raw); const T = this.p * this.teiler, k = Math.round(raw / T); if (k < 1 || Math.abs(raw - k * T) > .22 * T) { const dt = raw + this.rest; this.rest = 0; return clamp(dt, 0, .05); }
+    this.rest += raw - k * T; const ab = this.rest * .1; this.rest -= ab; return clamp(k * T + ab, 0, .05);
+  }
+  messen(raw) {
+    if (this.pause > 0) { this.pause--; return; } const P = this.probe; P.push(raw); if (P.length < 60) return;
+    /* Anzeigetakt: das schnelle Fünftel der Bilder; wird er kürzer, sofort glauben, wird er länger, nur langsam */
+    const a = [...P].sort((x, y) => x - y), nah = a.filter(x => x > a[12] * .8 && x < a[12] * 1.3), q = clamp(nah.reduce((s, x) => s + x, 0) / nah.length / this.teiler, 1 / 250, 1 / 30), dauer = P.reduce((s, x) => s + x, 0), T0 = this.p; P.length = 0; this.p = q < T0 * .97 ? q : mix(T0, Math.min(q, T0 * 1.03), .5); if (this.halt) { this.p = this.halt; if ((this.dauer += dauer) > 300) this.halt = 0; }
+    const T = this.p * this.teiler, spaet = a.filter(x => x > T * 1.45).length / a.length, mittel = dauer / a.length; this.seit += dauer; this.regeln(spaet, mittel);
+  }
+  regeln(spaet, mittel) {
+    const R = this.R, schnell = this.p < 1 / 100 && this.teiler === 1, unten = schnell ? .7 : this.grenze;
+    if (spaet > .22) {
+      this.ruhig = 0; if (this.hoch && this.seit < 12) { /* der letzte Schritt nach oben war zu viel: gleich zurück und länger warten */ this.warten = Math.min(400, this.warten * 2.5); this.ziel -= .07; this.hoch = false; this.pause = 20; return; }
+      if (++this.schlecht < 2) return; this.schlecht = 0; this.hoch = false; this.seit = 0;
+      if (this.ziel > unten + .01) { /* Hilft weniger Auflösung zweimal nicht, liegt es nicht an der Grafikkarte */
+        if (this.vorher && mittel > this.vorher * .95) { if (++this.vergeblich >= 2) { this.ziel = Math.min(1, this.ziel + .25); this.vergeblich = this.vorher = this.dauer = 0; this.halt = this.p = clamp(mittel / this.teiler, 1 / 250, .05); return; } } else this.vergeblich = 0;
+        this.vorher = mittel; this.ziel = Math.max(unten, this.ziel * .88); this.pause = 30;
+      } else if (schnell) { this.teiler = 2; this.ziel = Math.min(1, this.ziel + .2); this.vorher = 0; this.pause = 30; }
+      return;
+    }
+    this.schlecht = 0; if (spaet > .04) { this.ruhig = 0; return; } this.vorher = 0; this.ruhig += 60 * mittel;
+    if (this.ziel < 1 && this.ruhig > this.warten) { this.ziel = Math.min(1, this.ziel + .07); this.ruhig = 0; this.seit = 0; this.hoch = true; }
+  }
+  schlecht = 0; hoch = false;
+  /** Je Bild: Auflösung gleitet zum Ziel; die Puffer selbst werden nur bei stehender Kamera und lange gleichem Ziel umgestellt */
+  nachfuehren(eye) {
+    const R = this.R; if (R.scale !== this.ziel) { const d = this.ziel - R.scale; R.scale = Math.abs(d) < .006 ? this.ziel : R.scale + Math.sign(d) * .006; }
+    this.still = this.auge && V.dist(this.auge, eye) < .0004 * V.len(eye) ? this.still + 1 : 0; this.auge = eye; const platz = this.ziel > .86 ? 1 : this.ziel > .7 ? .86 : .7;
+    if (platz === R.platz) this.lange = 0; else if (++this.lange > (platz > R.platz ? 20 : 240) && this.still > 15) { R.platz = platz; this.lange = 0; this.pause = 30; }
+  }
+  lange = 0;
 };
