@@ -147,7 +147,7 @@
     R.upload(R.ghost, m);
   }
   function act(x, y, tool) {
-    const [o, d] = ray(x, y); if (tool !== 'erase') for (const m of G.life.folk) { if (!m.pos) continue; const v = V.sub(V.mad(m.pos, V.norm(m.pos), .15), o), t = V.dot(v, d); if (Math.sqrt(Math.max(0, V.dot(v, v) - t * t)) < .2 && V.dot(V.norm(m.pos), V.norm(V.sub(o, m.pos))) > .1) { const h = G.colony.pick(o, d); if (h && V.dist(o, h.point) < t - .5) continue; G.life.greet(m); audio.squeak(); G.colony.note('freund', 0); discover(); say(m); einladen(m); return; } }
+    const [o, d] = ray(x, y); if (tool !== 'erase') for (const m of G.life.folk) { if (!m.pos || m.wo !== 'draussen') continue; const v = V.sub(V.mad(m.pos, V.norm(m.pos), .15), o), t = V.dot(v, d); if (Math.sqrt(Math.max(0, V.dot(v, v) - t * t)) < .2 && V.dot(V.norm(m.pos), V.norm(V.sub(o, m.pos))) > .1) { const h = G.colony.pick(o, d); if (h && V.dist(o, h.point) < t - .5) continue; G.life.greet(m); audio.squeak(); G.colony.note('freund', 0); discover(); say(m); einladen(m); return; } }
     const t = target(x, y, tool), C = G.colony; if (!t) return; const c = t.c, lv = t.l < 0 ? C.base(c) : t.l, p = V.mul(C.p.cells[c].dir, C.p.levelR(lv) + .15);
     if (tool === 'build' || tool === 'special') { // Wer neu baut, bekommt jedes Mal eine andere Laune
       const ch = [{ k: 'v', c, l: t.l, from: 0, to: tool === 'special' ? G.special * 8 + 1 : G.color }]; if (C.empty(c)) ch.push({ k: 'r', c, from: C.vary[c], to: Math.floor(Math.random() * 16) }); if (C.feat[c] && t.l === C.base(c)) ch.push({ k: 'f', c, from: C.feat[c], to: 0 }); if (C.path[c] === 5 && t.l === C.base(c)) ch.push({ k: 'p', c, from: 5, to: 0 });
