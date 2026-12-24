@@ -11,11 +11,14 @@ SM.Life = class {
   }
   ok(q) { return this.c.walkable(q) && q !== this.c.start && !this.c.pads.includes(q); }
   spot(m, q) {
-    let d = this.p.dirAt(q, m.oa, this.c.path[q] ? .12 : .3); const R = this.p.R; for (const o of this.hindernisse?.get(q) || []) { // nie mitten in Brunnen oder Baum stehen
+    let d = this.p.dirAt(q, m.oa, this.c.path[q] ? this.c.stufen?.has(q) ? .05 : .12 : .3); const R = this.p.R; for (const o of this.hindernisse?.get(q) || []) { // nie mitten in Brunnen oder Baum stehen
       const e = V.norm(o.p), l = V.dist(d, e) * R, soll = o.r + .13; if (l >= soll) continue; const w = V.tangent(l > .02 ? V.sub(d, e) : V.rot(this.p.cells[q].ax, e, m.oa), e); d = V.norm(V.mad(e, w, soll / R)); } return d;
   }
   /** Standhöhe zwischen zwei Zellen: Wege und Brücken tragen, sonst gilt der Boden */
-  foot(d, a, b) { const C = this.c, P = this.p, star = C.path[a] === 4 && C.path[b] === 4; return P.R + (C.pond(a) || C.pond(b) || star ? P.deck(d, a) + (star ? .13 : .03) : P.height(d, a) + (C.path[a] ? .03 : 0)); }
+  foot(d, a, b) { const h = this.boden(d, a, b), S = this.c.stufen; return S?.size ? Math.max(h, this.stufe(d, S.get(a)), a === b ? 0 : this.stufe(d, S.get(b))) : h; }
+  /** Oberkante der Treppenstufe unter einem Punkt, 0 ohne Treppe */
+  stufe(d, L) { let h = 0; if (L) for (const s of L) { const q = V.sub(d, s.d); if (Math.abs(V.dot(q, s.Z)) * s.h < s.t && Math.abs(V.dot(q, s.X)) * s.h < s.w && s.h > h) h = s.h; } return h; }
+  boden(d, a, b) { const C = this.c, P = this.p, star = C.path[a] === 4 && C.path[b] === 4; return P.R + (C.pond(a) || C.pond(b) || star ? P.deck(d, a) + (star ? .13 : .03) : P.height(d, a) + (C.path[a] ? .03 : 0)); }
   /** Fahrstrecken, Enten und Wal: wird nach jeder Änderung am Gelände oder Gleis neu bestimmt */
   survey() { this.orte();
     const C = this.c, P = this.p, { cells } = P, seen = new Set(); this.trains = [];

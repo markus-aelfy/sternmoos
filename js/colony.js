@@ -166,7 +166,7 @@ SM.Colony = class {
   buildCell(c) {
     const m = new Mesh(), g = new Mesh();
     for (const k of [...this.found.keys()]) if (k.endsWith(':' + c)) this.found.delete(k);
-    this.puffs.set(c, []); this.spin.set(c, []); this.more.set(c, []); this.pickTris[c] = [];
+    this.stufen?.delete(c); this.puffs.set(c, []); this.spin.set(c, []); this.more.set(c, []); this.pickTris[c] = [];
     for (let l = 0; l < this.L; l++) {
       m.level = g.level = l;
       const v = this.get(c, l); if (v) { this[['module', 'burg', 'muehle', 'markt', 'glas', 'rummel', 'hafen'][v - 1 >> 3]](m, g, c, l); this.addPick(c, l); }
