@@ -80,7 +80,7 @@ dialog{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff3
 }
 @media (max-width:760px){@starting-style{#side.open #more{translate:50% -8px}}}
 @media (max-width:760px) and (max-height:700px){#look .help{display:none!important}}
-@media (max-width:380px){#worlds ul{grid-template-columns:1fr 1fr}#worlds li svg{width:72px;height:72px}}
+@media (max-width:380px){.knoepfe button{min-width:0;padding-inline:0;font-size:11.5px}#worlds ul{grid-template-columns:1fr 1fr}#worlds li svg{width:72px;height:72px}}
 /* Telefon quer: wenig Höhe, die Leisten rücken nach oben und zur Seite */
 @media (max-height:520px){
   .logo{width:min(400px,60vw)}#title{padding-bottom:max(20px,env(safe-area-inset-bottom))}#title p{margin:10px 0 14px}
@@ -127,13 +127,18 @@ body[data-device=touch].steuert #stick{display:block}
 }
 @media (max-height:520px){#pov{bottom:max(6px,env(safe-area-inset-bottom));gap:5px}#pov-hilfe{font-size:12.5px;line-height:1.2}#einladung{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 146px)}#pov .karte{padding-block:5px}}
 
+/* Beim Tippen gibt es keine Hinweise am Zeiger: das Menü nennt die Knöpfe beim Namen */
+#more span{display:none}body[data-device=touch] #more span{display:block;font-size:11px;line-height:1}
+body[data-device=touch] #more button{width:auto;min-width:46px;height:52px;padding:0 3px;align-content:center;justify-items:center;gap:4px}
+
 /* Ohne Eingabe tritt die Leiste zurück (Klasse `ruhig`), bei der ersten Bewegung ist sie sofort wieder da.
-   Wer mit Maus oder Tastatur gerade darauf ist, behält sie. Ein Tipp auf die blasse Leiste weckt sie nur. */
+   Wer mit Maus oder Tastatur gerade darauf ist, behält sie. Der erste Tipp weckt sie nur. Bis dahin erzählt #pov-zeile, was gerade beginnt. */
+#pov-zeile{position:absolute;left:50%;bottom:22px;translate:-50%;width:max-content;max-width:88vw;font-size:17px;text-align:center;text-wrap:balance;text-shadow:0 1px 3px #0c0b28,0 0 14px #0c0b28;opacity:0;transition:opacity .2s}.ruhig #pov-zeile.an{opacity:1;transition:opacity .9s}
 #pov .karte,#pov-hilfe{transition:opacity .18s ease-out}
-.ruhig #pov .karte:not(:hover,:focus-within){opacity:.1;pointer-events:none}.ruhig #pov-hilfe{opacity:0}
+.ruhig #pov .karte:not(:hover,:focus-within){opacity:0;pointer-events:none}.ruhig #pov-hilfe{opacity:0}
 .ruhig #pov :is(.karte,#pov-hilfe){transition:opacity 1.6s ease-in-out}
 .ruhig #pov #stick{pointer-events:auto}.ruhig canvas{cursor:none}
-@media (hover:none){.ruhig #pov .karte:hover:not(:focus-within){opacity:.1;pointer-events:none}}
+@media (hover:none){.ruhig #pov .karte:hover:not(:focus-within){opacity:0;pointer-events:none}}
 
 /* ---------- Sanftes Erscheinen und Verschwinden, nur Deckkraft und Lage ---------- */
 [hidden]{pointer-events:none!important}

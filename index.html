@@ -78,13 +78,13 @@
   <button data-act="book" title="Entdeckungen"><svg><use href="#i-book"/></svg><b id="count">0</b></button>
   <button data-act="more" title="Mehr" aria-label="Mehr" aria-expanded="false" aria-controls="more"><svg><use href="#i-more"/></svg></button>
   <div id="more">
-    <button data-act="leute" title="Bewohner (M)"><svg><use href="#i-leute"/></svg></button>
-    <button data-act="time" title="Tageszeit (T)"><svg><use href="#i-auto"/></svg></button>
-    <button data-act="look" title="Blick einstellen (C)" aria-expanded="false" aria-controls="look"><svg><use href="#i-look"/></svg></button>
-    <button data-act="world" title="Monde"><svg><use href="#i-world"/></svg></button>
-    <button data-act="sound" title="Musik und Klänge"><svg><use href="#i-sound"/></svg></button>
-    <button data-act="photo" title="Foto speichern (F)"><svg><use href="#i-cam"/></svg></button>
-    <button data-act="share" title="Link zu diesem Mond kopieren"><svg><use href="#i-share"/></svg></button>
+    <button data-act="leute" title="Bewohner (M)"><svg><use href="#i-leute"/></svg><span>Bewohner</span></button>
+    <button data-act="time" title="Tageszeit (T)"><svg><use href="#i-auto"/></svg><span>Zeit</span></button>
+    <button data-act="look" title="Blick einstellen (C)" aria-expanded="false" aria-controls="look"><svg><use href="#i-look"/></svg><span>Blick</span></button>
+    <button data-act="world" title="Monde"><svg><use href="#i-world"/></svg><span>Monde</span></button>
+    <button data-act="sound" title="Musik und Klänge"><svg><use href="#i-sound"/></svg><span>Ton</span></button>
+    <button data-act="photo" title="Foto speichern (F)"><svg><use href="#i-cam"/></svg><span>Foto</span></button>
+    <button data-act="share" title="Link zu diesem Mond kopieren"><svg><use href="#i-share"/></svg><span>Teilen</span></button>
   </div>
 </nav>
 
@@ -136,7 +136,7 @@
       <button id="pov-ende" title="Zurück zum Mond (Esc)"><svg><use href="#i-close"/></svg><span>Ende</span></button>
     </div>
   </div>
-  <p id="pov-hilfe"></p>
+  <p id="pov-hilfe"></p><p id="pov-zeile" aria-hidden="true"></p>
 </section>
 
 <dialog id="leute" aria-label="Bewohner"><header><h2>Bewohner</h2><button class="x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></header><p></p><ul></ul><footer hidden>Noch gibt es hier keinen Raumhafen. Du findest ihn unter Spezial, dann können sie zu anderen Monden pendeln.</footer></dialog>
