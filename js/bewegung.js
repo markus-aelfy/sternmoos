@@ -82,14 +82,14 @@ Object.assign(SM.Life.prototype, {
   miene(m, dt, v = [0, 0, 0], d = 0) {
     const f = m.f, up = m.auf, X = V.cross(up, f), nr = m.g?.nr || 0, o = m.zug ||= { v: [...v], d, L: 0, Lv: 0, Q: 0, Qv: 0, kopf: { p: [0, 0], v: [0, 0] }, aug: { p: [0], v: [0] }, mi: { p: [0, 0, 0], v: [0, 0, 0] } };
     if (dt > 0) {
-      /* Blatt und Schal hängen an weichen Federn: Anfahren zieht sie zurück, Bremsen wirft sie vor, Drehen schleudert sie nach außen */
+      /* Blatt und Schal hängen an weichen Federn, die weit draußen härter werden: Anfahren zieht sie zurück, Bremsen wirft sie vor, Drehen schleudert sie nach außen */
       const k = 1 / Math.max(dt, .004), b = V.mul(V.sub(v, o.v), k), l = V.len(b) > 14 ? 14 / V.len(b) : 1, aL = -V.dot(b, f) * l, aQ = -V.dot(b, X) * l - clamp((d - o.d) * k, -60, 60) * .05 - d * .25; o.v = [...v]; o.d = d;
-      for (let n = Math.min(12, Math.ceil(dt / .012)), h = Math.min(dt, .14) / n; n-- > 0;) { o.Lv += (aL * 9 - 95 * o.L - 5.5 * o.Lv) * h; o.L += o.Lv * h; o.Qv += (aQ * 9 - 95 * o.Q - 5.5 * o.Qv) * h; o.Q += o.Qv * h; } o.L = clamp(o.L, -.95, .95); o.Q = clamp(o.Q, -.95, .95);
+      for (let n = Math.min(12, Math.ceil(dt / .012)), h = Math.min(dt, .14) / n; n-- > 0;) { o.Lv += (aL * 9 - 95 * o.L * (1 + 2.5 * o.L * o.L) - 7 * o.Lv) * h; o.L += o.Lv * h; o.Qv += (aQ * 9 - 95 * o.Q * (1 + 2.5 * o.Q * o.Q) - 7 * o.Qv) * h; o.Q += o.Qv * h; }
       let [y, n] = this.schaut(m, dt, f, up, nr); y = Math.abs(y) > 2.4 ? 0 : clamp(y, -1.05, 1.05); n = clamp(n, -.5, .6); if (m.gang > .2) y = clamp(y + clamp(d * .16, -.5, .5), -.9, .9); SM.feder(o.kopf, [y, n], 6.5, dt); SM.feder(o.aug, [clamp((y - o.kopf.p[0]) * 1.6 + y * .35, -.95, .95)], 20, dt);
       const s = m.h ?? 12, wachT = m.phase === 'schlaf' || m.phase === 'arbeit' ? 0 : Math.max(smooth(20.2, 22.8, s), s < 9 ? smooth(7.4, 5.8, s) : 0), reden = nr === 9 ? Math.max(0, .45 + .55 * Math.sin(SM.now * 15 + m.oa) * Math.sin(SM.now * 6.1 + m.oa * 2)) : 0, froh = m.joy > 0 || nr === 1 || nr === 6 ? 1 : m.mit ? .65 : .15; SM.feder(o.mi, [wachT * .62 * (m.joy > 0 ? 0 : 1), reden, froh], 11, dt);
     }
-    const z = (a, b) => Math.max(1, Math.round((clamp(a, -1, 1) + 1) * 2047.5) + 4096 * Math.round((clamp(b, -1, 1) + 1) * 2047.5)), e = (a, b, c) => Math.round(clamp(a) * 255) + 256 * Math.round(clamp(b) * 255) + 65536 * Math.round(clamp(c) * 255);
-    return [SM.wesenZahl(SM.wesen(m), this.kleid(m)), z(o.kopf.p[0] / 1.2, o.kopf.p[1]), Math.max(1, e(o.L / 2 + .5, o.Q / 2 + .5, o.aug.p[0] / 2 + .5)), e(...o.mi.p)];
+    const weich = x => .9 * Math.tanh(x / .9), z = (a, b) => Math.max(1, Math.round((clamp(a, -1, 1) + 1) * 2047.5) + 4096 * Math.round((clamp(b, -1, 1) + 1) * 2047.5)), e = (a, b, c) => Math.round(clamp(a) * 255) + 256 * Math.round(clamp(b) * 255) + 65536 * Math.round(clamp(c) * 255);
+    return [SM.wesenZahl(SM.wesen(m), this.kleid(m)), z(o.kopf.p[0] / 1.2, o.kopf.p[1]), Math.max(1, e(weich(o.L) / 2 + .5, weich(o.Q) / 2 + .5, o.aug.p[0] / 2 + .5)), e(...o.mi.p)];
   },
   /** Dinge in der Hand wachsen weich hinein und wieder heraus. Liefert [Art, Größe] oder null */
   inHand(m, art, dt) { const h = m.hand ||= { art: null, s: 0 }; if (h.art !== art) { h.s -= dt * 5; if (h.s <= 0) { h.s = 0; h.art = art; } } else if (art) h.s = Math.min(1, h.s + dt * 4); return h.art && h.s > .02 ? [h.art, smooth(0, 1, h.s)] : null; },
