@@ -118,6 +118,16 @@ SM.Begleitung = class {
     /* Der Kameraarm zieht zügig ein und fährt gemächlich wieder aus */
     const soll = gut * voll, alt = this.arm && this.armT === SM.now - this.dt && this.armArt === !!terminal ? this.arm : null; this.armArt = !!terminal; if (!alt || !this.dt) this.arm = { p: [soll], v: [0] }; else SM.feder(alt, [soll], soll < alt.p[0] ? 14 : 3.2, this.dt); this.armT = SM.now; return V.mad(a, V.mul(V.sub(b, a), 1 / (voll || 1)), Math.min(voll, this.arm.p[0]));
   }
+  /** Versperrt eine Wand den üblichen Platz, sucht sich die Kamera einen freien darüber oder daneben und gleitet dorthin */
+  weiche(a, f, u, dreh) {
+    const W = this.aus ||= { p: [0, 0], v: [0, 0], z: [0, 0], n: 0, frei: 0 }, richt = ([y, p]) => dreh(f, u, y, -p), T = this.dt; if (!this.arm) { W.p = [0, 0]; W.v = [0, 0]; W.z = [0, 0]; W.n = 0; }
+    if ((W.n -= T) <= 0) {
+      W.n = .12; const gut = z => this.strecke(a, V.mad(a, richt(z), -this.weit)), null0 = gut([0, 0]); W.frei = null0 > .9 ? W.frei + .12 : 0;
+      if (W.z[0] || W.z[1] ? W.frei > .9 : null0 > .62) W.z = [0, 0];
+      else if (!(W.z[0] || W.z[1]) || gut(W.z) < .62) { let best = null0 + .1, z = [0, 0]; for (const k of this.steuern ? [[0, .4], [0, .8]] : [[0, .4], [.6, .15], [-.6, .15], [0, .8], [1.15, .2], [-1.15, .2]]) { const g = gut(k); if (g > best + .05) { best = g; z = k; } if (g > .9) break; } W.z = z; }
+    }
+    if (T) SM.feder(W, W.z, 2.4, T); return Math.abs(W.p[0]) + Math.abs(W.p[1]) > 1e-4 ? richt(W.p) : f;
+  }
   /** Liegt ein Hang zwischen Kamera und Figur, steigt die Kamera darüber */
   ueberHang(a, b, u) {
     const P = this.L.p, n = 8; let hub = 0; for (let i = 2; i <= n; i++) { const p = V.lerp(a, b, i / n), d = V.norm(p), c = P.nearest(d), fehlt = P.R + P.height(d, c) + .1 + .06 * i / n - V.len(p); if (fehlt > 0) hub = Math.max(hub, fehlt * n / i); }
@@ -162,7 +172,7 @@ SM.Begleitung = class {
       const f = dreh(this.v, u, this.yaw + (this.seite?.p[0] || 0), ich ? this.pitch : -.27 + this.pitch * .8); this.blickF = this.v;
       if (ich) { const wipp = m.geht ? Math.sin(SM.now * 7) * .006 : 0, e = V.mad(V.mad(kopf, u, .02 + wipp), this.v, .04); weich({ eye: e, at: V.add(e, f), up: u, fov: 1.15, near: .02, far: 1500, ao: .4, dist: 6 }, 22); }
       else if (hafen) { const T = this.terminal(hafen, m.pos); weich({ ...T, up: u, fov: .95, near: .03, far: 1500, ao: .5, dist: 6 }, 3); }
-      else { const a = V.mad(kopf, u, .08); let e = this.ueberHang(a, this.frei(a, V.mad(a, f, -this.weit)), u); const min = P.R + P.height(V.norm(e), P.nearest(e)) + .14; if (V.len(e) < min) e = V.mul(V.norm(e), min); weich({ eye: e, at: V.mad(V.mad(kopf, u, -.05), this.v, .15 * Math.cos(this.seite?.p[0] || 0)), up: u, fov: .95, near: .03, far: 1500, ao: .5, dist: 6 }, m.frei ? 12 : 6); G.blick.figur = [...V.mad(m.pos, u, .15 * m.s), 1]; }
+      else { const a = V.mad(kopf, u, .08), g = this.weiche(a, f, u, dreh); let e = this.ueberHang(a, this.frei(a, V.mad(a, g, -this.weit)), u); const min = P.R + P.height(V.norm(e), P.nearest(e)) + .14; if (V.len(e) < min) e = V.mul(V.norm(e), min); weich({ eye: e, at: V.mad(V.mad(kopf, u, -.05), this.v, .15 * Math.cos(this.seite?.p[0] || 0)), up: u, fov: .95, near: .03, far: 1500, ao: .5, dist: 6 }, m.frei ? 12 : 6); G.blick.figur = [...V.mad(m.pos, u, .15 * m.s), 1]; }
     }
     { /* Kurz vor Haustür und Einstieg dunkelt das Bild ab, damit der Wechsel nicht hart ist */ const s = m.spur, r = m.r; let rest = 9; if (s && (s.tuer || ich && m.einstieg)) rest = (s.len[s.len.length - 1] - s.s) / s.v; else if (Q && r && !r.tu && r.q && r.i >= r.q.length && m.phase !== 'abend' && m.phase !== 'schlaf') rest = Math.hypot(r.x - Q.tuer.x, r.z - Q.tuer.z) / .42; rest /= this.tempo; if (rest < .4) this.zu = Math.max(this.zu || 0, 1 - rest / .4); else this.zu = 0; if (this.zu) this.blende = Math.max(this.blende || 0, this.zu); }
     if (this.blende > 0 && !schnitt && !this.zu) this.blende = Math.max(0, this.blende - Math.min(dt, .1) * 1.6); this.$('#schnitt').style.opacity = smooth(0, 1, this.blende || 0).toFixed(3); this.$('#lid').style.opacity = (1 - clamp(wach)) * .94; this.anzeige(); this.toene(dt);
