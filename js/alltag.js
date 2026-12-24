@@ -52,7 +52,10 @@ Object.assign(SM.Life.prototype, {
     this.ports = SM.haefen(C).map(c => { const t = this.tuer(c); return t && da(t) ? this.hafenAt(t) : null; }).filter(Boolean);
     const alt = this.ships || []; this.ships = this.ports.map((h, i) => { const s = alt.find(x => x.h?.c === h.c); if (s) { s.h = h; return s; } return { h, t: -2 - i * 5 - this.r() * 3, who: [], col: SM.PALETTE[(h.c * 5 + 1) % 8].roof }; });
     for (const s of alt) if (s.who?.length && !this.ships.includes(s)) for (const m of s.who) { const ziel = this.ships[0]; if (ziel) { if (ziel.t < 0 || ziel.t > 17) { ziel.t = 0; } ziel.who.push(m); m.schiff = ziel; } else this.stranden(m); }
-    for (const m of this.folk) { m.weg = null; if (m.wartet) { const h = this.ports.find(x => x.c === m.wartet.c); if (h) m.wartet = h; else { m.wartet = null; this.stranden(m); } } if (m.wo === 'drin' && !this.arbeit.some(t => t.c === m.c)) this.stranden(m); }
+    for (const m of this.folk) { m.weg = null; if (m.wartet) { const h = this.ports.find(x => x.c === m.wartet.c); if (h) m.wartet = h; else { m.wartet = null; this.stranden(m); } }
+      /* Auch wer gerade erst auf dem Weg dorthin ist, merkt, wenn Haus, Hafen oder Fähre verschwinden oder er selbst zugebaut wird */
+      const s = m.spur, f = m.frei; if (m.einstieg && !this.ships.includes(m.einstieg) || s?.hafen !== undefined && !this.ports.some(x => x.c === s.hafen) || s?.haus !== undefined && !this.arbeit.some(t => t.c === s.haus) || m.wo === 'draussen' && f?.d && !C.walkable(f.c) && C.kindAt(f.c, C.base(f.c)) !== HAFEN) this.stranden(m);
+      if (m.wo === 'drin' && !this.arbeit.some(t => t.c === m.c)) this.stranden(m); }
     if (this.raum && !this.arbeit.some(t => t.c === this.raum.c)) this.raumZu(); else if (this.raum) this.raumAuf(this.raum.c, this.raum.art);
   },
   /** Maße eines Hafens in Weltkoordinaten */
@@ -116,8 +119,10 @@ Object.assign(SM.Life.prototype, {
   },
   weiter(m) {
     if (m.phase === 'zurueck' && m.heim === this.slot) this.phase(m, this.r() < .65 ? 'bummel' : 'heim'); if (m.phase === 'bummel' && m.rest <= 0) this.phase(m, 'heim'); if (['schlaf', 'morgen', 'abend', 'arbeit'].includes(m.phase)) this.phase(m, 'hin');
+    /* Ohne Hafen gibt es heute einen freien Tag; wer hier nur zu Gast ist, geht wieder an die Arbeit */
+    if (!this.ports.length && m.phase !== 'bummel' && this.zielwelt(m) !== this.slot) this.phase(m, m.phase === 'heim' ? 'hin' : 'bummel');
     const z = this.ziel(m); if (z) {
-      if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { this.anstellen(m, z, [a, z.tor]); } else { this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.spur.tuer = true; } m.to = m.from; m.t = 1; return; }
+      if (m.from === z.out) { m.weg = null; const a = m.pos || this.punkt(m, m.from); if (z.mitte) { this.anstellen(m, z, [a, z.tor]); } else { this.spur(m, [a, this.tuerPunkt(z)], () => this.hinein(m, z.c)); m.spur.tuer = true; m.spur.haus = z.c; } m.to = m.from; m.t = 1; return; }
       if (!m.weg || m.weg.nach !== z.out) { const w = this.route(m.from, z.out); m.weg = w && { nach: z.out, w }; } const n = m.weg?.w.shift(); if (n !== undefined && this.ok(n) && this.c.canStep(m.from, n)) { m.to = n; return; } m.weg = null; if (m.rest <= 0) { delete m.orte[this.slot + 'job']; delete m.orte[this.slot + 'heim']; m.rest = 6; }
     }
     if (m.pos && (this.begegnung(m) || this.hinsetzen(m))) { m.t = 1; m.to = m.from; return; }
@@ -127,7 +132,7 @@ Object.assign(SM.Life.prototype, {
   /** Größe an Haustür und Fähre: Wer hineingeht, verschwindet nicht schlagartig */
   anDerTuer(m, dt) { const s = m.spur, zu = s && (s.tuer || m.einstieg) ? smooth(0, .16, s.len[s.len.length - 1] - s.s) : 1; if (m.tuerS !== undefined && m.tuerS < 1 && !(s && s.s < 0)) m.tuerS = Math.min(1, m.tuerS + dt * 2.6); return Math.max(.01, smooth(0, 1, m.tuerS ?? 1) * zu); },
   /** Sucht sich den ersten freien Wartepunkt am Bahnsteig */
-  anstellen(m, h, weg) { const da = new Set(this.folk.filter(x => x !== m && (x.wartet?.c === h.c || x.spur?.hafen === h.c)).map(x => x.platzNr)); let i = 0; while (da.has(i)) i++; m.platzNr = i; this.spur(m, [...weg, h.warten[i % h.warten.length]], () => { m.wartet = h; }); m.spur.hafen = h.c; },
+  anstellen(m, h, weg) { const da = new Set(this.folk.filter(x => x !== m && (x.wartet?.c === h.c || x.spur?.hafen === h.c)).map(x => x.platzNr)); let i = 0; while (da.has(i)) i++; m.platzNr = i; this.spur(m, [...weg, h.warten[i % h.warten.length]], () => { m.wartet = this.ports.find(x => x.c === h.c) || h; }); m.spur.hafen = h.c; },
   hinein(m, c) { Object.assign(m, { wo: 'drin', c, spur: null, r: null, joy: 0, lauf: null, sanft: null, haltung: null, mit: null }); if (!m.frei) this.phase(m, c === m.orte[this.slot + 'heim'] && m.phase !== 'hin' ? 'abend' : 'arbeit'); if (m === this.K.folge) this.raumAuf(c, this.artVon(m)); },
   heraus(m) { const t = this.tuer(m.c); if (!t) { this.stranden(m); return; } const p = this.tuerPunkt(t); Object.assign(m, { wo: 'draussen', from: t.out, to: t.out, last: t.out, t: 1, wait: 0, r: null, frei: null, pos: p, f: null, lauf: null, sanft: null, tuerS: 0, birth: -99 }); if (m === this.K.folge) this.raumZu(); this.spur(m, [p, this.punkt(m, t.out)], () => { }); },
   /** Wohnung oder Arbeitsraum? */
@@ -217,7 +222,7 @@ Object.assign(SM.Life.prototype, {
 
   /** Wer hier zuletzt zurückblieb oder inzwischen angekommen sein müsste */
   beginne() {
-    for (const m of this.folk) if (m.wo === 'schiff' || m.wartet || m.einstieg) { m.schiff = null; m.einstieg = null; this.stranden(m); }
+    for (const m of this.folk) if (m.wo === 'schiff' || m.wartet || m.einstieg || m.spur) { /* angefangene Wege gehören noch zum alten Stand dieses Mondes */ m.schiff = null; m.einstieg = null; this.stranden(m); }
     for (const u of this.K.unterwegs) if (u.dort === this.slot) { u.weg = true; const m = this.fremd(u.m); this.folk.push(m); m.phase = m.heim === this.slot ? 'zurueck' : 'hin'; this.stranden(m); const t = this.platz(m, m.heim === this.slot ? 'heim' : 'job'); if (t) { this.hinein(m, t.c); m.rest *= Math.random(); } } this.K.unterwegs = this.K.unterwegs.filter(u => !u.weg);
   },
   /** Mitreisende sitzen nur dann sichtbar in der Kabine, wenn die Kamera drin ist */
