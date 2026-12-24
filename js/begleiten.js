@@ -67,14 +67,14 @@ SM.Begleitung = class {
   aktion() {
     const m = this.m, L = this.L; if (!this.steuern || !m.frei) return null;
     if (m.wo === 'drin') { const Q = L.raum, r = m.r; if (!Q || !r) return null; if (r.tu) return { text: 'Aufhören', tu: () => { r.tu = false; r.liegt = false; } }; const t = Math.hypot(r.x - Q.tuer.x, r.z - Q.tuer.z); let best = null, bd = .3; for (const p of Q.plaetze) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd) { bd = d; best = p; } } if (t < .2 && t < bd) return { text: 'Hinausgehen', tu: () => { const v = V.mul(Q.v(Q.tuer.f), -1); m.frei = null; L.heraus(m); this.v = v; } }; return best && { text: SM.TUN[best.id] || best.text[0].toUpperCase() + best.text.slice(1), tu: () => { Object.assign(r, { tu: true, p: best, x: best.x, z: best.z, f: [...best.f], liegt: best.pose === 'liegen', geht: false }); } }; }
-    const f = m.frei, nah = p => V.dist(f.p, p), h = L.ports.find(h => nah(h.mitte) < 1.05 || nah(h.tor) < .95); if (h) return { text: 'Mit der Fähre fliegen', tu: () => this.reiseziele(h) };
+    const f = m.frei, nah = p => V.dist(f.p, p), h = L.ports.find(h => nah(h.mitte) < 1.05 || nah(h.tor) < .95); if (h) return { hafen: h.c, text: 'Mit der Fähre fliegen', tu: () => this.reiseziele(h) };
     let t = null, bd = .62; for (const q of [f.c, ...L.p.cells[f.c].nb]) { const x = L.arbeit.find(a => a.c === q); if (!x) continue; const d = nah(L.tuerPunkt(x)); if (d < bd) { bd = d; t = x; } }
     if (t) { const C = L.c, wer = L.folk.find(x => x !== m && x.orte[L.slot + 'heim'] === t.c), eigen = m.orte[L.slot + 'heim'] === t.c, arbeit = m.orte[L.slot + 'job'] === t.c, haus = C.kindAt(t.c, C.base(t.c)) === HAUS; return { text: eigen ? 'Nach Hause gehen' : arbeit || !haus ? `${SM.beruf(C, t.c).ort} betreten` : wer ? `Bei ${wer.name} vorbeischauen` : 'Haus betreten', tu: () => { m.frei = null; L.spur(m, [m.pos, L.tuerPunkt(t)], () => { L.phase(m, arbeit || !haus ? 'arbeit' : eigen ? 'heim' : 'bummel'); m.wo = 'drin'; m.c = t.c; m.r = null; L.raumAuf(t.c, haus && !arbeit ? 'wohnung' : SM.beruf(C, t.c).id); if (!L.raum) { L.heraus(m); return; } m.r = { x: L.raum.tuer.x, z: L.raum.tuer.z, f: [...L.raum.tuer.f], tu: false, t: 0, i: 0, q: null }; m.frei = { innen: true }; }); m.spur.haus = t.c; } }; }
     const g = L.folk.find(x => x !== m && x.wo === 'draussen' && x.pos && nah(x.pos) < .55); return g ? { text: `${g.name} grüßen`, tu: () => { L.greet(g); this.G.audio.squeak(); this.api.sag(g); } } : null;
   }
   tu() { const a = this.aktion(); if (a) a.tu(); }
   reiseziele(h) {
-    const L = this.L, box = this.$('#ziele'), K = L.K; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { box.hidden = true; const m = this.m; if (!m.frei) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.anstellen(m, h, [m.pos]); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
+    const L = this.L, box = this.$('#ziele'), K = L.K; this.zielHafen = h.c; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Wohin soll es gehen?' }), ...K.ziele(L.slot).map(z => { const b = document.createElement('button'); b.textContent = K.name(z); b.onclick = () => { box.hidden = true; const m = this.m, h = this.L.ports.find(x => x.c === this.zielHafen); if (!m?.frei?.d || !h) return; m.frei = null; m.reise = z; L.phase(m, 'reise'); Object.assign(m, { from: h.out, to: h.out, last: h.out, t: 1 }); L.anstellen(m, h, [m.pos]); }; return b; })); box.hidden = false; box.querySelector('button')?.focus();
   }
 
   /* ---------- Kamera ---------- */
@@ -156,7 +156,7 @@ SM.Begleitung = class {
   }
   anzeige() {
     const m = this.m, L = this.L, s = (id, t) => { if (this.text[id] !== t) { this.text[id] = t; this.$(id).textContent = t; } }, min = Math.floor(m.h * 12) * 5; s('#pov-uhr', `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`);
-    const a = this.aktion(); s('#pov-tut', this.steuern ? m.frei ? 'hört auf dich' : m.wo === 'schiff' || m.wartet || m.phase === 'reise' ? L.tut(m) : 'gleich übernimmst du' : L.tut(m)); s('#pov-tun-text', a?.text || ''); const b = this.$('#pov-tun'); if (b.hidden === !!a) b.hidden = !a;
+    const a = this.aktion(); s('#pov-tut', this.steuern ? m.frei ? 'hört auf dich' : m.wo === 'schiff' || m.wartet || m.phase === 'reise' ? L.tut(m) : 'gleich übernimmst du' : L.tut(m)); s('#pov-tun-text', a?.text || ''); const b = this.$('#pov-tun'); if (b.hidden === !!a) b.hidden = !a; { const z = this.$('#ziele'); if (!z.hidden && a?.hafen !== this.zielHafen) z.hidden = true; }
     if (m.wo === 'drin' && L.raum && L.raum.art === 'wohnung' && !this.warZuhause) { this.warZuhause = true; this.api.entdeckt('zuhause'); } if (m.phase === 'schlaf' && m.r?.tu && !this.warSchlaf) { this.warSchlaf = true; this.api.entdeckt('feierabend'); }
   }
 };
