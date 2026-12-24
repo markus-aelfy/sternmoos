@@ -35,7 +35,7 @@ Object.assign(SM.Life.prototype, {
     m.laut = (m.laut ?? Math.random() * 2) - dt; if (m.laut > 0) return; const Y = m.auf || V.norm(m.pos), p = m.r?.tu ? m.r.p : null;
     if (m.wo === 'drin' && p?.pose === 'liegen' && m.phase === 'schlaf') { const Q = this.raum; if (!Q) return; m.laut = 1.5 + Math.random() * .5; this.zeichen('zzz', V.mad(m.pos, Y, .2), Q.Y, { h: .12, v: .085, d: 3, s: .75 + Math.random() * .4 }); }
     else if (m.wo === 'drin' && p && /klavier|geige|trommel|noten|harfe|spieluhr/.test(p.id)) { m.laut = .7 + Math.random() * .7; this.zeichen('note', m.pos, Y, { v: .13, d: 2, col: this.bunt() }); }
-    else if (m.mit && m.wait > .8) { m.laut = 1.2 + Math.random() * .8; if (m.g?.nr === 5) this.zeichen('blase', m.pos, Y, { h: .42, v: .035, d: 1.5, col: this.bunt() }); }
+    else if (m.mit && m.wait > .8) { m.laut = 1.2 + Math.random() * .8; if (m.g?.nr === 9) this.zeichen('blase', m.pos, Y, { h: .42, v: .035, d: 1.5, col: this.bunt() }); }
     else m.laut = .6;
   },
   bunt() { return hex(['#ff9d8a', '#ffd08a', '#9ff0d0', '#a9c8ff', '#d9b8ff'][Math.floor(Math.random() * 5)]); },
@@ -61,9 +61,35 @@ Object.assign(SM.Life.prototype, {
     for (const n of this.folk) { if (n === m || n.wo !== 'draussen' || !n.lauf || n.sitzt) continue; const q = n.lauf.p, a = p[0] - q[0], b = p[1] - q[1], c = p[2] - q[2], l = Math.hypot(a, b, c); if (l > .3 || l < 1e-4) continue; const k = (1 - l / .3) * .16 / l; x += a * k; y += b * k; z += c * k; }
     const h = x * up[0] + y * up[1] + z * up[2]; x -= up[0] * h; y -= up[1] * h; z -= up[2] * h; const l = Math.hypot(x, y, z), g = l > .55 ? .55 / l : 1; return [p[0] + x * g, p[1] + y * g, p[2] + z * g];
   },
-  /** Haltung für das Modell: [Schrittphase, Gehstärke, Geste, Stärke der Geste]. Gesten wechseln nur über die Ruhehaltung. ohne: ohne Rucksack */
+  /** Haltung für das Modell: iA in renderer.js. Wechselt ohne Umweg von einer Geste in die nächste; ohne: ohne Rucksack */
   geste(m, nr, dt, ohne) {
-    const g = m.g ||= { nr: 0, s: 0 }; if (g.nr !== nr) { g.s -= dt * 5; if (g.s <= 0) { g.nr = nr; g.s = 0; } } else if (nr) g.s = Math.min(1, g.s + dt * 3.5); return [m.gangphase || 0, m.gang || 0, g.nr + (ohne ? 10 : 0), smooth(0, 1, g.s)];
+    const g = m.g ||= { nr, vor: nr, s: 1 }; if (g.nr !== nr && g.s < 1 && g.vor === nr) { g.vor = g.nr; g.nr = nr; g.s = 1 - g.s; } /* zurück auf halbem Weg */
+    if (g.nr !== nr && g.s >= 1) { g.vor = g.nr; g.nr = nr; g.s = 0; } g.s = Math.min(1, g.s + dt * (g.nr === nr ? 2.8 : 6)); return [m.gangphase || 0, m.gang || 0, g.nr + (ohne ? 10 : 0) + 20 * g.vor, smooth(0, 1, g.s)];
+  },
+  /** Nummer der Arbeitskleidung: nur auf dem Weg zur Arbeit und dort. Bis der Arbeitsplatz feststeht, entscheidet die Nummer der Figur. */
+  kleid(m) {
+    if (m.phase !== 'hin' && m.phase !== 'arbeit') return 0; const c = m.orte[m.job + 'job']; if (c !== undefined && this.slot === m.job && this.p.cells[c] && !(SM.now < m.berufT)) { m.beruf = SM.beruf(this.c, c).id; m.berufT = SM.now + 2; }
+    return Math.max(0, SM.KLEIDUNG.findIndex(k => k && k.id === (m.beruf ||= SM.BERUFE[Math.floor(hash(m.id, 711) * SM.BERUFE.length)])));
+  },
+  /** Wohin schaut er? Gesprächspartner, Nachbarn, wer ihm winkt, sonst mal hierhin, mal dorthin. Liefert [drehen, nicken] relativ zum Körper */
+  schaut(m, dt, f, up, nr) {
+    const S = m.schau ||= { t: 0, y: 0, n: 0, wer: null }, zu = q => { const d = V.sub(q, m.pos), h = V.dot(d, up), l = Math.hypot(V.dot(d, f), V.dot(d, V.cross(up, f))); return [Math.atan2(V.dot(V.cross(f, d), up), V.dot(f, d)), Math.atan2(h, l)]; };
+    if (nr === 4) return [0, 0]; if (m.mit?.pos) return zu(V.mad(m.mit.pos, up, .2 * (m.mit.s - m.s))); if (m.joy > 0 && this.auge) return zu(V.mad(this.auge, up, -.2)); if (nr === 5 || nr === 2 || nr === 7) return [Math.sin(SM.now * .7 + m.oa) * .12, -.3];
+    S.t -= dt; if (S.t <= 0) { const u = Math.random(), geht = m.gang > .2; S.t = geht ? 1.2 + Math.random() * 3 : 1.4 + Math.random() * 3.6; S.y = u < .4 ? 0 : (Math.random() - .5) * (geht ? .9 : 1.7); S.n = u < .4 ? 0 : (Math.random() - .35) * .5; S.wer = u > .55 && m.wo === 'draussen' ? this.folk.find(x => x !== m && x.pos && x.wo === 'draussen' && V.dist(x.pos, m.pos) < 1.5) : null; }
+    if (S.wer?.pos && S.wer.wo === 'draussen') { const z = zu(S.wer.pos); if (Math.abs(z[0]) < 1.5 && V.dist(S.wer.pos, m.pos) < 2) return z; S.wer = null; } return [S.y, S.n];
+  },
+  /** Miene, Blick und Nachschwingen: iB in renderer.js. v: Geschwindigkeit, d: Drehgeschwindigkeit */
+  miene(m, dt, v = [0, 0, 0], d = 0) {
+    const f = m.f, up = m.auf, X = V.cross(up, f), nr = m.g?.nr || 0, o = m.zug ||= { v: [...v], d, L: 0, Lv: 0, Q: 0, Qv: 0, kopf: { p: [0, 0], v: [0, 0] }, aug: { p: [0], v: [0] }, mi: { p: [0, 0, 0], v: [0, 0, 0] } };
+    if (dt > 0) {
+      /* Blatt und Schal hängen an weichen Federn: Anfahren zieht sie zurück, Bremsen wirft sie vor, Drehen schleudert sie nach außen */
+      const k = 1 / Math.max(dt, .004), b = V.mul(V.sub(v, o.v), k), l = V.len(b) > 14 ? 14 / V.len(b) : 1, aL = -V.dot(b, f) * l, aQ = -V.dot(b, X) * l - clamp((d - o.d) * k, -60, 60) * .05 - d * .25; o.v = [...v]; o.d = d;
+      for (let n = Math.min(12, Math.ceil(dt / .012)), h = Math.min(dt, .14) / n; n-- > 0;) { o.Lv += (aL * 9 - 95 * o.L - 5.5 * o.Lv) * h; o.L += o.Lv * h; o.Qv += (aQ * 9 - 95 * o.Q - 5.5 * o.Qv) * h; o.Q += o.Qv * h; } o.L = clamp(o.L, -.95, .95); o.Q = clamp(o.Q, -.95, .95);
+      let [y, n] = this.schaut(m, dt, f, up, nr); y = Math.abs(y) > 2.4 ? 0 : clamp(y, -1.05, 1.05); n = clamp(n, -.5, .6); if (m.gang > .2) y = clamp(y + clamp(d * .16, -.5, .5), -.9, .9); SM.feder(o.kopf, [y, n], 6.5, dt); SM.feder(o.aug, [clamp((y - o.kopf.p[0]) * 1.6 + y * .35, -.95, .95)], 20, dt);
+      const s = m.h ?? 12, wachT = m.phase === 'schlaf' || m.phase === 'arbeit' ? 0 : Math.max(smooth(20.2, 22.8, s), s < 9 ? smooth(7.4, 5.8, s) : 0), reden = nr === 9 ? Math.max(0, .45 + .55 * Math.sin(SM.now * 15 + m.oa) * Math.sin(SM.now * 6.1 + m.oa * 2)) : 0, froh = m.joy > 0 || nr === 1 || nr === 6 ? 1 : m.mit ? .65 : .15; SM.feder(o.mi, [wachT * .62 * (m.joy > 0 ? 0 : 1), reden, froh], 11, dt);
+    }
+    const z = (a, b) => Math.max(1, Math.round((clamp(a, -1, 1) + 1) * 2047.5) + 4096 * Math.round((clamp(b, -1, 1) + 1) * 2047.5)), e = (a, b, c) => Math.round(clamp(a) * 255) + 256 * Math.round(clamp(b) * 255) + 65536 * Math.round(clamp(c) * 255);
+    return [SM.wesenZahl(SM.wesen(m), this.kleid(m)), z(o.kopf.p[0] / 1.2, o.kopf.p[1]), Math.max(1, e(o.L / 2 + .5, o.Q / 2 + .5, o.aug.p[0] / 2 + .5)), e(...o.mi.p)];
   },
   /** Dinge in der Hand wachsen weich hinein und wieder heraus. Liefert [Art, Größe] oder null */
   inHand(m, art, dt) { const h = m.hand ||= { art: null, s: 0 }; if (h.art !== art) { h.s -= dt * 5; if (h.s <= 0) { h.s = 0; h.art = art; } } else if (art) h.s = Math.min(1, h.s + dt * 4); return h.art && h.s > .02 ? [h.art, smooth(0, 1, h.s)] : null; },
